@@ -97,7 +97,7 @@ async function createRootFolder(
       }
     }
   }
-  throw lastErr ?? new Error('Không thể tạo thư mục gốc.');
+  throw lastErr ?? new Error(`Không thể tạo thư mục "${root}" sau ${MAX_FOLDER_NAME_ATTEMPTS} lần thử (tên trùng lặp).`);
 }
 
 async function runTree(

@@ -43,10 +43,14 @@ export const SharedStoreView: React.FC = () => {
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
   const deptId = departmentId || '';
+  const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => { if (notifTimerRef.current) clearTimeout(notifTimerRef.current); }, []);
 
   const showNotification = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
+    if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     setNotification({ type, message: msg });
-    setTimeout(() => setNotification(null), 4000);
+    notifTimerRef.current = setTimeout(() => setNotification(null), 4000);
   };
 
   // Nap Kho chung bang MOT request duy nhat: GET api/drive/children?drive=shared

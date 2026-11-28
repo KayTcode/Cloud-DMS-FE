@@ -32,48 +32,46 @@ const UploadTaskRow: React.FC<{ task: UploadTask }> = ({ task }) => {
   const canPause = task.state === 'sending';
   const canResume = task.state === 'paused' || task.state === 'provider-limited' || task.state === 'error';
   const canCancel = task.state !== 'done' && task.state !== 'cancelled' && task.state !== 'error';
-  // Task đã kết thúc thì việc duy nhất còn lại là dọn nó khỏi màn hình.
   const canDismiss = task.state === 'done' || task.state === 'cancelled' || task.state === 'error';
 
   return (
-    <div className="upload-task-row" style={{ padding: '8px 12px', borderBottom: '1px solid #e5e7eb' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-        <span style={{ fontWeight: 500 }}>{task.fileName}</span>
-        <span>{formatBytes(task.size)}</span>
+    <div className="px-3 py-2 border-b border-slate-100 last:border-b-0">
+      <div className="flex justify-between text-sm font-medium text-slate-800">
+        <span className="truncate max-w-[200px]">{task.fileName}</span>
+        <span className="text-slate-500 shrink-0 ml-2">{formatBytes(task.size)}</span>
       </div>
-      <div style={{ fontSize: 12, color: '#6b7280' }}>
-        {percent}% · {formatBytes(task.bytesPerSecond)}/s · Còn lại: {formatRemaining(task)} ·{' '}
-        {STATE_LABELS[task.state]}
+      <div className="text-xs text-slate-500 mt-0.5">
+        {percent}% · {formatBytes(task.bytesPerSecond)}/s · Còn lại: {formatRemaining(task)} · {STATE_LABELS[task.state]}
       </div>
-      {task.error && <div style={{ fontSize: 12, color: '#dc2626' }}>{task.error.message}</div>}
-      <div style={{ height: 4, background: '#e5e7eb', borderRadius: 2, marginTop: 4 }}>
+      {task.error && <div className="text-xs text-rose-600 mt-0.5">{task.error.message}</div>}
+      <div className="h-1 bg-slate-100 rounded-full mt-1.5">
         <div
-          style={{
-            height: 4,
-            width: `${percent}%`,
-            background: task.state === 'error' ? '#dc2626' : '#2563eb',
-            borderRadius: 2,
-          }}
+          className={`h-1 rounded-full transition-all ${task.state === 'error' ? 'bg-rose-500' : 'bg-indigo-500'}`}
+          style={{ width: `${percent}%` }}
         />
       </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+      <div className="flex gap-2 mt-1.5">
         {canPause && (
-          <button type="button" onClick={() => pause(task.id)}>
+          <button type="button" onClick={() => pause(task.id)}
+            className="text-xs text-slate-600 hover:text-slate-900 cursor-pointer">
             Tạm dừng
           </button>
         )}
         {canResume && (
-          <button type="button" onClick={() => void resume(task.id)}>
+          <button type="button" onClick={() => void resume(task.id)}
+            className="text-xs text-indigo-600 hover:text-indigo-800 cursor-pointer">
             Tiếp tục
           </button>
         )}
         {canCancel && (
-          <button type="button" onClick={() => void cancel(task.id)}>
+          <button type="button" onClick={() => void cancel(task.id)}
+            className="text-xs text-slate-400 hover:text-rose-600 cursor-pointer">
             Huỷ
           </button>
         )}
         {canDismiss && (
-          <button type="button" onClick={() => dismiss(task.id)}>
+          <button type="button" onClick={() => dismiss(task.id)}
+            className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer">
             Đóng
           </button>
         )}
@@ -87,22 +85,8 @@ export const LargeUploadPanel: React.FC = () => {
   if (tasks.length === 0) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        right: 16,
-        bottom: 16,
-        width: 340,
-        maxHeight: 400,
-        overflowY: 'auto',
-        background: '#fff',
-        border: '1px solid #e5e7eb',
-        borderRadius: 8,
-        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-        zIndex: 1000,
-      }}
-    >
-      <div style={{ padding: '8px 12px', fontWeight: 600, borderBottom: '1px solid #e5e7eb' }}>
+    <div className="fixed right-4 bottom-4 w-80 max-h-96 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50">
+      <div className="px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 border-b border-slate-100 dark:border-slate-700">
         Đang tải lên ({tasks.length})
       </div>
       {tasks.map((task) => (
