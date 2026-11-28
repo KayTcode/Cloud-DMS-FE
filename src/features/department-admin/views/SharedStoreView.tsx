@@ -160,9 +160,11 @@ export const SharedStoreView: React.FC = () => {
   const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
     try {
       const result = await uploadSelection(Array.from(fileList), directories, { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, uploadSelectionDeps);
-      await fetchFolders(currentFolderId);
+      if (!result.queued) await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
+      } else if (result.queued) {
+        showNotification('Tệp đang được tải lên nền. Bạn có thể tiếp tục làm việc.', 'info');
       } else if (result.items.some((i) => !i.ok)) {
         showNotification('Một số tệp tải lên thất bại.', 'error');
       } else {
@@ -177,9 +179,11 @@ export const SharedStoreView: React.FC = () => {
     try {
       // Đi qua cùng bộ phân luồng F6 (file nhỏ -> đường zip, file lớn -> F5).
       const result = await uploadSelection(Array.from(fileList), [], { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, uploadSelectionDeps);
-      await fetchFolders(currentFolderId);
+      if (!result.queued) await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
+      } else if (result.queued) {
+        showNotification('Tệp đang được tải lên nền. Bạn có thể tiếp tục làm việc.', 'info');
       } else if (result.items.some((i) => !i.ok)) {
         showNotification('Một số tệp tải lên trực tiếp thất bại.', 'error');
       } else {

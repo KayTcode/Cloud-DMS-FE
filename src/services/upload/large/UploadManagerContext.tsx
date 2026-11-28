@@ -237,6 +237,8 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           partSizeBytes: session.partSizeBytes,
           fingerprint,
           folderId: target.folderId,
+          drive: target.drive,
+          departmentId: target.departmentId,
           savedAt: Date.now(),
         });
       } catch {
@@ -290,14 +292,10 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
             settleOutcome?.('failed', e.error);
             settleOutcome = null;
           } else if (e.state === 'paused') {
-            // Người dùng tự tạm dừng (hoặc hết lượt thử lại rồi tạm dừng):
-            // không phải một thất bại để báo lỗi toast, nhưng cũng chưa
-            // xong — coi như đã "giao" cho trình quản lý upload nền, không
-            // chặn các mục còn lại trong lô (uploadSelection's concurrency
-            // loop vẫn đang await promise này, nhưng các worker khác không
-            // bị ảnh hưởng). Giải quyết promise để không treo UI gọi hàm
-            // này; người gọi vẫn thấy task 'paused' qua `tasks` nếu cần.
-            settleOutcome?.('done');
+            // File tạm dừng (người dùng bấm pause hoặc hết retry): reject
+            // với code UPLOAD_QUEUED để caller hiển thị "info" thay vì
+            // "success", và không refresh folder sớm.
+            settleOutcome?.('failed', { code: 'UPLOAD_QUEUED', message: 'Tệp đang được tải lên nền.' });
             settleOutcome = null;
           }
         }
@@ -391,7 +389,11 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
       };
 
       const idempotencyKey = newId();
-      const target: UploadTarget = { folderId: status.folderId ?? saved?.folderId ?? null };
+      const target: UploadTarget = {
+        folderId: status.folderId ?? saved?.folderId ?? null,
+        drive: saved?.drive as UploadTarget['drive'],
+        departmentId: saved?.departmentId,
+      };
       const transport = createTransport(
         fullSession,
         { fileName: file.name, sizeBytes: file.size, folderId: target.folderId, archiveKind: null },

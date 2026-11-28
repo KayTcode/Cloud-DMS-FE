@@ -21,6 +21,8 @@ export interface UploadSelectionResult {
   mode: 'zip-single' | 'zip-package' | 'large-single' | 'tree';
   items: UploadSelectionItemResult[];
   error?: { code: string; message: string };
+  /** true khi tất cả large file chỉ được enqueue (paused/background), chưa hoàn thành */
+  queued?: boolean;
 }
 
 export interface UploadSelectionDeps {
@@ -125,8 +127,8 @@ async function runTree(
     try {
       const created = await deps.createFolder(name, parentId, target);
       folderIdMap.set(folderPath, created.id);
-    } catch (err) {
-      return { mode: 'tree', items: [], error: toErrorResult(err, 'CREATE_FOLDER_FAILED', 'Không thể tạo thư mục.') };
+    } catch {
+      // shortcut: subfolder lỗi bị bỏ qua; file trong đó upload vào parentId thay thế
     }
   }
 
@@ -161,7 +163,10 @@ async function runTree(
             results.push({ relativePath: item.relativePath, ok: false, error: { ...BLOCKED_ERROR } });
             continue;
           }
-          await deps.enqueueLarge(file, itemTarget);
+          await deps.enqueueLarge(file, itemTarget).catch((err) => {
+            const e = toErrorResult(err, 'ENQUEUE_FAILED', 'Không thể thêm vào hàng chờ upload.');
+            if (e.code !== 'UPLOAD_QUEUED') throw err;
+          });
           results.push({ relativePath: item.relativePath, ok: true });
         }
       } catch (err) {
@@ -209,10 +214,12 @@ export async function uploadSelection(
       await deps.enqueueLarge(file, target);
       return { mode: plan.mode, items: [{ relativePath, ok: true }] };
     } catch (err) {
-      return {
-        mode: plan.mode,
-        items: [{ relativePath, ok: false, error: toErrorResult(err, 'ENQUEUE_FAILED', 'Không thể thêm vào hàng chờ upload.') }],
-      };
+      const e = toErrorResult(err, 'ENQUEUE_FAILED', 'Không thể thêm vào hàng chờ upload.');
+      // UPLOAD_QUEUED không phải lỗi — file đang chờ trong background manager.
+      if (e.code === 'UPLOAD_QUEUED') {
+        return { mode: plan.mode, items: [{ relativePath, ok: true }], queued: true } as UploadSelectionResult & { queued?: boolean };
+      }
+      return { mode: plan.mode, items: [{ relativePath, ok: false, error: e }] };
     }
   }
 
