@@ -219,7 +219,13 @@ export const driveApi = {
   },
 
   // Upload files to current directory (Traditional / Legacy Stream through Backend)
-  uploadFiles: async (files: FileList | File[], folderId?: string | null, directories: string[] = []): Promise<any> => {
+  uploadFiles: async (
+    files: FileList | File[],
+    folderId?: string | null,
+    directories: string[] = [],
+    driveKind?: string | null,
+    driveOwnerId?: string | null,
+  ): Promise<any> => {
     const formData = new FormData();
     const selection = Array.from(files);
     formData.append('transparent', 'true');
@@ -232,6 +238,8 @@ export const driveApi = {
     const root = selection[0]?.webkitRelativePath?.split('/')[0] || directories[0]?.split('/')[0];
     formData.append('name', root ? `${root}.zip` : `package-${Date.now()}.zip`);
     if (folderId) formData.append('folderId', folderId);
+    if (driveKind) formData.append('driveKind', driveKind);
+    if (driveOwnerId) formData.append('driveOwnerId', driveOwnerId);
 
     const res: any = await apiClient.post('/files/packages', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600000 });
     return { uploaded: [res?.value ?? res?.data ?? res], failed: [], allSucceeded: true };

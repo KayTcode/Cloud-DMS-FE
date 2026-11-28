@@ -148,8 +148,8 @@ export const SharedStoreView: React.FC = () => {
   };
 
   const uploadSelectionDeps = {
-    uploadZip: (files: File[], dirs: string[], target: { folderId: string | null }) =>
-      driveApi.uploadFiles(files, target.folderId, dirs),
+    uploadZip: (files: File[], dirs: string[], target: { folderId: string | null; drive?: string; departmentId?: string }) =>
+      driveApi.uploadFiles(files, target.folderId, dirs, target.drive === 'shared' ? 'DepartmentShared' : undefined, target.departmentId),
     enqueueLarge,
     createFolder: (name: string, parentId: string | null) =>
       folderApi.createFolder({ name, parentFolderId: parentId, driveKind: 'DepartmentShared', driveOwnerId: deptId }),
@@ -159,7 +159,7 @@ export const SharedStoreView: React.FC = () => {
 
   const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
     try {
-      const result = await uploadSelection(Array.from(fileList), directories, { folderId: currentFolderId }, uploadSelectionDeps);
+      const result = await uploadSelection(Array.from(fileList), directories, { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, uploadSelectionDeps);
       await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
@@ -176,7 +176,7 @@ export const SharedStoreView: React.FC = () => {
   const handleUploadDirectFiles = async (fileList: FileList) => {
     try {
       // Đi qua cùng bộ phân luồng F6 (file nhỏ -> đường zip, file lớn -> F5).
-      const result = await uploadSelection(Array.from(fileList), [], { folderId: currentFolderId }, uploadSelectionDeps);
+      const result = await uploadSelection(Array.from(fileList), [], { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, uploadSelectionDeps);
       await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
@@ -298,8 +298,8 @@ export const SharedStoreView: React.FC = () => {
           searchQuery={searchQuery}
           activeFilter={activeFilter}
           setActiveFilter={setActiveFilter}
-          onUploadFile={undefined}
-          onUploadDirectFile={undefined}
+          onUploadFile={handleUploadFiles}
+          onUploadDirectFile={handleUploadDirectFiles}
           onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
           onOpenFilePreview={(item) => {
             if (item.archiveKind === 'folder' || item.archiveKind === 'batch'
