@@ -140,15 +140,16 @@ describe('Sharing recipient picker', () => {
     await waitFor(() => expect(driveApi.shareFile).toHaveBeenCalledWith('document', alice.email, 'Viewer'));
   });
 
-  it('shares selected and uncommitted typed recipients using the chosen permission', async () => {
+  it('shares selected and uncommitted typed recipients with read/download permission only', async () => {
     const { input } = await mount();
     add(input, alice.email);
     fireEvent.change(input, { target: { value: bob.email } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Quyền người nhận' }), { target: { value: 'Editor' } });
+    expect(screen.queryByRole('combobox', { name: 'Quyền người nhận' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Chỉnh sửa')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ' }));
     await waitFor(() => expect(onShareSuccess).toHaveBeenCalledWith('Đã chia sẻ tài liệu cho 2/2 người nhận.'));
     expect(vi.mocked(driveApi.shareFile).mock.calls.map(call => call.slice(0, 3))).toEqual([
-      ['document', alice.email, 'Editor'], ['document', bob.email, 'Editor'],
+      ['document', alice.email, 'Viewer'], ['document', bob.email, 'Viewer'],
     ]);
     expect(screen.queryByRole('button', { name: /Xóa người nhận/ })).not.toBeInTheDocument();
   });
@@ -166,15 +167,17 @@ describe('Sharing recipient picker', () => {
     expect(driveApi.shareFile).toHaveBeenLastCalledWith('document', bob.email, 'Viewer');
   });
 
-  it('keeps existing recipient permission editing and revocation intact', async () => {
+  it('allows downgrading an existing Editor share and revoking it', async () => {
     vi.mocked(driveApi.getFileShares).mockResolvedValue([
-      { recipientId: 'alice', email: alice.email, name: 'Alice', role: 'Viewer' },
+      { recipientId: 'alice', email: alice.email, name: 'Alice', role: 'Editor' },
     ]);
     const { input } = await mount();
     add(input, alice.email);
     expect(screen.getByText(/Tài khoản này đã được chia sẻ/)).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: `Quyền của ${alice.email}` }), { target: { value: 'Editor' } });
-    await waitFor(() => expect(driveApi.shareFile).toHaveBeenCalledWith('document', alice.email, 'Editor', undefined));
+    expect(screen.getByText('Quyền cũ: Editor')).toBeInTheDocument();
+    expect(screen.queryByText('Chỉnh sửa')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: `Chuyển sang chỉ xem cho ${alice.email}` }));
+    await waitFor(() => expect(driveApi.shareFile).toHaveBeenCalledWith('document', alice.email, 'Viewer', undefined));
     const revoke = screen.getByRole('button', { name: `Thu hồi chia sẻ với ${alice.email}` });
     await waitFor(() => expect(revoke).toBeEnabled()); fireEvent.click(revoke);
     await waitFor(() => expect(driveApi.revokeShare).toHaveBeenCalledWith('document', 'alice'));

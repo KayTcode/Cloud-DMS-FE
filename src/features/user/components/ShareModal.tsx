@@ -29,7 +29,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
   const [email, setEmail] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [recipientErrors, setRecipientErrors] = useState<Record<string, string>>({});
-  const [role, setRole] = useState<'Viewer' | 'Editor'>('Viewer');
   const [recipients, setRecipients] = useState<FileShareRecipient[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -47,7 +46,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
     setEmail('');
     setSelected([]);
     setRecipientErrors({});
-    setRole('Viewer');
     setRecipients([]);
     setError('');
     setLoadError('');
@@ -119,7 +117,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
     try {
       for (const recipient of emails) {
         if (!isCurrent()) return;
-        try { await share(fileId, recipient, role); succeeded++; }
+        try { await share(fileId, recipient, 'Viewer'); succeeded++; }
         catch (err) { failures[recipient] = errorMessage(err); }
       }
       if (!isCurrent()) return;
@@ -176,10 +174,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
             }} existing={recipients.map(recipient => recipient.email)} disabled={busy || loading || !!loadError || sharingExcluded}
             recipientErrors={recipientErrors} />
           <div className="flex gap-2">
-            <select aria-label="Quyền người nhận" disabled={busy} value={role} onChange={(e) => setRole(e.target.value as 'Viewer' | 'Editor')} className="border rounded-lg px-3 py-2 text-sm">
-              <option value="Viewer">Xem</option>
-              <option value="Editor">Chỉnh sửa</option>
-            </select>
+            <span className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">Xem / Tải xuống</span>
             <button type="submit" disabled={busy || loading || !!loadError || sharingExcluded || (!selected.length && !email.trim())} className="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm disabled:opacity-50">{busy ? 'Đang lưu…' : 'Chia sẻ'}</button>
           </div>
         </form>
@@ -190,12 +185,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
             {recipients.map((recipient) => (
               <li key={recipient.recipientId} className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="flex-1 min-w-0 break-all" title={recipient.email}>{recipient.email}</span>
-                <select aria-label={`Quyền của ${recipient.email}`} disabled={busy || !!loadError} value={recipient.role} onChange={(event) => {
-                  const nextRole = event.target.value;
-                  void mutate(() => share(item.id, recipient.email, nextRole, recipient.expiresAt), 'Đã cập nhật quyền chia sẻ.');
-                }} className="border rounded px-2 py-1">
-                  <option value="Viewer">Xem</option><option value="Editor">Chỉnh sửa</option>
-                </select>
+                <span className="rounded bg-slate-100 px-2 py-1">{recipient.role === 'Viewer' ? 'Xem / Tải xuống' : `Quyền cũ: ${recipient.role}`}</span>
+                {recipient.role !== 'Viewer' && <button type="button" aria-label={`Chuyển sang chỉ xem cho ${recipient.email}`} disabled={busy || !!loadError}
+                  onClick={() => void mutate(() => share(item.id, recipient.email, 'Viewer', recipient.expiresAt), 'Đã chuyển quyền sang Xem / Tải xuống.')}
+                  className="text-blue-600 disabled:opacity-50">Chỉ cho phép xem / tải xuống</button>}
                 <button type="button" aria-label={`Thu hồi chia sẻ với ${recipient.email}`} disabled={busy || !!loadError} onClick={() => void mutate(() => revoke(item.id, recipient.recipientId), 'Đã thu hồi quyền chia sẻ.')} className="text-red-600 disabled:opacity-50">Thu hồi</button>
               </li>
             ))}
