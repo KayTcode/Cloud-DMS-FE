@@ -42,6 +42,7 @@ export interface UploadTarget {
   drive?: 'personal' | 'shared';
   departmentId?: string;
   replaceFileId?: string;
+  retentionDays?: number;
 }
 
 export interface UploadTask {
@@ -226,6 +227,7 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
             replaceFileId: target.replaceFileId ?? null,
             drive: target.drive ?? null,
             departmentId: target.departmentId ?? null,
+            retentionDays: target.retentionDays ?? null,
             archiveKind: 'file',
           },
           idempotencyKey
@@ -278,6 +280,7 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           replaceFileId: target.replaceFileId ?? null,
           drive: target.drive ?? null,
           departmentId: target.departmentId ?? null,
+          retentionDays: target.retentionDays ?? null,
           archiveKind: 'file',
         },
         idempotencyKey

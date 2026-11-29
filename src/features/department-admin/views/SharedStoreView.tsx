@@ -15,6 +15,8 @@ import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager, type UploadTarget } from '@/services/upload/large/UploadManagerContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
+import { DEFAULT_RETENTION_DAYS } from '@/components/upload/RetentionSelector';
+import { UploadRetentionConfirmModal } from '@/components/upload/UploadRetentionConfirmModal';
 
 async function readFileHead(file: File): Promise<Uint8Array> {
   const buffer = await file.slice(0, 65536).arrayBuffer();
@@ -42,6 +44,11 @@ export const SharedStoreView: React.FC = () => {
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<{
+    files: File[];
+    directories: string[];
+    isDirect: boolean;
+  } | null>(null);
 
   const deptId = departmentId || '';
   const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -146,7 +153,7 @@ export const SharedStoreView: React.FC = () => {
 
   const uploadSelectionDeps = {
     uploadZip: (files: File[], dirs: string[], target: UploadTarget) =>
-      driveApi.uploadFiles(files, target.folderId, dirs, undefined, undefined, target.drive, target.departmentId),
+      driveApi.uploadFiles(files, target.folderId, dirs, undefined, undefined, target.drive, target.departmentId, target.retentionDays),
     enqueueLarge,
     createFolder: (name: string, parentId: string | null) =>
       folderApi.createFolder({ name, parentFolderId: parentId, driveKind: 'DepartmentShared', driveOwnerId: deptId }),
@@ -163,7 +170,7 @@ export const SharedStoreView: React.FC = () => {
           if (e.total && e.total > 0) {
             itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
           }
-        }, undefined, target.drive, target.departmentId);
+        }, undefined, target.drive, target.departmentId, target.retentionDays);
         itemHandles.forEach((h) => h.onDone());
         return res;
       } catch (err) {
@@ -173,47 +180,48 @@ export const SharedStoreView: React.FC = () => {
     },
   });
 
-  const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
-    const filesArray = Array.from(fileList);
+  const executeSharedUpload = async (
+    filesArray: File[],
+    directories: string[],
+    isDirect: boolean,
+    retentionDays: number = DEFAULT_RETENTION_DAYS
+  ) => {
     const deps = createUploadDepsWithProgress();
-
     try {
-      const result = await uploadSelection(filesArray, directories, { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, deps);
+      const result = await uploadSelection(
+        filesArray,
+        directories,
+        { folderId: currentFolderId, drive: 'shared', departmentId: deptId, retentionDays },
+        deps
+      );
       if (!result.queued) await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
       } else if (result.queued) {
         showNotification('Tệp đang được tải lên nền. Bạn có thể tiếp tục làm việc.', 'info');
       } else if (result.items.some((i) => !i.ok)) {
-        showNotification('Một số tệp tải lên thất bại.', 'error');
+        showNotification(isDirect ? 'Một số tệp tải lên trực tiếp thất bại.' : 'Một số tệp tải lên thất bại.', 'error');
       } else {
-        showNotification('Tải lên tệp thành công!', 'success');
+        showNotification(isDirect ? 'Tải lên trực tiếp thành công!' : 'Tải lên tệp thành công!', 'success');
       }
     } catch (err: any) {
-      showNotification(err?.response?.data?.message || 'Tải lên thất bại.', 'error');
+      showNotification(
+        err?.response?.data?.message || (isDirect ? 'Tải lên trực tiếp thất bại.' : 'Tải lên thất bại.'),
+        'error'
+      );
     }
+  };
+
+  const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
+    const filesArray = Array.from(fileList);
+    if (filesArray.length === 0 && directories.length === 0) return;
+    setPendingUpload({ files: filesArray, directories, isDirect: false });
   };
 
   const handleUploadDirectFiles = async (fileList: FileList) => {
     const filesArray = Array.from(fileList);
-    const deps = createUploadDepsWithProgress();
-
-    try {
-      // Đi qua cùng bộ phân luồng F6 (file nhỏ -> đường zip, file lớn -> F5).
-      const result = await uploadSelection(filesArray, [], { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, deps);
-      if (!result.queued) await fetchFolders(currentFolderId);
-      if (result.error) {
-        showNotification(result.error.message, 'error');
-      } else if (result.queued) {
-        showNotification('Tệp đang được tải lên nền. Bạn có thể tiếp tục làm việc.', 'info');
-      } else if (result.items.some((i) => !i.ok)) {
-        showNotification('Một số tệp tải lên trực tiếp thất bại.', 'error');
-      } else {
-        showNotification('Tải lên trực tiếp thành công!', 'success');
-      }
-    } catch (err: any) {
-      showNotification(err?.response?.data?.message || 'Tải lên trực tiếp thất bại.', 'error');
-    }
+    if (filesArray.length === 0) return;
+    setPendingUpload({ files: filesArray, directories: [], isDirect: true });
   };
 
   const handleCreateFolder = async () => {
@@ -364,6 +372,7 @@ export const SharedStoreView: React.FC = () => {
           driveKind="DepartmentShared"
           driveOwnerId={deptId}
           isReadOnly={isReadOnly}
+          onRefreshItems={() => fetchFolders(currentFolderId)}
           onUnshareFromDepartment={async (item) => {
             try {
               await driveApi.unshareFromDepartment(item.id);
@@ -415,6 +424,23 @@ export const SharedStoreView: React.FC = () => {
         driveOwnerId={deptId}
         onClose={() => setMovingFolder(null)}
         onMove={handleConfirmMove}
+      />
+
+      <UploadRetentionConfirmModal
+        isOpen={pendingUpload !== null}
+        fileCount={pendingUpload?.files.length ?? 0}
+        directoryCount={pendingUpload?.directories.length ?? 0}
+        totalBytes={pendingUpload?.files.reduce((sum, f) => sum + f.size, 0) ?? 0}
+        fileNames={pendingUpload?.files.map((f) => f.name) ?? []}
+        targetLabel="Kho chung phòng ban"
+        onCancel={() => setPendingUpload(null)}
+        onConfirm={(retentionDays) => {
+          const batch = pendingUpload;
+          setPendingUpload(null);
+          if (batch) {
+            void executeSharedUpload(batch.files, batch.directories, batch.isDirect, retentionDays);
+          }
+        }}
       />
     </div>
   );

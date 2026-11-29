@@ -81,6 +81,7 @@ export const mapFileEntryToDriveItem = (dto: any, isTrash = false): DriveItem =>
     authorName: dto.authorName || undefined,
     isSharedLink: dto.isSharedLink ?? undefined,
     isSharedToDepartment: dto.isSharedToDepartment ?? undefined,
+    expiresAt: dto.expiresAt || null,
     scanStatus: dto.scanStatus ?? null,
   };
 };
@@ -286,7 +287,8 @@ export const driveApi = {
     onUploadProgress?: (progressEvent: any) => void,
     replaceFileId?: string,
     drive?: string,
-    departmentId?: string
+    departmentId?: string,
+    retentionDays?: number
   ): Promise<any> => {
     const formData = new FormData();
     const selection = Array.from(files);
@@ -303,6 +305,7 @@ export const driveApi = {
     if (replaceFileId) formData.append('replaceFileId', replaceFileId);
     if (drive) formData.append('drive', drive);
     if (departmentId) formData.append('departmentId', departmentId);
+    if (retentionDays && retentionDays > 0) formData.append('retentionDays', String(retentionDays));
 
     const res: any = await apiClient.post('/files/packages', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -314,11 +317,13 @@ export const driveApi = {
 
   // Upload files using Direct-to-Storage (Google Drive / OneDrive / S3 - New Method)
   uploadDirectFiles: async (files: FileList | File[], folderId?: string | null,
-    onProgress?: (fileName: string, progress: DirectUploadProgress) => void): Promise<any> => {
+    onProgress?: (fileName: string, progress: DirectUploadProgress) => void,
+    retentionDays?: number): Promise<any> => {
     const selection = Array.from(files);
     const packaged = await packageForStorage(selection);
     const result = await CloudDirectUploader.upload({ file: packaged.file, folderId,
       archiveKind: packaged.archiveKind, logicalName: packaged.logicalName,
+      retentionDays,
       onProgress: progress => onProgress?.(packaged.logicalName, progress) });
     return { uploaded: [{ id: result.fileId, name: packaged.logicalName,
       archiveKind: packaged.archiveKind, sizeBytes: packaged.originalSize }], failed: [], allSucceeded: true };

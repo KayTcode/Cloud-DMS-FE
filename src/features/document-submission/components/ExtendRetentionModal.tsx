@@ -10,6 +10,11 @@ import {
 } from 'lucide-react';
 import { documentApi } from '../api/documentApi';
 import { DocumentDetailsDto } from '../types/document.types';
+import {
+  DEFAULT_RETENTION_DAYS,
+  RetentionSelector,
+  computeExpiryDateFromDays,
+} from '@/components/upload/RetentionSelector';
 
 interface ExtendRetentionModalProps {
   details: DocumentDetailsDto | null;
@@ -28,6 +33,13 @@ const EXTEND_OPTIONS = [
   { label: 'Tùy chỉnh...', value: -1 },
 ];
 
+function formatDateInputValue(date: Date): string {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
   details,
   fileId,
@@ -35,8 +47,14 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const [mode, setMode] = useState<'extend' | 'set'>('extend');
+  const [setMethod, setSetMethod] = useState<'days' | 'date'>('days');
   const [selectedOption, setSelectedOption] = useState<number>(30);
   const [customDays, setCustomDays] = useState<number>(45);
+  const [resetDays, setResetDays] = useState<number>(DEFAULT_RETENTION_DAYS);
+  const [exactDate, setExactDate] = useState<string>(() =>
+    formatDateInputValue(computeExpiryDateFromDays(DEFAULT_RETENTION_DAYS))
+  );
   const [currentDetails, setCurrentDetails] = useState<DocumentDetailsDto | null>(details);
   const [isFetching, setIsFetching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,6 +70,10 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
       setCurrentDetails(null);
       setErrorMessage('');
       setIsFetching(false);
+      setMode('extend');
+      setSetMethod('days');
+      setResetDays(DEFAULT_RETENTION_DAYS);
+      setExactDate(formatDateInputValue(computeExpiryDateFromDays(DEFAULT_RETENTION_DAYS)));
       return;
     }
 
@@ -90,28 +112,69 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
 
   const additionalDays = selectedOption === -1 ? customDays : selectedOption;
 
-  // Tính toán ngày hết hạn mới
+  // Tính toán ngày hết hạn mới theo chế độ
   const activeDetails = currentDetails || (typeof details === 'object' ? details : null);
-  const currentExpiry = activeDetails?.expiresAt ? new Date(activeDetails.expiresAt) : new Date();
-  const baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
-  const newExpiryDate = new Date(baseDate);
-  newExpiryDate.setDate(newExpiryDate.getDate() + additionalDays);
+  const currentExpiry = activeDetails?.expiresAt ? new Date(activeDetails.expiresAt) : null;
+  const baseDate = currentExpiry && currentExpiry > new Date() ? currentExpiry : new Date();
+  const extendExpiryDate = new Date(baseDate);
+  extendExpiryDate.setDate(extendExpiryDate.getDate() + additionalDays);
+
+  const parsedExactDate = exactDate ? new Date(`${exactDate}T23:59:59`) : null;
+  const newExpiryDate =
+    mode === 'extend'
+      ? extendExpiryDate
+      : setMethod === 'date' && parsedExactDate && !Number.isNaN(parsedExactDate.getTime())
+        ? parsedExactDate
+        : computeExpiryDateFromDays(resetDays);
+
+  const isShortening =
+    mode === 'set' &&
+    currentExpiry !== null &&
+    newExpiryDate.getTime() < currentExpiry.getTime();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (additionalDays <= 0) {
-      setErrorMessage('Số ngày gia hạn thêm phải lớn hơn 0.');
+    setErrorMessage('');
+
+    if (mode === 'extend') {
+      if (additionalDays <= 0 || additionalDays > 3650) {
+        setErrorMessage('Số ngày gia hạn thêm phải trong khoảng 1 đến 3.650 ngày.');
+        return;
+      }
+    } else if (setMethod === 'date') {
+      if (!parsedExactDate || Number.isNaN(parsedExactDate.getTime()) || parsedExactDate <= new Date()) {
+        setErrorMessage('Ngày hết hạn cụ thể phải nằm trong tương lai.');
+        return;
+      }
+      const maxDate = computeExpiryDateFromDays(3650);
+      if (parsedExactDate > maxDate) {
+        setErrorMessage('Thời hạn lưu trữ tối đa không vượt quá 3.650 ngày kể từ hôm nay.');
+        return;
+      }
+    } else if (resetDays <= 0 || resetDays > 3650) {
+      setErrorMessage('Số ngày lưu trữ phải trong khoảng 1 đến 3.650 ngày.');
       return;
     }
 
     setIsSubmitting(true);
-    setErrorMessage('');
 
     try {
-      await documentApi.extendRetention({
-        fileId: targetFileId,
-        additionalDays,
-      });
+      if (mode === 'extend') {
+        await documentApi.extendRetention({
+          fileId: targetFileId,
+          additionalDays,
+        });
+      } else if (setMethod === 'date' && parsedExactDate) {
+        await documentApi.updateRetention({
+          fileId: targetFileId,
+          expiresAtUtc: parsedExactDate.toISOString(),
+        });
+      } else {
+        await documentApi.updateRetention({
+          fileId: targetFileId,
+          retentionDays: resetDays,
+        });
+      }
 
       if (onSuccess) {
         onSuccess();
@@ -122,7 +185,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
         err?.response?.data?.detail ||
         err?.response?.data?.message ||
         err?.message ||
-        'Đã có lỗi xảy ra khi gia hạn thời hạn lưu trữ.';
+        'Đã có lỗi xảy ra khi cập nhật thời hạn lưu trữ.';
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
@@ -139,7 +202,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
               <Clock className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Gia Hạn Lưu Trữ Tài Liệu</h3>
+              <h3 className="text-base font-bold text-slate-900">Điều Chỉnh Thời Hạn Lưu Trữ</h3>
               <p className="text-xs text-slate-500 truncate max-w-xs">
                 {activeDetails?.fileName || 'Cập nhật vòng đời tệp tin'}
               </p>
@@ -169,8 +232,38 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
               </div>
             )}
 
+            {/* Chuyển chế độ: Cộng thêm ngày vs Đặt lại / Rút ngắn */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/80 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => { setMode('extend'); setErrorMessage(''); }}
+                className={`py-2 px-3 rounded-lg transition-all cursor-pointer ${
+                  mode === 'extend'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Gia hạn thêm (+ngày)
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMode('set'); setErrorMessage(''); }}
+                className={`py-2 px-3 rounded-lg transition-all cursor-pointer ${
+                  mode === 'set'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Đặt lại / Rút ngắn hạn
+              </button>
+            </div>
+
             {/* Trực quan hóa So sánh Hạn hiện tại & Hạn mới */}
-            <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80 space-y-2.5 text-xs">
+            <div className={`p-4 rounded-2xl border space-y-2.5 text-xs ${
+              isShortening
+                ? 'bg-amber-50/70 border-amber-200/80'
+                : 'bg-blue-50/70 border-blue-200/80'
+            }`}>
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
                   <p className="text-[11px] text-slate-500 font-medium">Hạn hiện tại</p>
@@ -180,60 +273,126 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
                 </div>
                 <div className="text-blue-500 font-bold px-2 text-base">➔</div>
                 <div className="space-y-0.5 text-right">
-                  <p className="text-[11px] text-blue-600 font-semibold">Hạn mới sau gia hạn</p>
+                  <p className="text-[11px] text-blue-600 font-semibold">
+                    {mode === 'extend' ? 'Hạn mới sau gia hạn' : 'Hạn mới sau đặt lại'}
+                  </p>
                   <p className="font-bold text-blue-900 text-sm">
                     {newExpiryDate.toLocaleDateString('vi-VN')}
                   </p>
                 </div>
               </div>
               <div className="pt-2 border-t border-blue-200/60 flex items-center justify-between text-[11px] text-blue-800 font-medium">
-                <span>Cộng thêm:</span>
-                <span className="font-bold text-blue-700 bg-blue-100/80 px-2.5 py-0.5 rounded-full">
-                  +{additionalDays} ngày
+                <span>{mode === 'extend' ? 'Cộng thêm:' : isShortening ? 'Lưu ý:' : 'Thời hạn mới:'}</span>
+                <span className={`font-bold px-2.5 py-0.5 rounded-full ${
+                  isShortening
+                    ? 'text-amber-800 bg-amber-100'
+                    : 'text-blue-700 bg-blue-100/80'
+                }`}>
+                  {mode === 'extend'
+                    ? `+${additionalDays} ngày`
+                    : isShortening
+                      ? 'Rút ngắn hơn hạn hiện tại'
+                      : setMethod === 'date'
+                        ? newExpiryDate.toLocaleDateString('vi-VN')
+                        : `${resetDays} ngày từ hôm nay`}
                 </span>
               </div>
             </div>
 
-            {/* Chọn số ngày gia hạn */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
-                Chọn khoảng thời gian muốn cộng thêm
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {EXTEND_OPTIONS.map((opt) => (
+            {mode === 'extend' ? (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+                  Chọn khoảng thời gian muốn cộng thêm
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {EXTEND_OPTIONS.map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.value}
+                      onClick={() => setSelectedOption(opt.value)}
+                      className={`px-3 py-2 text-xs font-semibold rounded-full border text-center transition-all cursor-pointer ${
+                        selectedOption === opt.value
+                          ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {selectedOption === -1 && (
+                  <div className="flex items-center gap-2 pt-2.5">
+                    <span className="text-xs text-slate-600">Số ngày thêm:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      value={customDays}
+                      onChange={(e) => setCustomDays(Math.max(1, Number(e.target.value)))}
+                      className="w-24 px-3 py-1.5 rounded-full border border-slate-300 bg-white text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                    />
+                    <span className="text-xs text-slate-500">ngày</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
                   <button
                     type="button"
-                    key={opt.value}
-                    onClick={() => setSelectedOption(opt.value)}
-                    className={`px-3 py-2 text-xs font-semibold rounded-full border text-center transition-all cursor-pointer ${
-                      selectedOption === opt.value
-                        ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                    onClick={() => setSetMethod('days')}
+                    className={`px-3 py-1.5 rounded-full border cursor-pointer transition-colors ${
+                      setMethod === 'days'
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
                     }`}
                   >
-                    {opt.label}
+                    Theo số ngày từ hôm nay
                   </button>
-                ))}
-              </div>
-
-              {selectedOption === -1 && (
-                <div className="flex items-center gap-2 pt-2.5">
-                  <span className="text-xs text-slate-600">Số ngày thêm:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={3650}
-                    value={customDays}
-                    onChange={(e) => setCustomDays(Math.max(1, Number(e.target.value)))}
-                    className="w-24 px-3 py-1.5 rounded-full border border-slate-300 bg-white text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
-                  />
-                  <span className="text-xs text-slate-500">ngày</span>
+                  <button
+                    type="button"
+                    onClick={() => setSetMethod('date')}
+                    className={`px-3 py-1.5 rounded-full border cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+                      setMethod === 'date'
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    Chọn ngày cụ thể
+                  </button>
                 </div>
-              )}
-            </div>
+
+                {setMethod === 'days' ? (
+                  <RetentionSelector
+                    value={resetDays}
+                    onChange={setResetDays}
+                    disabled={isSubmitting}
+                    compact
+                  />
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <label htmlFor="retention-exact-date" className="block text-xs font-semibold text-slate-700">
+                      Ngày hết hạn lưu trữ mới
+                    </label>
+                    <input
+                      id="retention-exact-date"
+                      type="date"
+                      min={formatDateInputValue(computeExpiryDateFromDays(1))}
+                      max={formatDateInputValue(computeExpiryDateFromDays(3650))}
+                      value={exactDate}
+                      disabled={isSubmitting}
+                      onChange={(e) => setExactDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              * Sau khi gia hạn thành công, mốc cảnh báo 7 ngày trước khi hết hạn sẽ tự động được thiết lập lại cho chu kỳ mới.
+              * Sau khi cập nhật thời hạn thành công, mốc cảnh báo nhắc trước khi hết hạn sẽ tự động được thiết lập lại theo chu kỳ mới.
             </p>
 
             {/* Actions */}
@@ -256,7 +415,13 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
                 ) : (
                   <PlusCircle className="w-4 h-4" />
                 )}
-                <span>{isSubmitting ? 'Đang gia hạn...' : `Gia hạn (+${additionalDays} ngày)`}</span>
+                <span>
+                  {isSubmitting
+                    ? 'Đang cập nhật...'
+                    : mode === 'extend'
+                      ? `Gia hạn (+${additionalDays} ngày)`
+                      : 'Cập nhật thời hạn'}
+                </span>
               </button>
             </div>
           </form>

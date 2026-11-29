@@ -7,7 +7,6 @@ import {
   Lock,
   Calendar,
   Tag,
-  Clock,
   ShieldCheck,
   AlertCircle,
   CheckCircle2,
@@ -20,6 +19,7 @@ import { DocumentSubmissionResultDto } from '../types/document.types';
 import { createTransport } from '@/services/upload/large/createTransport';
 import { LargeFileUploader } from '@/services/upload/large/LargeFileUploader';
 import type { LargeSession } from '@/services/upload/large/largeUploadApi';
+import { DEFAULT_RETENTION_DAYS, RetentionSelector } from '@/components/upload/RetentionSelector';
 
 interface DocumentSubmissionModalProps {
   isOpen: boolean;
@@ -27,14 +27,6 @@ interface DocumentSubmissionModalProps {
   parentFolderId?: string | null;
   onSuccess?: (result: DocumentSubmissionResultDto) => void;
 }
-
-const RETENTION_OPTIONS = [
-  { label: '30 ngày (Mặc định)', value: 30 },
-  { label: '90 ngày (3 tháng)', value: 90 },
-  { label: '180 ngày (6 tháng)', value: 180 },
-  { label: '365 ngày (1 năm)', value: 365 },
-  { label: 'Tùy chỉnh...', value: -1 },
-];
 
 export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = ({
   isOpen,
@@ -56,9 +48,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
   const [description, setDescription] = useState('');
 
   // Retention State
-  const [retentionOption, setRetentionOption] = useState<number>(30);
-  const [customValue, setCustomValue] = useState<number>(60);
-  const [customUnit, setCustomUnit] = useState<'days' | 'months' | 'years'>('days');
+  const [effectiveRetentionDays, setEffectiveRetentionDays] = useState<number>(DEFAULT_RETENTION_DAYS);
 
   // Status & Progress State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -77,9 +67,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     setKeywords('');
     setAbstract('');
     setDescription('');
-    setRetentionOption(30);
-    setCustomValue(60);
-    setCustomUnit('days');
+    setEffectiveRetentionDays(DEFAULT_RETENTION_DAYS);
     setIsSubmitting(false);
     setUploadPercent(0);
     setErrorMessage('');
@@ -104,30 +92,6 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
   };
 
   if (!isOpen) return null;
-
-  // Tính ngày hết hạn và số ngày lưu trữ thực tế
-  const getEstimatedExpiry = (): { expiryDate: Date; days: number } => {
-    const date = new Date();
-    if (retentionOption !== -1) {
-      date.setDate(date.getDate() + retentionOption);
-      return { expiryDate: date, days: retentionOption };
-    }
-
-    const val = Math.max(1, customValue || 1);
-    if (customUnit === 'years') {
-      date.setFullYear(date.getFullYear() + val);
-    } else if (customUnit === 'months') {
-      date.setMonth(date.getMonth() + val);
-    } else {
-      date.setDate(date.getDate() + val);
-    }
-
-    const diffMs = date.getTime() - Date.now();
-    const calculatedDays = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)));
-    return { expiryDate: date, days: calculatedDays };
-  };
-
-  const { expiryDate: estimatedExpiryDate, days: effectiveRetentionDays } = getEstimatedExpiry();
 
   const handleFileChange = (file: File) => {
     setSelectedFile(file);
@@ -500,62 +464,12 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           </div>
 
           {/* 8. Thời hạn lưu trữ (Uploader-Driven Retention) */}
-          <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-100 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-blue-600" />
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  8. Thời hạn lưu trữ chủ động
-                </span>
-              </div>
-              <span className="text-xs font-medium text-blue-700">
-                Hết hạn: {estimatedExpiryDate.toLocaleDateString('vi-VN')}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {RETENTION_OPTIONS.map((opt) => (
-                <button
-                  type="button"
-                  key={opt.value}
-                  onClick={() => setRetentionOption(opt.value)}
-                  className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center ${retentionOption === opt.value
-                    ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                    }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            {retentionOption === -1 && (
-              <div className="flex items-center gap-2 pt-1 flex-wrap">
-                <span className="text-xs text-slate-600 font-medium">Nhập thời hạn:</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={customUnit === 'years' ? 10 : customUnit === 'months' ? 120 : 3650}
-                  value={customValue}
-                  onChange={(e) => setCustomValue(Math.max(1, Number(e.target.value)))}
-                  className="w-20 px-3 py-1.5 rounded-full border border-slate-300 bg-white text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-center shadow-2xs font-semibold"
-                />
-                <select
-                  value={customUnit}
-                  onChange={(e) => setCustomUnit(e.target.value as 'days' | 'months' | 'years')}
-                  className="px-3 py-1.5 rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none cursor-pointer shadow-2xs"
-                >
-                  <option value="days">Ngày</option>
-                  <option value="months">Tháng</option>
-                  <option value="years">Năm</option>
-                </select>
-              </div>
-            )}
-
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              * Hệ thống sẽ gửi thông báo nhắc trước 7 ngày khi tài liệu sắp đến hạn. Sau thời hạn lưu trữ, tệp sẽ được dọn dẹp để tự động tối ưu hóa bộ nhớ.
-            </p>
-          </div>
+          <RetentionSelector
+            value={effectiveRetentionDays}
+            onChange={setEffectiveRetentionDays}
+            disabled={isSubmitting}
+            label="8. Thời hạn lưu trữ chủ động"
+          />
 
           {/* Thanh Tiến Trình Khi Đang Upload */}
           {isSubmitting && (

@@ -105,7 +105,8 @@ export async function uploadTenantFilesApi(
   _tenantId?: string,
   folderId?: string,
   _storageProviderId?: string,
-  _userId?: string
+  _userId?: string,
+  retentionDays?: number
 ): Promise<MultipleFileUploadResultDto> {
   const selection = Array.from(files);
   const oversized = selection.find((file) => file.size > LARGE_FILE_THRESHOLD_BYTES);
@@ -115,10 +116,11 @@ export async function uploadTenantFilesApi(
     );
   }
   if (selection.length > 1 || selection.some((file) => !!file.webkitRelativePath))
-    return driveApi.uploadFiles(selection, folderId);
+    return driveApi.uploadFiles(selection, folderId, [], undefined, undefined, undefined, undefined, retentionDays);
   const formData = new FormData();
   Array.from(files).forEach((f) => formData.append('files', f));
   if (folderId) formData.append('folderId', folderId);
+  if (retentionDays && retentionDays > 0) formData.append('retentionDays', String(retentionDays));
 
   const response = await apiClient.post<any, any>(API_ENDPOINTS.FILES.UPLOAD, formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600000 });
 
@@ -137,7 +139,8 @@ export async function uploadDirectTenantFilesApi(
   folderId?: string,
   _storageProviderId?: string,
   _userId?: string,
-  onProgress?: (fileName: string, progress: DirectUploadProgress) => void
+  onProgress?: (fileName: string, progress: DirectUploadProgress) => void,
+  retentionDays?: number
 ): Promise<MultipleFileUploadResultDto> {
   const selection = Array.from(files);
   const oversized = selection.find((file) => file.size > LARGE_FILE_THRESHOLD_BYTES);
@@ -146,7 +149,7 @@ export async function uploadDirectTenantFilesApi(
       `Tệp "${oversized.name}" vượt ngưỡng ${LARGE_FILE_THRESHOLD_BYTES} byte, vui lòng dùng luồng tải file lớn (uploadSelection) thay vì gọi uploadDirectTenantFilesApi trực tiếp.`
     );
   }
-  return driveApi.uploadDirectFiles(files, folderId, onProgress);
+  return driveApi.uploadDirectFiles(files, folderId, onProgress, retentionDays);
 }
 
 export interface GetTenantFilesParams {

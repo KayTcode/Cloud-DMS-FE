@@ -3,6 +3,7 @@ import {
   DocumentDetailsDto,
   DocumentSubmissionResultDto,
   ExtendRetentionPayload,
+  UpdateRetentionPayload,
   UpdateDocumentMetadataPayload,
   UploadDocumentPayload,
 } from '../types';
@@ -152,11 +153,22 @@ export const documentApi = {
   },
 
   /**
-   * Gia hạn thời hạn lưu trữ tài liệu
+   * Gia hạn thời hạn lưu trữ tài liệu (+thêm ngày)
    */
   extendRetention: async (payload: ExtendRetentionPayload): Promise<any> => {
     const res: any = await apiClient.post(`/files/${payload.fileId}/extend-retention`, {
       additionalDays: payload.additionalDays,
+    });
+    return res?.value ?? res?.data ?? res;
+  },
+
+  /**
+   * Đặt lại hoặc rút ngắn/gia hạn thời hạn lưu trữ tài liệu theo số ngày hoặc mốc ngày hết hạn cụ thể
+   */
+  updateRetention: async (payload: UpdateRetentionPayload): Promise<any> => {
+    const res: any = await apiClient.put(`/files/${payload.fileId}/retention`, {
+      retentionDays: payload.retentionDays ?? null,
+      expiresAtUtc: payload.expiresAtUtc ?? null,
     });
     return res?.value ?? res?.data ?? res;
   },

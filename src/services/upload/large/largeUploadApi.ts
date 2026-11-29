@@ -35,6 +35,7 @@ export interface BeginLargeRequest {
   replaceFileId?: string | null;
   drive?: string | null;
   departmentId?: string | null;
+  retentionDays?: number | null;
   archiveKind: ArchiveKind;
 }
 

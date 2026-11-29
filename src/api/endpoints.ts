@@ -54,7 +54,6 @@ export const API_ENDPOINTS = {
   DEPARTMENT: {
     SETUP: '/department/setup',
     SETUP_INFO: '/department/setup-info',
-    RETENTION_POLICY: '/department/retention-policy',
     QUOTA_USERS: (deptId: string) => `/department/${deptId}/quota/users`,
     ALLOCATE_USER_QUOTA: (deptId: string, userId: string) => `/department/${deptId}/quota/users/${userId}`,
     EMPLOYEES: (deptId: string) => `/department/${deptId}/employees`,

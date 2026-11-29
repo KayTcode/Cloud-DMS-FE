@@ -97,6 +97,7 @@ export function mapDriveChildrenToItems(
         description: f.metadata.description ?? null,
       } : null,
       scanStatus: f.scanStatus ?? null,
+      expiresAt: f.expiresAt || null,
       isSharedLink: f.isSharedLink ?? undefined,
       isSharedToDepartment: f.isSharedToDepartment ?? undefined,
     } as DriveItem;

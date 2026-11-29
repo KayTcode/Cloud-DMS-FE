@@ -282,4 +282,32 @@ const LARGE = uploadRouting.LARGE_FILE_THRESHOLD_BYTES;
   console.log('PASS: tree_reportsPendingCountDownToZero');
 }
 
+// --- retentionDays_forwardedToZipAndLarge ---
+{
+  const small = makeFile('small.pdf', 1024);
+  const large = makeFile('large.bin', LARGE + 1);
+  const zipTargets = [];
+  const largeTargets = [];
+
+  await uploadSelection([small], [], { folderId: 'root-1', retentionDays: 90 }, {
+    uploadZip: async (_f, _d, target) => { zipTargets.push(target); },
+    enqueueLarge: async () => {},
+    createFolder: async () => ({ id: 'f' }),
+    reportPendingCount: () => {},
+    readHead: headOf([0, 0, 0, 0]),
+  });
+
+  await uploadSelection([large], [], { folderId: 'root-1', retentionDays: 180 }, {
+    uploadZip: async () => {},
+    enqueueLarge: async (_f, target) => { largeTargets.push(target); },
+    createFolder: async () => ({ id: 'f' }),
+    reportPendingCount: () => {},
+    readHead: headOf([0, 0, 0, 0]),
+  });
+
+  assert.equal(zipTargets[0].retentionDays, 90);
+  assert.equal(largeTargets[0].retentionDays, 180);
+  console.log('PASS: retentionDays_forwardedToZipAndLarge');
+}
+
 console.log('PASS: all large-upload-selection tests');

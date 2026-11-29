@@ -37,6 +37,7 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { UnscannedDownloadDialog } from '@/components/feedback/UnscannedDownloadDialog';
 import { DocumentModalsContainer, useDocumentModals, DocumentContextMenu } from '@/features/document-submission';
 import { DocumentDetailsDto } from '@/features/document-submission';
+import { RetentionBadge } from '@/components/upload/RetentionSelector';
 
 interface DriveViewProps {
   items: DriveItem[];
@@ -1029,6 +1030,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
+                            <RetentionBadge expiresAt={file.expiresAt} />
                             {file.scanStatus === 'TooLargeToScan' && (
                               <span
                                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200/60 rounded text-[9px] font-medium"
@@ -1171,10 +1173,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                     <div className="text-[10px] text-slate-500 mt-0.5">{file.authorName}</div>
                                   )}
                                   {file.scanStatus === 'TooLargeToScan' && (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-medium mt-0.5">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-medium mt-0.5 mr-1">
                                       <ShieldAlert className="w-3 h-3" /> Quá lớn để quét virus
                                     </span>
                                   )}
+                                  <RetentionBadge expiresAt={file.expiresAt} className="mt-0.5" />
                                 </div>
                               </div>
                             </td>

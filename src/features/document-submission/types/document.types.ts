@@ -98,3 +98,9 @@ export interface ExtendRetentionPayload {
   additionalDays: number;
 }
 
+export interface UpdateRetentionPayload {
+  fileId: string;
+  retentionDays?: number | null;
+  expiresAtUtc?: string | null;
+}
+

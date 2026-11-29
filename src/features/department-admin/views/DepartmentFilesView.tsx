@@ -64,6 +64,8 @@ import { useFileConflictResolver, PreparedUploadItem } from '@/hooks/useFileConf
 import { FileConflictModal } from '@/components/upload/FileConflictModal';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import { UnscannedDownloadDialog } from '@/components/feedback/UnscannedDownloadDialog';
+import { DEFAULT_RETENTION_DAYS, RetentionBadge } from '@/components/upload/RetentionSelector';
+import { UploadRetentionConfirmModal } from '@/components/upload/UploadRetentionConfirmModal';
 
 async function readFileHead(file: File): Promise<Uint8Array> {
   const buffer = await file.slice(0, 65536).arrayBuffer();
@@ -538,8 +540,19 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     }
   };
 
-  // Upload execution after conflict resolution
-  const executeUploadPreparedItems = async (preparedItems: PreparedUploadItem[], directories: string[] = []) => {
+  const pendingDirectoriesRef = useRef<string[]>([]);
+  const [pendingUploadBatch, setPendingUploadBatch] = useState<{
+    items: PreparedUploadItem[];
+    directories: string[];
+  } | null>(null);
+
+  // Upload execution after conflict resolution and retention confirmation
+  const executeUploadPreparedItems = async (
+    preparedItems: PreparedUploadItem[],
+    directories: string[] = [],
+    retentionDays: number = DEFAULT_RETENTION_DAYS,
+    applyRetentionOnReplace: boolean = false
+  ) => {
     if (!preparedItems || preparedItems.length === 0) return;
 
     try {
@@ -552,6 +565,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
         const item = preparedItems[i];
 
         if (item.replaceFileId) {
+          const replaceRetentionDays = applyRetentionOnReplace ? retentionDays : undefined;
           // File được chọn THAY THẾ
           if (item.file.size > 25 * 1024 * 1024) {
             // File lớn > 25MB -> qua enqueueLarge kèm replaceFileId
@@ -559,6 +573,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               folderId: uploadFolderId,
               drive: 'personal',
               replaceFileId: item.replaceFileId,
+              retentionDays: replaceRetentionDays,
             });
           } else {
             // File nhỏ -> qua driveApi.uploadFiles kèm replaceFileId (kho cá nhân của trưởng phòng)
@@ -572,7 +587,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                   if (e.total && e.total > 0) handle.onProgress(e.loaded, e.total);
                 },
                 item.replaceFileId,
-                'personal'
+                'personal',
+                undefined,
+                replaceRetentionDays
               );
               handle.onDone();
             } catch (err) {
@@ -585,16 +602,25 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           await uploadSelection(
             [item.file],
             directories,
-            { folderId: uploadFolderId, departmentId: department.id },
+            { folderId: uploadFolderId, departmentId: department.id, retentionDays },
             {
               uploadZip: async (files, dirs, target) => {
                 const itemHandles = files.map((f) => registerRegularUpload(f));
                 try {
-                  const res = await driveApi.uploadFiles(files, target.folderId, dirs, (e) => {
-                    if (e.total && e.total > 0) {
-                      itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
-                    }
-                  });
+                  const res = await driveApi.uploadFiles(
+                    files,
+                    target.folderId,
+                    dirs,
+                    (e) => {
+                      if (e.total && e.total > 0) {
+                        itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
+                      }
+                    },
+                    undefined,
+                    target.drive,
+                    undefined,
+                    target.retentionDays
+                  );
                   itemHandles.forEach((h) => h.onDone());
                   return res;
                 } catch (err) {
@@ -626,18 +652,25 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   };
 
   const { inspectAndResolveConflicts, conflictModalProps } = useFileConflictResolver({
-    onReadyToUpload: (prepared) => executeUploadPreparedItems(prepared),
+    onReadyToUpload: (prepared) => {
+      setPendingUploadBatch({
+        items: prepared,
+        directories: pendingDirectoriesRef.current,
+      });
+    },
   });
 
-  // Upload handler with pre-upload conflict detection
+  // Upload handler with pre-upload conflict detection and retention confirmation
   const handleUploadFiles = async (fileList: FileList | File[], directories: string[] = []) => {
     if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
+    pendingDirectoriesRef.current = directories;
     inspectAndResolveConflicts(fileList, items.filter((i) => i.type !== 'folder'));
   };
 
   // Direct Cloud Upload handler (Direct-to-Storage: Google Drive / OneDrive / S3)
   const handleUploadDirectFiles = async (fileList: FileList | File[]) => {
     if (!fileList || fileList.length === 0) return;
+    pendingDirectoriesRef.current = [];
     inspectAndResolveConflicts(fileList, items.filter((i) => i.type !== 'folder'));
   };
 
@@ -1706,6 +1739,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
+                            <RetentionBadge expiresAt={file.expiresAt} />
                             {file.scanStatus === 'TooLargeToScan' && (
                               <span
                                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200/60 rounded text-[9px] font-medium"
@@ -1756,10 +1790,11 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                                   </span>
                                 )}
                                 {file.scanStatus === 'TooLargeToScan' && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-medium mt-0.5">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-medium mt-0.5 mr-1">
                                     <ShieldAlert className="w-3 h-3" /> Quá lớn để quét virus
                                   </span>
                                 )}
+                                <RetentionBadge expiresAt={file.expiresAt} className="mt-0.5" />
                               </div>
                             </div>
                           </td>
@@ -2023,6 +2058,36 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
 
       {/* Hộp thoại xử lý xung đột tệp trùng tên khi tải lên */}
       <FileConflictModal {...conflictModalProps} />
+
+      {/* Hộp thoại xác nhận thời hạn lưu trữ trước khi tải lên */}
+      <UploadRetentionConfirmModal
+        isOpen={pendingUploadBatch !== null}
+        fileCount={pendingUploadBatch?.items.length ?? 0}
+        directoryCount={pendingUploadBatch?.directories.length ?? 0}
+        totalBytes={pendingUploadBatch?.items.reduce((sum, i) => sum + i.file.size, 0) ?? 0}
+        fileNames={pendingUploadBatch?.items.map((i) => i.file.name) ?? []}
+        replaceCount={pendingUploadBatch?.items.filter((i) => Boolean(i.replaceFileId)).length ?? 0}
+        targetLabel={`Kho phòng ban ${department.name}`}
+        onCancel={() => {
+          pendingDirectoriesRef.current = [];
+          setPendingUploadBatch(null);
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          if (directFileInputRef.current) directFileInputRef.current.value = '';
+        }}
+        onConfirm={(retentionDays, applyRetentionOnReplace) => {
+          const batch = pendingUploadBatch;
+          pendingDirectoriesRef.current = [];
+          setPendingUploadBatch(null);
+          if (batch) {
+            void executeUploadPreparedItems(
+              batch.items,
+              batch.directories,
+              retentionDays,
+              applyRetentionOnReplace
+            );
+          }
+        }}
+      />
 
       {/* Bộ Modals quản lý tài liệu và siêu dữ liệu tập trung */}
       <DocumentModalsContainer

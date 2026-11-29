@@ -49,6 +49,7 @@ import {
   getExpiringFilesApi,
   permanentDeleteFileApi,
 } from '@/features/tenants/api/fileApi';
+import { DEFAULT_RETENTION_DAYS, RetentionSelector } from '@/components/upload/RetentionSelector';
 
 interface TenantStorageViewProps {
   tenant: TenantInfo;
@@ -93,6 +94,7 @@ export const TenantStorageView: React.FC<TenantStorageViewProps> = ({
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [uploadDeptId, setUploadDeptId] = useState<string>('');
+  const [uploadRetentionDays, setUploadRetentionDays] = useState<number>(DEFAULT_RETENTION_DAYS);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
 
@@ -409,10 +411,13 @@ export const TenantStorageView: React.FC<TenantStorageViewProps> = ({
         tenant.id,
         undefined, // folderId
         undefined, // providerId
-        uploadDeptId || undefined
+        uploadDeptId || undefined,
+        uploadRetentionDays
       );
 
       addToast('success', `Đã tải lên tệp tin thành công!`);
+      setUploadRetentionDays(DEFAULT_RETENTION_DAYS);
+      setUploadRetentionDays(DEFAULT_RETENTION_DAYS);
       setIsUploadModalOpen(false);
       fetchReportFiles();
     } catch (err: any) {
@@ -435,7 +440,10 @@ export const TenantStorageView: React.FC<TenantStorageViewProps> = ({
         filesToUpload,
         tenant.id,
         undefined, // folderId
-        uploadDeptId || undefined
+        uploadDeptId || undefined,
+        undefined,
+        undefined,
+        uploadRetentionDays
       );
 
       if (res.failed && res.failed.length > 0) {
@@ -443,6 +451,7 @@ export const TenantStorageView: React.FC<TenantStorageViewProps> = ({
       } else {
         addToast('success', `Đã tải lên thành công ${res.uploaded.length || filesToUpload.length} tệp tin!`);
       }
+      setUploadRetentionDays(DEFAULT_RETENTION_DAYS);
       setIsUploadModalOpen(false);
       fetchReportFiles();
     } catch (err: any) {
@@ -1301,6 +1310,14 @@ export const TenantStorageView: React.FC<TenantStorageViewProps> = ({
                   ))}
                 </select>
               </div>
+
+              {/* Chọn thời hạn lưu trữ chủ động */}
+              <RetentionSelector
+                value={uploadRetentionDays}
+                onChange={setUploadRetentionDays}
+                disabled={isUploading}
+                compact
+              />
 
               {/* Khu vực chọn file tải lên */}
               <div>

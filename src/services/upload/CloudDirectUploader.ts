@@ -26,6 +26,7 @@ export interface DirectUploadOptions {
   file: File;
   folderId?: string | null;
   replaceFileId?: string | null;
+  retentionDays?: number;
   onProgress?: (progress: DirectUploadProgress) => void;
   signal?: AbortSignal;
 }
@@ -63,6 +64,7 @@ export class CloudDirectUploader {
         sizeBytes: file.size,
         folderId: folderId || null,
         replaceFileId: replaceFileId || null,
+        retentionDays: options.retentionDays ?? null,
       },
       {
         headers: {

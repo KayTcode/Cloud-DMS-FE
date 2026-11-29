@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import { driveApi, formatBytes } from '@/features/user/api/driveApi';
+import { DEFAULT_RETENTION_DAYS, RetentionSelector } from '@/components/upload/RetentionSelector';
 
 interface ReplaceDocumentFileModalProps {
   fileId: string | null;
@@ -27,12 +28,16 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
   const { enqueueLarge } = useUploadManager();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [resetRetention, setResetRetention] = useState(false);
+  const [retentionDays, setRetentionDays] = useState(DEFAULT_RETENTION_DAYS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState('');
 
   const resetForm = useCallback(() => {
     setSelectedFile(null);
+    setResetRetention(false);
+    setRetentionDays(DEFAULT_RETENTION_DAYS);
     setIsSubmitting(false);
     setUploadPercent(0);
     setErrorMessage('');
@@ -61,9 +66,14 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
     const LARGE_FILE_THRESHOLD = 25 * 1024 * 1024; // 25 MB
 
     try {
+      const nextRetentionDays = resetRetention ? retentionDays : undefined;
       if (selectedFile.size > LARGE_FILE_THRESHOLD) {
         // Luồng tệp lớn (> 25MB): Tải qua Large Upload Manager (Multipart S3 / Chunked)
-        await enqueueLarge(selectedFile, { folderId: null, replaceFileId: fileId });
+        await enqueueLarge(selectedFile, {
+          folderId: null,
+          replaceFileId: fileId,
+          retentionDays: nextRetentionDays,
+        });
       } else {
         // Luồng tệp nhỏ (<= 25MB): Tải trực tiếp qua Package Upload với cờ thay thế
         await driveApi.uploadFiles(
@@ -77,7 +87,9 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
             }
           },
           fileId,
-          'personal'
+          'personal',
+          undefined,
+          nextRetentionDays
         );
       }
 
@@ -184,6 +196,27 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
                   </button>
                 )}
               </div>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={resetRetention}
+                disabled={isSubmitting}
+                onChange={(e) => setResetRetention(e.target.checked)}
+                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span>Đặt lại thời hạn lưu trữ cho phiên bản mới (mặc định giữ nguyên hạn cũ)</span>
+            </label>
+            {resetRetention && (
+              <RetentionSelector
+                value={retentionDays}
+                onChange={setRetentionDays}
+                disabled={isSubmitting}
+                compact
+              />
             )}
           </div>
 

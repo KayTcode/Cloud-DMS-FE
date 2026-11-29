@@ -34,6 +34,7 @@ export interface DriveItem {
   isSharedToDepartment?: boolean;
   isPendingHandover?: boolean;
   metadata?: DocumentMetadataDto | null;
+  expiresAt?: string | null;
   scanStatus?: 'Pending' | 'Clean' | 'Infected' | 'Failed' | 'TooLargeToScan' | null;
 }
 
