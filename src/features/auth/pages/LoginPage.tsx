@@ -12,6 +12,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { googleStartUrl } from '@/features/auth/api/authApi';
 import { AuthRequestError } from '@/api/authClient';
+import { loginErrorMessage } from '@/features/auth/loginErrorMessages';
 
 export const LoginPage: React.FC = () => {
   const { login, isLoading } = useAuth();
@@ -27,7 +28,7 @@ export const LoginPage: React.FC = () => {
     const params = new URLSearchParams(window.location.search);
     const errorParam = params.get('error');
     if (errorParam) {
-      setErrorMessage(decodeURIComponent(errorParam));
+      setErrorMessage(loginErrorMessage(errorParam));
       // Xoá query param khỏi thanh địa chỉ để giữ URL sạch
       window.history.replaceState({}, document.title, window.location.pathname);
     }
