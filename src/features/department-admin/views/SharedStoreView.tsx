@@ -12,7 +12,7 @@ import { driveApi, formatBytes } from '@/features/user/api/driveApi';
 import { FolderDto, BreadcrumbItem } from '@/features/user/types/folder.types';
 import { DriveItem, DriveFilter, FileType, UserProfile } from '@/features/user/types';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
-import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
+import { useUploadManager, type UploadTarget } from '@/services/upload/large/UploadManagerContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 
@@ -44,10 +44,14 @@ export const SharedStoreView: React.FC = () => {
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
   const deptId = departmentId || '';
+  const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => { if (notifTimerRef.current) clearTimeout(notifTimerRef.current); }, []);
 
   const showNotification = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
+    if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     setNotification({ type, message: msg });
-    setTimeout(() => setNotification(null), 4000);
+    notifTimerRef.current = setTimeout(() => setNotification(null), 4000);
   };
 
   // Nap Kho chung bang MOT request duy nhat: GET api/drive/children?drive=shared
@@ -141,8 +145,8 @@ export const SharedStoreView: React.FC = () => {
   // Đã bỏ handleConfirmHandover và không truyền onConfirmHandover xuống DriveView.
 
   const uploadSelectionDeps = {
-    uploadZip: (files: File[], dirs: string[], target: { folderId: string | null }) =>
-      driveApi.uploadFiles(files, target.folderId, dirs),
+    uploadZip: (files: File[], dirs: string[], target: UploadTarget) =>
+      driveApi.uploadFiles(files, target.folderId, dirs, undefined, undefined, target.drive, target.departmentId),
     enqueueLarge,
     createFolder: (name: string, parentId: string | null) =>
       folderApi.createFolder({ name, parentFolderId: parentId, driveKind: 'DepartmentShared', driveOwnerId: deptId }),
@@ -152,14 +156,14 @@ export const SharedStoreView: React.FC = () => {
 
   const createUploadDepsWithProgress = () => ({
     ...uploadSelectionDeps,
-    uploadZip: async (files: File[], dirs: string[], target: { folderId: string | null }) => {
+    uploadZip: async (files: File[], dirs: string[], target: UploadTarget) => {
       const itemHandles = files.map((f) => registerRegularUpload(f));
       try {
         const res = await driveApi.uploadFiles(files, target.folderId, dirs, (e) => {
           if (e.total && e.total > 0) {
             itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
           }
-        });
+        }, undefined, target.drive, target.departmentId);
         itemHandles.forEach((h) => h.onDone());
         return res;
       } catch (err) {
@@ -174,10 +178,12 @@ export const SharedStoreView: React.FC = () => {
     const deps = createUploadDepsWithProgress();
 
     try {
-      const result = await uploadSelection(filesArray, directories, { folderId: currentFolderId }, deps);
-      await fetchFolders(currentFolderId);
+      const result = await uploadSelection(filesArray, directories, { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, deps);
+      if (!result.queued) await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
+      } else if (result.queued) {
+        showNotification('Tệp đang được tải lên nền. Bạn có thể tiếp tục làm việc.', 'info');
       } else if (result.items.some((i) => !i.ok)) {
         showNotification('Một số tệp tải lên thất bại.', 'error');
       } else {
@@ -194,10 +200,12 @@ export const SharedStoreView: React.FC = () => {
 
     try {
       // Đi qua cùng bộ phân luồng F6 (file nhỏ -> đường zip, file lớn -> F5).
-      const result = await uploadSelection(filesArray, [], { folderId: currentFolderId }, deps);
-      await fetchFolders(currentFolderId);
+      const result = await uploadSelection(filesArray, [], { folderId: currentFolderId, drive: 'shared', departmentId: deptId }, deps);
+      if (!result.queued) await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
+      } else if (result.queued) {
+        showNotification('Tệp đang được tải lên nền. Bạn có thể tiếp tục làm việc.', 'info');
       } else if (result.items.some((i) => !i.ok)) {
         showNotification('Một số tệp tải lên trực tiếp thất bại.', 'error');
       } else {
@@ -316,8 +324,8 @@ export const SharedStoreView: React.FC = () => {
           searchQuery={searchQuery}
           activeFilter={activeFilter}
           setActiveFilter={setActiveFilter}
-          onUploadFile={undefined}
-          onUploadDirectFile={undefined}
+          onUploadFile={handleUploadFiles}
+          onUploadDirectFile={handleUploadDirectFiles}
           onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
           onOpenItem={(item) => {
             if (item.archiveKind === 'folder' || item.archiveKind === 'batch'

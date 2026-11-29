@@ -1,6 +1,7 @@
 import type { ShareTarget } from './components/ShareModal';
 import { ArchiveBrowser } from './components/ArchiveBrowser';
 import React, { useState, useEffect, useCallback } from 'react';
+import { getMeApi } from '@/features/auth/api/authApi';
 import {
   DriveView,
   DriveTrashView,
@@ -204,7 +205,7 @@ export const UserPortal: React.FC = () => {
   // Nạp hạn mức dung lượng cá nhân từ backend
   const fetchPersonalQuota = useCallback(async () => {
     try {
-      const quota = await userApi.getMyQuota();
+      const [quota, me] = await Promise.all([userApi.getMyQuota(), getMeApi()]);
       if (quota) {
         setPersonalQuota(quota);
         const quotaBytes = (quota as any)?.quotaBytes ?? (quota as any)?.QuotaBytes ?? 0;
@@ -218,6 +219,11 @@ export const UserPortal: React.FC = () => {
           department: deptName || prev.department,
           storageQuotaGB: quotaGB,
           storageUsedGB: usedGB,
+          phone: me.phoneNumber ?? prev.phone,
+          jobTitle: me.jobTitle ?? prev.jobTitle,
+          location: me.location ?? prev.location,
+          timezone: me.timezone ?? prev.timezone,
+          language: me.language ?? prev.language,
         }));
       }
     } catch (error) {

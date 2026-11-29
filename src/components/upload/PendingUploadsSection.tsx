@@ -46,24 +46,26 @@ const PendingRow: React.FC<{ session: UploadSessionStatus }> = ({ session }) => 
   };
 
   return (
-    <div style={{ padding: '8px 12px', borderBottom: '1px solid #e5e7eb' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-        <span style={{ fontWeight: 500 }}>{session.fileName}</span>
-        <span>{formatBytes(session.sizeBytes)}</span>
+    <div className="px-3 py-2 border-b border-slate-100 last:border-b-0">
+      <div className="flex justify-between text-sm font-medium text-slate-800">
+        <span className="truncate max-w-[200px]">{session.fileName}</span>
+        <span className="text-slate-500 shrink-0 ml-2">{formatBytes(session.sizeBytes)}</span>
       </div>
-      <div style={{ fontSize: 12, color: '#6b7280' }}>
+      <div className="text-xs text-slate-500 mt-0.5">
         {percent}% · Hạn chót: {earlierExpiry(session)}
       </div>
-      {message && <div style={{ fontSize: 12, color: '#dc2626' }}>{message}</div>}
-      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-        <button type="button" onClick={handlePickFile}>
+      {message && <div className="text-xs text-rose-600 mt-0.5">{message}</div>}
+      <div className="flex gap-2 mt-1.5">
+        <button type="button" onClick={handlePickFile}
+          className="text-xs text-indigo-600 hover:text-indigo-800 cursor-pointer">
           Tiếp tục (chọn lại file)
         </button>
-        <button type="button" onClick={() => void handleCancel()}>
+        <button type="button" onClick={() => void handleCancel()}
+          className="text-xs text-slate-400 hover:text-rose-600 cursor-pointer">
           Huỷ
         </button>
       </div>
-      <input ref={inputRef} type="file" style={{ display: 'none' }} onChange={(e) => void handleFileChosen(e)} />
+      <input ref={inputRef} type="file" className="hidden" onChange={(e) => void handleFileChosen(e)} />
     </div>
   );
 };
@@ -73,15 +75,8 @@ export const PendingUploadsSection: React.FC = () => {
   if (pendingRemote.length === 0) return null;
 
   return (
-    <div
-      style={{
-        marginBottom: 16,
-        border: '1px solid #e5e7eb',
-        borderRadius: 8,
-        background: '#fafafa',
-      }}
-    >
-      <div style={{ padding: '8px 12px', fontWeight: 600, borderBottom: '1px solid #e5e7eb' }}>
+    <div className="mb-4 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+      <div className="px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 border-b border-slate-100 dark:border-slate-700">
         Upload đang dở ({pendingRemote.length})
       </div>
       {pendingRemote.map((session) => (

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTenantContext } from '@/context/TenantContext';
+import { updateMeApi } from '@/features/auth/api/authApi';
 import {
   User,
   Mail,
@@ -55,7 +56,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   }, [currentUser.department]);
   const [phone, setPhone] = useState(currentUser.phone);
+  const [location, setLocation] = useState(currentUser.location);
+  const [timezone, setTimezone] = useState(currentUser.timezone);
+  const [language, setLanguage] = useState(currentUser.language);
   const [twoFactor, setTwoFactor] = useState(currentUser.twoFactorEnabled);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Sync form when parent updates currentUser (e.g. after successful save)
+  useEffect(() => {
+    setFullName(currentUser.fullName);
+    setJobTitle(currentUser.jobTitle);
+    setDepartment(currentUser.department);
+    setPhone(currentUser.phone);
+    setLocation(currentUser.location);
+    setTimezone(currentUser.timezone);
+    setLanguage(currentUser.language);
+    setTwoFactor(currentUser.twoFactorEnabled);
+  }, [currentUser]);
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -63,15 +80,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
 
   // Handle Save
-  const handleSaveInfo = (e: React.FormEvent) => {
+  const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateProfile({
-      fullName,
-      jobTitle,
-      department,
-      phone,
-    });
-    onShowToast('Cập nhật hồ sơ người dùng thành công!', 'success');
+    setIsSaving(true);
+    try {
+      await updateMeApi({ fullName, phone, jobTitle, location, timezone, language });
+      onUpdateProfile({ fullName, jobTitle, department, phone, location, timezone, language });
+      onShowToast('Cập nhật hồ sơ người dùng thành công!', 'success');
+    } catch (err: any) {
+      onShowToast((err as Error)?.message || 'Cập nhật thất bại, vui lòng thử lại!', 'error');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Handle Avatar Change
@@ -345,10 +365,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div className="flex justify-end pt-4 border-t border-slate-100">
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+                disabled={isSaving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-lg text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
               >
                 <Save className="w-4 h-4" />
-                <span>Lưu thay đổi hồ sơ</span>
+                <span>{isSaving ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ'}</span>
               </button>
             </div>
           </form>

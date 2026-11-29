@@ -261,6 +261,8 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           storageFormat: 'zip-store-v1',
           zipFingerprint: await fingerprintFile(archive!, sha256Hex),
           folderId: target.folderId,
+          drive: target.drive,
+          departmentId: target.departmentId,
           savedAt: Date.now(),
         });
       } catch {
@@ -316,13 +318,11 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           } else if (e.state === 'paused' && !target.replaceFileId) {
             // Replacement dialogs report success only after the new version actually completes.
             // Người dùng tự tạm dừng (hoặc hết lượt thử lại rồi tạm dừng):
-            // không phải một thất bại để báo lỗi toast, nhưng cũng chưa
-            // xong — coi như đã "giao" cho trình quản lý upload nền, không
-            // chặn các mục còn lại trong lô (uploadSelection's concurrency
-            // loop vẫn đang await promise này, nhưng các worker khác không
-            // bị ảnh hưởng). Giải quyết promise để không treo UI gọi hàm
-            // này; người gọi vẫn thấy task 'paused' qua `tasks` nếu cần.
-            settleOutcome?.('done');
+            // chưa xong nhưng cũng không phải thất bại — trả code
+            // UPLOAD_QUEUED để uploadSelection đánh dấu queued, caller báo
+            // "info" thay vì "success" và không refresh folder sớm. Promise
+            // được settle nên UI gọi hàm này không bị treo.
+            settleOutcome?.('failed', { code: 'UPLOAD_QUEUED', message: 'Tệp đang được tải lên nền.' });
             settleOutcome = null;
           }
         }
@@ -423,7 +423,11 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
       };
 
       const idempotencyKey = newId();
-      const target: UploadTarget = { folderId: status.folderId ?? saved?.folderId ?? null };
+      const target: UploadTarget = {
+        folderId: status.folderId ?? saved?.folderId ?? null,
+        drive: saved?.drive as UploadTarget['drive'],
+        departmentId: saved?.departmentId,
+      };
       const transport = createTransport(
         fullSession,
         { fileName: file.name.normalize('NFC'), sizeBytes: archive.size, folderId: target.folderId, archiveKind: 'file' },

@@ -8,6 +8,8 @@ export interface SavedSession {
   partSizeBytes: number;
   fingerprint: string;
   folderId: string | null;
+  drive?: string;
+  departmentId?: string;
   savedAt: number;
 }
 
