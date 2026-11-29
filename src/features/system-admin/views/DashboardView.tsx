@@ -54,9 +54,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ? Math.min(100, Math.round((totalAllocatedBytes / totalStorageCapacityBytes) * 100))
     : 0;
 
-  // 3. Hoạt động kiểm toán thật trích xuất từ Audit Logs API
+  // 3. Hoạt động kiểm toán thật trích xuất từ Audit Logs API (không dùng mock fallback)
   const displayActivities: SystemActivityItem[] =
-    auditLogs.length > 0
+    auditLogs && auditLogs.length > 0
       ? auditLogs.slice(0, 5).map((log) => ({
           id: log.id,
           title: `${log.action} - ${log.details}`,
@@ -64,7 +64,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           actor: log.actor,
           type: log.status === 'SUCCESS' ? 'upgrade' : 'security',
         }))
-      : activities;
+      : (activities && activities.length > 0 ? activities : []);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
@@ -74,9 +74,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Tổng Quan & Báo Cáo Hệ Thống
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Giám sát tài nguyên toàn sàn, tình trạng cấp phát Quota và nhật ký vận hành thực tế
-          </p>
         </div>
       </div>
 
@@ -93,7 +90,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <MetricCard
           title="Tổng số Người dùng"
           value={`${totalUsersCount.toLocaleString()} tài khoản`}
-          subtitle="Tài khoản nhân viên trên toàn hệ thống"
           icon={<Users className="w-4 h-4 text-emerald-600 stroke-[2.2]" />}
           iconBgColor="bg-emerald-50"
         />
@@ -105,7 +101,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ? `${formatBytes(totalAllocatedBytes)} / ${formatBytes(totalStorageCapacityBytes)}`
               : '0 GB / 0 GB'
           }
-          subtitle={`Đã cấp phát: ${allocatedPercent}% tổng dung lượng Cloud`}
+          subtitle={`Đã cấp phát: ${allocatedPercent}%`}
           icon={<Server className="w-4 h-4 text-indigo-600 stroke-[2.2]" />}
           iconBgColor="bg-indigo-50"
         />
@@ -113,7 +109,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <MetricCard
           title="Dung lượng Trống Cấp mới"
           value={`${formatBytes(totalUnallocatedBytes)} khả dụng`}
-          subtitle="Sẵn sàng phân bổ cho Doanh nghiệp mới"
           icon={<Cloud className="w-4 h-4 text-sky-600 stroke-[2.2]" />}
           iconBgColor="bg-sky-50"
         />

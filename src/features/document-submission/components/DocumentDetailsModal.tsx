@@ -16,6 +16,7 @@ import {
   Share2,
   AlertTriangle,
   Crown,
+  History,
 } from 'lucide-react';
 import { documentApi } from '../api/documentApi';
 import { driveApi, formatBytes, FileShareRecipient, detectFileType } from '@/features/user/api/driveApi';
@@ -30,6 +31,7 @@ interface DocumentDetailsModalProps {
   onOpenReplaceModal?: (fileId: string, currentFileName: string) => void;
   onOpenEditModal?: (details: DocumentDetailsDto) => void;
   onOpenExtendModal?: (details: DocumentDetailsDto) => void;
+  onOpenVersionHistoryModal?: (fileId: string, currentFileName: string) => void;
 }
 
 export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
@@ -39,6 +41,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
   onOpenReplaceModal,
   onOpenEditModal,
   onOpenExtendModal,
+  onOpenVersionHistoryModal,
 }) => {
   const [details, setDetails] = useState<DocumentDetailsDto | null>(null);
   const [shares, setShares] = useState<FileShareRecipient[]>([]);
@@ -632,6 +635,18 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>Thay thế tệp</span>
+                    </button>
+                  )}
+
+                  {onOpenVersionHistoryModal && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenVersionHistoryModal(details.fileId, fileName)}
+                      className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-full transition-colors cursor-pointer"
+                      title="Xem lịch sử các phiên bản và khôi phục nội dung cũ"
+                    >
+                      <History className="w-3.5 h-3.5" />
+                      <span>Lịch sử phiên bản</span>
                     </button>
                   )}
                 </div>

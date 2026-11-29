@@ -100,16 +100,9 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
       {/* 1. GOOGLE DRIVE STYLE HERO HEADER */}
       <div className="p-6 sm:p-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-50 text-xs font-semibold text-blue-700">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            <span>Trung tâm Điều hành Hệ thống • Cloud DMS</span>
-          </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Bảng Điều Khiển Quản Trị Viên
           </h1>
-          <p className="text-slate-500 text-xs sm:text-sm leading-relaxed">
-            Chọn một phân hệ chức năng bên dưới để xem báo cáo hoặc quản trị tài nguyên theo nhu cầu.
-          </p>
         </div>
 
         {/* Nút Tạo nhanh chuẩn Google Drive Pill */}
@@ -153,12 +146,9 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
                   </div>
 
                   {/* Tiêu đề & Mô tả ngắn gọn 1 câu */}
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-1.5">
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-2">
                     {card.title}
                   </h3>
-                  <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    {card.description}
-                  </p>
                 </div>
 
                 {/* Footer Action link */}

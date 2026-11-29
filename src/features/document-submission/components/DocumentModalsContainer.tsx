@@ -4,6 +4,7 @@ import { DocumentDetailsModal } from './DocumentDetailsModal';
 import { ReplaceDocumentFileModal } from './ReplaceDocumentFileModal';
 import { EditDocumentMetadataModal } from './EditDocumentMetadataModal';
 import { ExtendRetentionModal } from './ExtendRetentionModal';
+import { VersionHistoryModal } from './VersionHistoryModal';
 import { DocumentDetailsDto } from '../types/document.types';
 
 export interface DocumentModalsContainerProps {
@@ -15,6 +16,7 @@ export interface DocumentModalsContainerProps {
   openReplace: (fileId: string, fileName: string) => void;
   openEdit: (target: string | DocumentDetailsDto) => void;
   openExtend: (target: string | DocumentDetailsDto) => void;
+  openVersionHistory?: (fileId: string, fileName: string) => void;
   replaceState: {
     isOpen: boolean;
     fileId: string | null;
@@ -33,6 +35,12 @@ export interface DocumentModalsContainerProps {
     fileId?: string | null;
   };
   closeExtend: () => void;
+  versionHistoryState?: {
+    isOpen: boolean;
+    fileId: string | null;
+    fileName: string;
+  };
+  closeVersionHistory?: () => void;
   onSuccess: (message?: string) => void;
 }
 
@@ -45,12 +53,15 @@ export const DocumentModalsContainer: React.FC<DocumentModalsContainerProps> = (
   openReplace,
   openEdit,
   openExtend,
+  openVersionHistory,
   replaceState,
   closeReplace,
   editState,
   closeEdit,
   extendState,
   closeExtend,
+  versionHistoryState,
+  closeVersionHistory,
   onSuccess,
 }) => {
   return (
@@ -71,6 +82,7 @@ export const DocumentModalsContainer: React.FC<DocumentModalsContainerProps> = (
         onOpenReplaceModal={openReplace}
         onOpenEditModal={openEdit}
         onOpenExtendModal={openExtend}
+        onOpenVersionHistoryModal={openVersionHistory}
       />
 
       {/* 3. Modal Thay thế tệp mới */}
@@ -99,6 +111,17 @@ export const DocumentModalsContainer: React.FC<DocumentModalsContainerProps> = (
         onClose={closeExtend}
         onSuccess={() => onSuccess('Gia hạn thời hạn lưu trữ thành công!')}
       />
+
+      {/* 6. Modal Lịch sử phiên bản tệp */}
+      {versionHistoryState && closeVersionHistory && (
+        <VersionHistoryModal
+          isOpen={versionHistoryState.isOpen}
+          fileId={versionHistoryState.fileId}
+          fileName={versionHistoryState.fileName}
+          onClose={closeVersionHistory}
+          onSuccess={onSuccess}
+        />
+      )}
     </>
   );
 };

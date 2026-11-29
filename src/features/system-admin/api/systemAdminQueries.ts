@@ -239,7 +239,7 @@ export const getStorageProvidersApi = async (): Promise<StorageProviderItem[]> =
   try {
     const response: any = await axiosClient.get('/admin/storage-providers');
     const items = response?.value || response?.data || response;
-    if (Array.isArray(items) && items.length > 0) {
+    if (Array.isArray(items)) {
       return items.map((p: any) => ({
         id: p.id,
         name: p.name,

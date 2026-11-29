@@ -10,6 +10,7 @@ import {
   BellOff,
   CheckCheck,
   Clock,
+  Trash2,
 } from 'lucide-react';
 import { NotificationDto, NotificationType } from '@/features/notifications';
 
@@ -77,6 +78,18 @@ function NotificationIconBadge({ type }: { type: NotificationType }) {
           <AlertTriangle className="w-4 h-4" />
         </div>
       );
+    case 'FileExpiring':
+      return (
+        <div className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
+          <Clock className="w-4 h-4" />
+        </div>
+      );
+    case 'FileExpiredBinned':
+      return (
+        <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
+          <Trash2 className="w-4 h-4" />
+        </div>
+      );
     case 'General':
     default:
       return (
@@ -97,6 +110,10 @@ function getNotificationTag(type: NotificationType): { label: string; className:
       return { label: 'Yêu Cầu Quota', className: 'text-amber-700 bg-amber-50 border-amber-200' };
     case 'StorageProviderAlert':
       return { label: 'Cảnh Báo Lưu Trữ', className: 'text-amber-700 bg-amber-50 border-amber-200' };
+    case 'FileExpiring':
+      return { label: 'Sắp Hết Hạn', className: 'text-orange-700 bg-orange-50 border-orange-200' };
+    case 'FileExpiredBinned':
+      return { label: 'Đã Vào Thùng Rác', className: 'text-rose-700 bg-rose-50 border-rose-200' };
     case 'General':
     default:
       return { label: 'Hệ Thống', className: 'text-blue-700 bg-blue-50 border-blue-200' };

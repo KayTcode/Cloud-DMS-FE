@@ -19,6 +19,10 @@ export interface FolderDto {
   driveOwnerId: string;
   createdAt: string;
   isPendingHandover?: boolean;
+  // EARS-28: người đang xem là người tiếp nhận bàn giao của thư mục này (chỉ xem).
+  isHandoverRecipient?: boolean;
+  // EARS-28: tên người tiếp nhận — chỉ điền cho người xem là cấp quản lý.
+  handoverRecipientName?: string | null;
 }
 
 export interface BreadcrumbItem {

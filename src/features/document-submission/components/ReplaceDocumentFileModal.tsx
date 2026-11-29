@@ -7,7 +7,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
-import { formatBytes } from '@/features/user/api/driveApi';
+import { driveApi, formatBytes } from '@/features/user/api/driveApi';
 
 interface ReplaceDocumentFileModalProps {
   fileId: string | null;
@@ -58,10 +58,30 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
     setUploadPercent(0);
     setErrorMessage('');
 
-    try {
-      await enqueueLarge(selectedFile, { folderId: null, replaceFileId: fileId });
-      setUploadPercent(100);
+    const LARGE_FILE_THRESHOLD = 25 * 1024 * 1024; // 25 MB
 
+    try {
+      if (selectedFile.size > LARGE_FILE_THRESHOLD) {
+        // Luồng tệp lớn (> 25MB): Tải qua Large Upload Manager (Multipart S3 / Chunked)
+        await enqueueLarge(selectedFile, { folderId: null, replaceFileId: fileId });
+      } else {
+        // Luồng tệp nhỏ (<= 25MB): Tải trực tiếp qua Package Upload với cờ thay thế
+        await driveApi.uploadFiles(
+          [selectedFile],
+          null,
+          [],
+          (event) => {
+            if (event.total && event.total > 0) {
+              const pct = Math.round((event.loaded * 100) / event.total);
+              setUploadPercent(pct);
+            }
+          },
+          fileId,
+          'personal'
+        );
+      }
+
+      setUploadPercent(100);
       resetForm();
       if (onSuccess) {
         onSuccess();
@@ -69,8 +89,9 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
       onClose();
     } catch (err: any) {
       const msg =
-        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
         err?.response?.data?.message ||
+        err?.response?.data?.detail ||
         err?.message ||
         'Đã có lỗi xảy ra khi thay thế tệp.';
       setErrorMessage(msg);

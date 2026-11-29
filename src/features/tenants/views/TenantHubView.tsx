@@ -77,21 +77,12 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
       {/* 1. HERO HEADER CHÀO MỪNG DOANH NGHIỆP (GOOGLE WORKSPACE STYLE) */}
       <div className="p-6 sm:p-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-50 text-xs font-semibold text-blue-700">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            <span>Không gian Quản trị Doanh nghiệp</span>
-          </div>
-
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
             <span>{tenant.name || 'Doanh Nghiệp'}</span>
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-semibold">
               {tenant.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm dừng'}
             </span>
           </h1>
-
-          <p className="text-slate-500 text-xs sm:text-sm leading-relaxed">
-            Trung tâm điều hành doanh nghiệp {tenant.name}. Chọn một phân hệ bên dưới để bắt đầu quản trị phòng ban, tài nguyên và nhân sự.
-          </p>
         </div>
 
         {/* Nút hành động nhanh dạng viên thuốc */}
@@ -135,12 +126,9 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
                   </div>
 
                   {/* Tiêu đề & Mô tả */}
-                  <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-1.5">
+                  <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-2">
                     {card.title}
                   </h3>
-                  <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    {card.description}
-                  </p>
                 </div>
 
                 {/* Footer Action link */}

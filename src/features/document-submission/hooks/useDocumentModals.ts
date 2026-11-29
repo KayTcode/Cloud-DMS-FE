@@ -42,6 +42,16 @@ export function useDocumentModals(options: UseDocumentModalsOptions = {}) {
     fileId: null,
   });
 
+  const [versionHistoryState, setVersionHistoryState] = useState<{
+    isOpen: boolean;
+    fileId: string | null;
+    fileName: string;
+  }>({
+    isOpen: false,
+    fileId: null,
+    fileName: '',
+  });
+
   const openSubmission = useCallback(() => setIsSubmissionOpen(true), []);
   const closeSubmission = useCallback(() => setIsSubmissionOpen(false), []);
 
@@ -54,6 +64,14 @@ export function useDocumentModals(options: UseDocumentModalsOptions = {}) {
   }, []);
   const closeReplace = useCallback(() => {
     setReplaceState({ isOpen: false, fileId: null, fileName: '' });
+  }, []);
+
+  const openVersionHistory = useCallback((fileId: string, fileName: string) => {
+    setDetailsFileId(null);
+    setVersionHistoryState({ isOpen: true, fileId, fileName });
+  }, []);
+  const closeVersionHistory = useCallback(() => {
+    setVersionHistoryState({ isOpen: false, fileId: null, fileName: '' });
   }, []);
 
   const openEdit = useCallback((target: string | DocumentDetailsDto) => {
@@ -99,6 +117,8 @@ export function useDocumentModals(options: UseDocumentModalsOptions = {}) {
     closeEdit,
     openExtend,
     closeExtend,
+    openVersionHistory,
+    closeVersionHistory,
 
     containerProps: {
       isSubmissionOpen,
@@ -108,12 +128,15 @@ export function useDocumentModals(options: UseDocumentModalsOptions = {}) {
       openReplace,
       openEdit,
       openExtend,
+      openVersionHistory,
       replaceState,
       closeReplace,
       editState,
       closeEdit,
       extendState,
       closeExtend,
+      versionHistoryState,
+      closeVersionHistory,
       onSuccess: handleSuccess,
     },
   };
