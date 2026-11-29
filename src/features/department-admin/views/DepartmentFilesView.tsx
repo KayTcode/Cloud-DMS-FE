@@ -803,8 +803,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
             <button
               onClick={() => handleSwitchTab('files')}
               className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${activeTab === 'files'
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                ? 'bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
             >
               <FolderLock className="w-4 h-4" />
@@ -814,8 +814,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
             <button
               onClick={() => handleSwitchTab('trash')}
               className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${activeTab === 'trash'
-                  ? 'bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs'
-                  : 'text-slate-600 hover:text-rose-700 hover:bg-rose-50/50'
+                ? 'bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs'
+                : 'text-slate-600 hover:text-rose-700 hover:bg-rose-50/50'
                 }`}
             >
               <Trash2 className="w-4 h-4 text-rose-500" />
@@ -1038,8 +1038,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               <button
                 onClick={() => setViewMode('list')}
                 className={`p-1.5 px-2.5 rounded-full transition-all cursor-pointer ${viewMode === 'list'
-                    ? 'bg-[#C2E7FF] text-[#001D35] font-bold shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-[#C2E7FF] text-[#001D35] font-bold shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 title="Dạng danh sách"
               >
@@ -1049,8 +1049,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               <button
                 onClick={() => setViewMode('grid')}
                 className={`p-1.5 px-2.5 rounded-full transition-all cursor-pointer ${viewMode === 'grid'
-                    ? 'bg-[#C2E7FF] text-[#001D35] font-bold shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-[#C2E7FF] text-[#001D35] font-bold shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 title="Dạng lưới"
               >
@@ -1078,8 +1078,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               <button
                 onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${selectedTypeFilter !== 'all'
-                    ? 'border-blue-500 bg-blue-50/70 text-blue-700 font-semibold'
-                    : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+                  ? 'border-blue-500 bg-blue-50/70 text-blue-700 font-semibold'
+                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
                   }`}
               >
                 <span>
@@ -1277,92 +1277,92 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                     const isFolder = file.type === 'folder';
                     const cloudPending = Boolean((file as any).cloudDeletePending);
                     return (
-                    <div
-                      key={file.id}
-                      onClick={() => {
-                        if (isFolder) return;
-                        if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
-                          setArchiveFile(file);
-                        } else {
-                          void handleDownload(file);
-                        }
-                      }}
-                      className={`group relative bg-[#F0F4F9] hover:bg-rose-50/40 border border-slate-200/80 hover:border-rose-300 rounded-2xl flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 overflow-hidden ${isFolder ? 'cursor-default' : 'cursor-pointer'}`}
-                    >
-                      {/* Card Header */}
-                      <div className="p-3 pb-2.5 flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          {getGoogleDriveIcon(file.fileType, file.extension)}
-                          <div className="min-w-0 flex-1">
-                            <h4
-                              className="text-xs font-bold text-slate-900 truncate group-hover:text-rose-700 transition-colors"
-                              title={file.metadata?.title || file.name}
-                            >
-                              {file.metadata?.title || file.name}
-                            </h4>
-                            {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
-                              <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
-                                {file.name}
+                      <div
+                        key={file.id}
+                        onClick={() => {
+                          if (isFolder) return;
+                          if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                            setArchiveFile(file);
+                          } else {
+                            void handleDownload(file);
+                          }
+                        }}
+                        className={`group relative bg-[#F0F4F9] hover:bg-rose-50/40 border border-slate-200/80 hover:border-rose-300 rounded-2xl flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 overflow-hidden ${isFolder ? 'cursor-default' : 'cursor-pointer'}`}
+                      >
+                        {/* Card Header */}
+                        <div className="p-3 pb-2.5 flex items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            {getGoogleDriveIcon(file.fileType, file.extension)}
+                            <div className="min-w-0 flex-1">
+                              <h4
+                                className="text-xs font-bold text-slate-900 truncate group-hover:text-rose-700 transition-colors"
+                                title={file.metadata?.title || file.name}
+                              >
+                                {file.metadata?.title || file.name}
+                              </h4>
+                              {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
+                                <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
+                                  {file.name}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200 shrink-0">
+                            {file.sizeFormatted}
+                          </span>
+                        </div>
+
+                        {/* Card Body Document Preview */}
+                        <div className="bg-white mx-3 mb-2 rounded-xl p-3 shadow-2xs border border-slate-200/90 h-36 overflow-hidden flex flex-col justify-start relative select-none">
+                          <div className="text-[10px] text-slate-600 line-clamp-5 whitespace-pre-line">
+                            {file.contentSnippet || 'Tài liệu đã xóa thuộc kho lưu trữ phòng ban.'}
+                          </div>
+                          <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-white to-transparent pointer-events-none" />
+                        </div>
+
+                        {/* Card Footer with Meta & Actions */}
+                        <div className="px-3.5 py-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                          <div className="min-w-0 flex-1 pr-2">
+                            <p className="text-[10px] text-slate-500 truncate">
+                              {file.deletedAt ? `Xóa: ${file.deletedAt}` : file.updatedAt}
+                            </p>
+                            {file.deletedBy && (
+                              <p className="text-[10px] text-rose-600 truncate font-medium">
+                                Bởi: {file.deletedBy}
                               </p>
                             )}
                           </div>
-                        </div>
-                        <span className="text-[10px] font-mono text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200 shrink-0">
-                          {file.sizeFormatted}
-                        </span>
-                      </div>
 
-                      {/* Card Body Document Preview */}
-                      <div className="bg-white mx-3 mb-2 rounded-xl p-3 shadow-2xs border border-slate-200/90 h-36 overflow-hidden flex flex-col justify-start relative select-none">
-                        <div className="text-[10px] text-slate-600 line-clamp-5 whitespace-pre-line">
-                          {file.contentSnippet || 'Tài liệu đã xóa thuộc kho lưu trữ phòng ban.'}
-                        </div>
-                        <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-white to-transparent pointer-events-none" />
-                      </div>
-
-                      {/* Card Footer with Meta & Actions */}
-                      <div className="px-3.5 py-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                        <div className="min-w-0 flex-1 pr-2">
-                          <p className="text-[10px] text-slate-500 truncate">
-                            {file.deletedAt ? `Xóa: ${file.deletedAt}` : file.updatedAt}
-                          </p>
-                          {file.deletedBy && (
-                            <p className="text-[10px] text-rose-600 truncate font-medium">
-                              Bởi: {file.deletedBy}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          {cloudPending ? (
-                            <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-semibold">
-                              Đang xóa cloud
-                            </span>
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => handleRestoreFile(file.id, file.name, isFolder ? 'folder' : 'file')}
-                                disabled={isProcessingAction}
-                                className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                title="Khôi phục về phòng ban"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline">Khôi phục</span>
-                              </button>
-                              <button
-                                onClick={() => setConfirmPermanentItem(file)}
-                                disabled={isProcessingAction}
-                                className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
-                                title="Xóa vĩnh viễn"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
+                          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {cloudPending ? (
+                              <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-semibold">
+                                Đang xóa cloud
+                              </span>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => handleRestoreFile(file.id, file.name, isFolder ? 'folder' : 'file')}
+                                  disabled={isProcessingAction}
+                                  className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                  title="Khôi phục về phòng ban"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">Khôi phục</span>
+                                </button>
+                                <button
+                                  onClick={() => setConfirmPermanentItem(file)}
+                                  disabled={isProcessingAction}
+                                  className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
+                                  title="Xóa vĩnh viễn"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
+                    );
                   })}
                 </div>
               ) : (
@@ -1383,83 +1383,83 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                         const isFolder = file.type === 'folder';
                         const cloudPending = Boolean((file as any).cloudDeletePending);
                         return (
-                        <tr
-                          key={file.id}
-                          onClick={() => {
-                            if (isFolder) return;
-                            if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
-                              setArchiveFile(file);
-                            } else {
-                              void handleDownload(file);
-                            }
-                          }}
-                          className={`hover:bg-rose-50/30 transition-colors group ${isFolder ? 'cursor-default' : 'cursor-pointer'}`}
-                        >
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-3">
-                              {getGoogleDriveIcon(file.fileType, file.extension)}
-                              <div className="min-w-0">
-                                <span
-                                  className="font-semibold text-slate-800 group-hover:text-rose-700 transition-colors block truncate"
-                                  title={file.metadata?.title || file.name}
-                                >
-                                  {file.metadata?.title || file.name}
-                                </span>
-                                {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
-                                  <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
-                                    {file.name}
+                          <tr
+                            key={file.id}
+                            onClick={() => {
+                              if (isFolder) return;
+                              if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                                setArchiveFile(file);
+                              } else {
+                                void handleDownload(file);
+                              }
+                            }}
+                            className={`hover:bg-rose-50/30 transition-colors group ${isFolder ? 'cursor-default' : 'cursor-pointer'}`}
+                          >
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-3">
+                                {getGoogleDriveIcon(file.fileType, file.extension)}
+                                <div className="min-w-0">
+                                  <span
+                                    className="font-semibold text-slate-800 group-hover:text-rose-700 transition-colors block truncate"
+                                    title={file.metadata?.title || file.name}
+                                  >
+                                    {file.metadata?.title || file.name}
+                                  </span>
+                                  {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
+                                    <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
+                                      {file.name}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-slate-600">
+                              <div>
+                                <span className="font-medium text-slate-700">{file.owner?.name || department.adminName}</span>
+                                {file.deletedBy && (
+                                  <span className="block text-[10px] text-rose-600 font-medium">
+                                    Người xóa: {file.deletedBy}
                                   </span>
                                 )}
                               </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-slate-600">
-                            <div>
-                              <span className="font-medium text-slate-700">{file.owner?.name || department.adminName}</span>
-                              {file.deletedBy && (
-                                <span className="block text-[10px] text-rose-600 font-medium">
-                                  Người xóa: {file.deletedBy}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
-                            {file.deletedAt || file.updatedAt}
-                          </td>
-                          <td className="py-3 px-4 text-slate-600 font-mono text-xs">
-                            {file.sizeFormatted}
-                          </td>
-                          <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-center justify-end gap-1.5">
-                              {cloudPending ? (
-                                <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-semibold">
-                                  Đang xóa cloud
-                                </span>
-                              ) : (
-                                <>
-                                  <button
-                                    onClick={() => handleRestoreFile(file.id, file.name, isFolder ? 'folder' : 'file')}
-                                    disabled={isProcessingAction}
-                                    className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                    title="Khôi phục về thư mục ban đầu"
-                                  >
-                                    <RotateCcw className="w-3.5 h-3.5" />
-                                    <span>Khôi phục</span>
-                                  </button>
-                                  <button
-                                    onClick={() => setConfirmPermanentItem(file)}
-                                    disabled={isProcessingAction}
-                                    className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
-                                    title="Xóa vĩnh viễn giải phóng dung lượng"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
+                            </td>
+                            <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
+                              {file.deletedAt || file.updatedAt}
+                            </td>
+                            <td className="py-3 px-4 text-slate-600 font-mono text-xs">
+                              {file.sizeFormatted}
+                            </td>
+                            <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-1.5">
+                                {cloudPending ? (
+                                  <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-semibold">
+                                    Đang xóa cloud
+                                  </span>
+                                ) : (
+                                  <>
+                                    <button
+                                      onClick={() => handleRestoreFile(file.id, file.name, isFolder ? 'folder' : 'file')}
+                                      disabled={isProcessingAction}
+                                      className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                      title="Khôi phục về thư mục ban đầu"
+                                    >
+                                      <RotateCcw className="w-3.5 h-3.5" />
+                                      <span>Khôi phục</span>
+                                    </button>
+                                    <button
+                                      onClick={() => setConfirmPermanentItem(file)}
+                                      disabled={isProcessingAction}
+                                      className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
+                                      title="Xóa vĩnh viễn giải phóng dung lượng"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
                       })}
                     </tbody>
                   </table>
@@ -1482,18 +1482,16 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                       key={folder.id}
                       onDoubleClick={() => navigateToFolder(folder.id)}
                       onClick={() => navigateToFolder(folder.id)}
-                      className={`group relative border rounded-2xl p-3 px-3.5 flex flex-col gap-2 transition-all duration-150 cursor-pointer ${
-                        folder.isPendingHandover
+                      className={`group relative border rounded-2xl p-3 px-3.5 flex flex-col gap-2 transition-all duration-150 cursor-pointer ${folder.isPendingHandover
                           ? 'bg-amber-50/60 hover:bg-amber-100/70 border-amber-300'
                           : 'bg-[#F0F4F9] hover:bg-[#E1E9F4] border-slate-200/70 hover:border-slate-300'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                              folder.isPendingHandover ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'
-                            }`}
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${folder.isPendingHandover ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'
+                              }`}
                           >
                             <Folder className="w-4 h-4 fill-current" />
                           </div>

@@ -436,9 +436,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
             <>
               <button
                 onClick={() => setCurrentFolderId(null)}
-                className={`font-semibold transition-colors cursor-pointer ${
-                  currentFolderId === null ? 'text-slate-900 text-lg' : 'text-slate-500 hover:text-slate-900'
-                }`}
+                className={`font-semibold transition-colors cursor-pointer ${currentFolderId === null ? 'text-slate-900 text-lg' : 'text-slate-500 hover:text-slate-900'
+                  }`}
               >
                 Tài liệu của tôi
               </button>
@@ -545,18 +544,16 @@ export const DriveView: React.FC<DriveViewProps> = ({
           <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
             <button
               onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                viewMode === 'grid' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-              }`}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
               title="Xem dạng lưới"
             >
               <Grid className="w-4 h-4" />
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                viewMode === 'list' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-              }`}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${viewMode === 'list' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
               title="Xem dạng danh sách"
             >
               <List className="w-4 h-4" />
@@ -573,51 +570,46 @@ export const DriveView: React.FC<DriveViewProps> = ({
               setActiveFilter('all');
               setCurrentFolderId(null);
             }}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
-              activeFilter === 'all'
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${activeFilter === 'all'
                 ? 'bg-blue-100 text-blue-800 font-semibold border border-blue-200 shadow-2xs'
                 : 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/80'
-            }`}
+              }`}
           >
             Tất cả tài liệu
           </button>
           <button
             onClick={() => setActiveFilter('mine')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
-              activeFilter === 'mine'
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${activeFilter === 'mine'
                 ? 'bg-blue-100 text-blue-800 font-semibold border border-blue-200 shadow-2xs'
                 : 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/80'
-            }`}
+              }`}
           >
             Tài liệu của tôi
           </button>
           <button
             onClick={() => setActiveFilter('shared')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
-              activeFilter === 'shared'
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${activeFilter === 'shared'
                 ? 'bg-blue-100 text-blue-800 font-semibold border border-blue-200 shadow-2xs'
                 : 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/80'
-            }`}
+              }`}
           >
             Được chia sẻ
           </button>
           <button
             onClick={() => setActiveFilter('recent')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
-              activeFilter === 'recent'
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${activeFilter === 'recent'
                 ? 'bg-blue-100 text-blue-800 font-semibold border border-blue-200 shadow-2xs'
                 : 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/80'
-            }`}
+              }`}
           >
             Gần đây
           </button>
           <button
             onClick={() => setActiveFilter('starred')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeFilter === 'starred'
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${activeFilter === 'starred'
                 ? 'bg-blue-100 text-blue-800 font-semibold border border-blue-200 shadow-2xs'
                 : 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/80'
-            }`}
+              }`}
           >
             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
             <span>Có gắn dấu sao</span>
@@ -692,11 +684,10 @@ export const DriveView: React.FC<DriveViewProps> = ({
                 {apiFolders.map((folder) => (
                   <div
                     key={folder.id}
-                    className={`bg-white rounded-xl p-4 border hover:shadow-sm transition-all group flex flex-col gap-2 relative ${
-                      folder.isPendingHandover
+                    className={`bg-white rounded-xl p-4 border hover:shadow-sm transition-all group flex flex-col gap-2 relative ${folder.isPendingHandover
                         ? 'border-orange-300 bg-orange-50/30'
                         : 'border-slate-200/90 hover:border-amber-400'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <div
@@ -741,10 +732,10 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200 shrink-0">
                                   {driveKind === 'DepartmentShared'
                                     ? (folder.isHandoverRecipient
-                                        ? 'Bàn giao cho bạn · Chỉ xem'
-                                        : (folder.handoverRecipientName
-                                            ? `Bàn giao cho: ${folder.handoverRecipientName}`
-                                            : 'Trưởng phòng lưu giữ'))
+                                      ? 'Bàn giao cho bạn · Chỉ xem'
+                                      : (folder.handoverRecipientName
+                                        ? `Bàn giao cho: ${folder.handoverRecipientName}`
+                                        : 'Trưởng phòng lưu giữ'))
                                     : 'Chờ xác nhận'}
                                 </span>
                               )}
@@ -1102,9 +1093,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   className="text-slate-300 hover:text-amber-500 cursor-pointer"
                                 >
                                   <Star
-                                    className={`w-4 h-4 ${
-                                      file.starred ? 'fill-amber-400 text-amber-500' : ''
-                                    }`}
+                                    className={`w-4 h-4 ${file.starred ? 'fill-amber-400 text-amber-500' : ''
+                                      }`}
                                   />
                                 </button>
                                 <div className="shrink-0">{getFileIcon(file.fileType)}</div>
@@ -1307,7 +1297,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
         </div>
       )}
 
-    
+
       {/* Bộ Modals quản lý tài liệu và thông tin tệp tập trung */}
       <DocumentModalsContainer
         parentFolderId={currentFolderId && !currentFolderId.startsWith('drive-') ? currentFolderId : null}

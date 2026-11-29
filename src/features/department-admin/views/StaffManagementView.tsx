@@ -322,7 +322,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                           >
                             <Sliders className="w-3.5 h-3.5" />
                           </button>
-                          {onOffboardMember && member.role !== 'Trưởng phòng' && (
+                          {onOffboardMember && member.role !== 'Trưởng phòng' && member.status !== 'paused' && (
                             <button
                               onClick={() => onOffboardMember(member)}
                               title="Vô hiệu hóa & Bàn giao tài sản số"
