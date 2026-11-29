@@ -46,6 +46,7 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
   onDownloadItem,
   onShowToast,
 }) => {
+  const [activeSharedFolder, setActiveSharedFolder] = useState<string | undefined>();
   const [items, setItems] = useState<SharedFileItem[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [pageNumber, setPageNumber] = useState<number>(1);
@@ -114,6 +115,8 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
   useEffect(() => {
     fetchSharedFiles();
   }, [fetchSharedFiles]);
+
+  useEffect(() => { setActiveSharedFolder(undefined); }, [activeSubTab, debouncedSearch]);
 
   const toDriveItem = (item: SharedFileItem): DriveItem => {
     return {
@@ -435,11 +438,12 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
       </div>
 
       {/* 3. SHARED FOLDER BROWSER (Flat Style) */}
-      <SharedFolderBrowser
+      <SharedFolderBrowser key={`${activeSubTab}:${debouncedSearch}`} onFolderChange={setActiveSharedFolder}
         onOpenFile={handlePreview}
         onDownloadFile={handleDownload}
       />
 
+      <div hidden={Boolean(activeSharedFolder)}>
       {/* 4. MAIN CONTENT AREA */}
       {isLoading ? (
         // Loading Skeletons
@@ -744,6 +748,7 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
           </div>
         </div>
       )}
+      </div>
       </>
       )}
 

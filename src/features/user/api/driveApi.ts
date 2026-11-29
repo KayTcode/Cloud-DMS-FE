@@ -484,6 +484,7 @@ export const driveApi = {
     try {
       const res: any = await apiClient.get('/files/shared', {
         params: {
+          directOnly: !params?.searchTerm?.trim(),
           pageNumber: params?.pageNumber ?? 1,
           pageSize: params?.pageSize ?? 20,
           searchTerm: params?.searchTerm?.trim() || undefined,

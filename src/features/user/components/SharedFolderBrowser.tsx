@@ -4,11 +4,12 @@ import { driveApi } from '../api/driveApi';
 import { SharedFileItem } from '../types';
 
 interface Props {
+  onFolderChange?: (id?: string) => void;
   onOpenFile: (file: SharedFileItem) => void;
   onDownloadFile: (file: SharedFileItem) => void;
 }
 
-export const SharedFolderBrowser: React.FC<Props> = ({ onOpenFile, onDownloadFile }) => {
+export const SharedFolderBrowser: React.FC<Props> = ({ onOpenFile, onDownloadFile, onFolderChange }) => {
   const [path, setPath] = useState<{ id: string; name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -31,7 +32,7 @@ export const SharedFolderBrowser: React.FC<Props> = ({ onOpenFile, onDownloadFil
     return () => { active = false; };
   }, [folderId, page, revision]);
 
-  const navigate = (next: typeof path) => { setPath(next); setPage(1); };
+  const navigate = (next: typeof path) => { setPath(next); setPage(1); onFolderChange?.(next.at(-1)?.id); };
   const pages = Math.max(1, Math.ceil(Math.max(data?.totalFolders ?? 0,
     folderId ? data?.files.totalCount ?? 0 : 0) / pageSize));
 
