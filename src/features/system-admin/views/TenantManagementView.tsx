@@ -9,13 +9,15 @@ import {
   UserX, 
   Loader2,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  UserCheck
 } from 'lucide-react';
 import { AdminUserDto, SystemTenant } from '../types';
 import { quotaApi } from '@/features/quota';
 import {
   resendVacantTenantAdminInvitationApi,
-  cancelVacantTenantAdminInvitationApi
+  cancelVacantTenantAdminInvitationApi,
+  confirmTenantAdminActivationApi
 } from '../api/systemAdminCommands';
 import { getSystemTenantsApi } from '../api/systemAdminQueries';
 import { OffboardTenantAdminModal } from '../components/OffboardTenantAdminModal';
@@ -73,6 +75,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
   const [offboardTargetTenant, setOffboardTargetTenant] = useState<SystemTenant | null>(null);
   const [resendingTenantId, setResendingTenantId] = useState<string | null>(null);
   const [cancellingTenantId, setCancellingTenantId] = useState<string | null>(null);
+  const [confirmingActivationTenantId, setConfirmingActivationTenantId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [invitationsReloadToken, setInvitationsReloadToken] = useState(0);
@@ -242,6 +245,34 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
     }
   };
 
+  const handleConfirmAdminActivation = async (tenantId: string) => {
+    const confirmed = window.confirm(
+      'Xác nhận Quản trị viên mới đã kích hoạt tài khoản?\n\n' +
+      'Hành động này sẽ tắt chế độ tiếp quản lâm thời và chuyển quyền quản trị cho Admin mới.'
+    );
+    if (!confirmed) return;
+
+    try {
+      setConfirmingActivationTenantId(tenantId);
+      const res = await confirmTenantAdminActivationApi(tenantId);
+      setActionNotice({
+        type: 'success',
+        message: res?.message || 'Đã xác nhận kích hoạt Quản trị viên mới. Chế độ tiếp quản lâm thời đã tắt.',
+      });
+      setInvitationsReloadToken((t) => t + 1);
+      if (onRefreshTenants) onRefreshTenants();
+      if (onRefreshUsers) onRefreshUsers();
+    } catch (err: any) {
+      setActionNotice({
+        type: 'error',
+        message: err?.response?.data?.message || err?.response?.data?.error || err.message || 'Lỗi khi xác nhận kích hoạt.',
+      });
+    } finally {
+      setConfirmingActivationTenantId(null);
+      setTimeout(() => setActionNotice(null), 5000);
+    }
+  };
+
   // Nguồn dữ liệu bảng: Lấy trực tiếp từ Tenants (chuẩn Single Source of Truth)
   const allRows = useMemo(() => {
     if (effectiveTenants && effectiveTenants.length > 0) {
@@ -355,9 +386,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Quản lý Tổ chức & Quản trị viên
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Danh sách doanh nghiệp, tài khoản quản trị viên tổ chức và quyền hạn truy cập
-          </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -653,16 +681,32 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
                           {isInterim ? (
-                            /* Thao tác cho Tenant Tiếp quản lâm thời: Quản lý phòng ban & Bổ nhiệm Lead */
-                            <button
-                              type="button"
-                              onClick={() => handleSelectRow(item)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                              title="Xem chi tiết doanh nghiệp để bổ nhiệm Trưởng phòng khuyết hoặc mời Admin mới"
-                            >
-                              <Building2 className="w-3.5 h-3.5" />
-                              <span>Quản lý phòng ban</span>
-                            </button>
+                            /* Thao tác cho Tenant Tiếp quản lâm thời */
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmAdminActivation(item.tenantId)}
+                                disabled={confirmingActivationTenantId === item.tenantId}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                                title="Xác nhận Admin mới đã kích hoạt → tắt chế độ tiếp quản lâm thời"
+                              >
+                                {confirmingActivationTenantId === item.tenantId ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                                ) : (
+                                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                )}
+                                <span>Xác nhận kích hoạt</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectRow(item)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                                title="Xem chi tiết doanh nghiệp để bổ nhiệm Trưởng phòng khuyết hoặc mời Admin mới"
+                              >
+                                <Building2 className="w-3.5 h-3.5" />
+                                <span>Quản lý</span>
+                              </button>
+                            </>
                           ) : isPendingTenantAdmin ? (
                             <>
                               <button

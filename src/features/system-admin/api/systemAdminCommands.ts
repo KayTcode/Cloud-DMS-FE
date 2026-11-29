@@ -227,3 +227,14 @@ export const cancelVacantTenantAdminInvitationApi = async (
   const response: any = await axiosClient.post(`/admin/tenants/${tenantId}/cancel-admin-invitation`);
   return response?.value || response?.data || response;
 };
+
+/**
+ * 16. Xac nhan TenantAdmin moi da kich hoat -> tat che do tiep quan lam thoi
+ * Backend Endpoint: POST /api/admin/tenants/{tenantId}/confirm-admin-activation
+ */
+export const confirmTenantAdminActivationApi = async (
+  tenantId: string
+): Promise<import('../types').ConfirmTenantAdminActivationResultDto> => {
+  const response: any = await axiosClient.post(`/admin/tenants/${tenantId}/confirm-admin-activation`);
+  return response?.value || response?.data || response;
+};

@@ -278,7 +278,15 @@ export const driveApi = {
   },
 
   // Upload files to current directory (Traditional / Legacy Stream through Backend)
-  uploadFiles: async (files: FileList | File[], folderId?: string | null, directories: string[] = []): Promise<any> => {
+  uploadFiles: async (
+    files: FileList | File[],
+    folderId?: string | null,
+    directories: string[] = [],
+    onUploadProgress?: (progressEvent: any) => void,
+    replaceFileId?: string,
+    drive?: string,
+    departmentId?: string
+  ): Promise<any> => {
     const formData = new FormData();
     const selection = Array.from(files);
     formData.append('transparent', 'true');
@@ -291,8 +299,15 @@ export const driveApi = {
     const root = selection[0]?.webkitRelativePath?.split('/')[0] || directories[0]?.split('/')[0];
     formData.append('name', root ? `${root}.zip` : `package-${Date.now()}.zip`);
     if (folderId) formData.append('folderId', folderId);
+    if (replaceFileId) formData.append('replaceFileId', replaceFileId);
+    if (drive) formData.append('drive', drive);
+    if (departmentId) formData.append('departmentId', departmentId);
 
-    const res: any = await apiClient.post('/files/packages', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600000 });
+    const res: any = await apiClient.post('/files/packages', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 600000,
+      onUploadProgress,
+    });
     return { uploaded: [res?.value ?? res?.data ?? res], failed: [], allSucceeded: true };
   },
 
@@ -611,7 +626,47 @@ export const driveApi = {
       await apiClient.post(`/files/${itemId}/share`, { email: emails[0], role: 'Viewer' });
     }
   },
+
+  getFileVersions: async (fileId: string): Promise<FileVersionDto[]> => {
+    const res: any = await apiClient.get(`/files/${fileId}/versions`);
+    return res?.value ?? res?.data ?? res ?? [];
+  },
+
+  rollbackFileVersion: async (fileId: string, version: number): Promise<any> => {
+    const res: any = await apiClient.post(`/files/${fileId}/versions/${version}/rollback`);
+    return res?.value ?? res?.data ?? res;
+  },
+
+  downloadFileVersion: async (fileId: string, version: number, fileName: string = 'file'): Promise<void> => {
+    const res: any = await apiClient.get(`/files/${fileId}/versions/${version}/download`, {
+      responseType: 'blob',
+    });
+    const blob = new Blob([res]);
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
 };
+
+export interface FileVersionDto {
+  id: string;
+  fileId: string;
+  documentVersion: number;
+  hash: string;
+  providerId: string;
+  contentType: string;
+  sizeBytes: number;
+  physicalStorageDeletedAt?: string | null;
+  createdAt: string;
+  canRollback: boolean;
+  isOwner: boolean;
+  isCurrentVersion: boolean;
+}
 
 export interface ShareCandidate { id: string; email: string; name: string; }
 

@@ -50,14 +50,18 @@ import {
   downloadTenantFileApi,
   deleteTenantFileApi,
 } from '@/features/tenants/api/fileApi';
-import { driveApi, formatBytes } from '@/features/user/api/driveApi';
+import { driveApi, formatBytes, detectFileType } from '@/features/user/api/driveApi';
+import { driveTrashApi } from '@/features/user/api/driveTrashApi';
 import { folderApi } from '@/features/user/api/folderApi';
+import { apiErrorMessage } from '../utils/apiErrorMessage';
 import { mapDriveChildrenToItems, mapBreadcrumb, BreadcrumbCrumb } from './departmentDriveItems';
 import { DocumentModalsContainer, useDocumentModals, DocumentContextMenu } from '@/features/document-submission';
 import { DocumentDetailsDto } from '@/features/document-submission';
 import { Edit3 } from 'lucide-react';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
+import { useFileConflictResolver, PreparedUploadItem } from '@/hooks/useFileConflictResolver';
+import { FileConflictModal } from '@/components/upload/FileConflictModal';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import { UnscannedDownloadDialog } from '@/components/feedback/UnscannedDownloadDialog';
 
@@ -89,7 +93,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   searchFilter = '',
   onSearchChange,
 }) => {
-  const { enqueueLarge, reportPendingCount } = useUploadManager();
+  const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
   const [activeTab, setActiveTab] = useState<'files' | 'trash'>(initialTab);
   const [items, setItems] = useState<DriveItem[]>([]);
   const [apiBreadcrumb, setApiBreadcrumb] = useState<BreadcrumbCrumb[]>([]);
@@ -155,13 +159,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   const [sortField, setSortField] = useState<'name' | 'updatedAt' | 'size'>('name');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
 
-  // Drag & drop, uploading states
+  // Drag & drop
   const [isDraggingOver, setIsDraggingOver] = useState(false);
-
-
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadStepMsg, setUploadStepMsg] = useState('');
 
   // Dropdown states
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
@@ -248,14 +247,49 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     }
   };
 
-  // Fetch trash files for department
+  // Fetch trash items (both folders & files) for Department Admin's personal drive
   const fetchTrashFiles = async (search?: string) => {
     try {
       setIsLoadingTrash(true);
-      const res = await driveApi.getTrashFiles(1, 100, search || undefined, department.id);
-      setTrashItems(res.items || []);
-      setTrashTotalCount(res.totalCount || 0);
-      setTrashTotalSizeBytes(res.totalSizeBytes || 0);
+      const allTrash = await driveTrashApi.getTrash('Personal', '');
+      const term = search?.trim().toLowerCase();
+      const filtered = term
+        ? allTrash.filter((t) => t.name.toLowerCase().includes(term))
+        : allTrash;
+
+      const mapped: DriveItem[] = filtered.map((t) => {
+        const isFolder = t.kind === 'folder';
+        const detected = detectFileType(t.name);
+        const deletedFormatted = t.deletedAt
+          ? `${new Date(t.deletedAt).toLocaleDateString('vi-VN')} ${new Date(t.deletedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+          : undefined;
+        return {
+          id: t.id,
+          name: t.name,
+          type: isFolder ? 'folder' : 'file',
+          fileType: isFolder ? 'folder' : detected.type,
+          extension: isFolder ? 'folder' : detected.ext,
+          size: t.sizeBytes,
+          sizeFormatted: formatBytes(t.sizeBytes),
+          updatedAt: deletedFormatted || 'Mới xóa',
+          createdAt: deletedFormatted || '',
+          deletedAt: deletedFormatted,
+          owner: { name: department.adminName || 'Tôi', email: '' },
+          parentId: null,
+          starred: false,
+          trashed: true,
+          sharedWith: [],
+          tags: isFolder ? ['Thư mục'] : [],
+          contentSnippet: isFolder
+            ? 'Thư mục đã chuyển vào thùng rác.'
+            : 'Tệp tin đã chuyển vào thùng rác.',
+          cloudDeletePending: t.cloudDeletePending,
+        } as DriveItem & { cloudDeletePending?: boolean };
+      });
+
+      setTrashItems(mapped);
+      setTrashTotalCount(mapped.length);
+      setTrashTotalSizeBytes(mapped.reduce((sum, item) => sum + (item.size || 0), 0));
     } catch (err) {
       console.error('Lỗi khi tải thùng rác phòng ban:', err);
       if (onAddToast) onAddToast('error', 'Không thể tải danh sách thùng rác phòng ban.');
@@ -299,43 +333,51 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     if (onTabChange) onTabChange(tab);
   };
 
-  // Restore file from trash
-  const handleRestoreFile = async (id: string, name?: string) => {
+  // Restore file or folder from trash
+  const handleRestoreFile = async (id: string, name?: string, kind: 'folder' | 'file' = 'file') => {
     try {
       setIsProcessingAction(true);
-      await driveApi.restoreFile(id);
+      if (kind === 'folder') {
+        await driveTrashApi.restoreFolder(id);
+      } else {
+        await driveApi.restoreFile(id);
+      }
       setTrashItems((prev) => prev.filter((item) => item.id !== id));
       setTrashTotalCount((prev) => Math.max(0, prev - 1));
       if (onAddToast) {
-        onAddToast('success', `Đã khôi phục "${name || 'tài liệu'}" về danh mục phòng ban thành công!`);
+        onAddToast('success', `Đã khôi phục "${name || (kind === 'folder' ? 'thư mục' : 'tài liệu')}" thành công!`);
       }
-      fetchDepartmentFiles();
+      await fetchDepartmentFiles();
+      await fetchTrashFiles(searchQuery);
       if (onQuotaUpdated) onQuotaUpdated();
     } catch (error: any) {
       console.error('Lỗi khi khôi phục tài liệu:', error);
-      const errMsg = error?.response?.data?.message || error?.message || 'Khôi phục tài liệu thất bại.';
-      if (onAddToast) onAddToast('error', errMsg);
+      if (onAddToast) onAddToast('error', apiErrorMessage(error, 'Khôi phục thất bại.'));
     } finally {
       setIsProcessingAction(false);
     }
   };
 
-  // Permanently delete file from trash
-  const handlePermanentDelete = async (id: string, name?: string) => {
+  // Permanently delete file or folder from trash
+  const handlePermanentDelete = async (id: string, name?: string, kind: 'folder' | 'file' = 'file') => {
     try {
       setIsProcessingAction(true);
-      await driveApi.deletePermanently(id);
+      if (kind === 'folder') {
+        await driveTrashApi.purgeFolder(id);
+      } else {
+        await driveApi.deletePermanently(id);
+      }
       setTrashItems((prev) => prev.filter((item) => item.id !== id));
       setTrashTotalCount((prev) => Math.max(0, prev - 1));
       setConfirmPermanentItem(null);
       if (onAddToast) {
-        onAddToast('success', `Đã xóa vĩnh viễn "${name || 'tài liệu'}" và giải phóng dung lượng phòng ban!`);
+        onAddToast('success', `Đã xóa vĩnh viễn "${name || (kind === 'folder' ? 'thư mục' : 'tài liệu')}" và giải phóng dung lượng!`);
       }
+      await fetchTrashFiles(searchQuery);
       if (onQuotaUpdated) onQuotaUpdated();
     } catch (error: any) {
       console.error('Lỗi khi xóa vĩnh viễn:', error);
-      const errMsg = error?.response?.data?.message || error?.message || 'Không thể xóa vĩnh viễn tài liệu.';
-      if (onAddToast) onAddToast('error', errMsg);
+      if (onAddToast) onAddToast('error', apiErrorMessage(error, 'Không thể xóa vĩnh viễn.'));
     } finally {
       setIsProcessingAction(false);
     }
@@ -496,128 +538,107 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     }
   };
 
-  // Upload handler with real backend integration
-  const handleUploadFiles = async (fileList: FileList | File[], directories: string[] = []) => {
-    if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
-
-    setIsUploading(true);
-    setUploadProgress(20);
-    setUploadStepMsg('Đang kiểm tra Quota & dung lượng lưu trữ của phòng ban...');
+  // Upload execution after conflict resolution
+  const executeUploadPreparedItems = async (preparedItems: PreparedUploadItem[], directories: string[] = []) => {
+    if (!preparedItems || preparedItems.length === 0) return;
 
     try {
-      await new Promise((r) => setTimeout(r, 200));
-      setUploadProgress(50);
-      setUploadStepMsg('Quét mã độc ClamAV và kiểm tra an ninh hệ thống...');
-
-      await new Promise((r) => setTimeout(r, 200));
-      setUploadProgress(75);
-      setUploadStepMsg('Tính mã băm toàn vẹn SHA-256...');
-
       const uploadFolderId = currentFolderId && !currentFolderId.startsWith('drive-')
         ? currentFolderId
         : null;
 
-      const result = await uploadSelection(
-        Array.from(fileList),
-        directories,
-        { folderId: uploadFolderId, departmentId: department.id },
-        {
-          uploadZip: (files, dirs, target) => driveApi.uploadFiles(files, target.folderId, dirs),
-          enqueueLarge,
-          createFolder: (name, parentId) => driveApi.createFolder(name, parentId, 'personal'),
-          reportPendingCount,
-          readHead: readFileHead,
-        }
-      );
+      // Xử lý từng file theo cờ replaceFileId hoặc file mới
+      for (let i = 0; i < preparedItems.length; i++) {
+        const item = preparedItems[i];
 
-      setUploadProgress(100);
-      setUploadStepMsg('Tải lên hoàn tất!');
-      await new Promise((r) => setTimeout(r, 250));
+        if (item.replaceFileId) {
+          // File được chọn THAY THẾ
+          if (item.file.size > 25 * 1024 * 1024) {
+            // File lớn > 25MB -> qua enqueueLarge kèm replaceFileId
+            await enqueueLarge(item.file, {
+              folderId: uploadFolderId,
+              drive: 'personal',
+              replaceFileId: item.replaceFileId,
+            });
+          } else {
+            // File nhỏ -> qua driveApi.uploadFiles kèm replaceFileId (kho cá nhân của trưởng phòng)
+            const handle = registerRegularUpload(item.file);
+            try {
+              await driveApi.uploadFiles(
+                [item.file],
+                uploadFolderId,
+                [],
+                (e) => {
+                  if (e.total && e.total > 0) handle.onProgress(e.loaded, e.total);
+                },
+                item.replaceFileId,
+                'personal'
+              );
+              handle.onDone();
+            } catch (err) {
+              handle.onError(err);
+              throw err;
+            }
+          }
+        } else {
+          // File mới (hoặc đã tự động đổi tên thành (1)) -> qua uploadSelection F6
+          await uploadSelection(
+            [item.file],
+            directories,
+            { folderId: uploadFolderId, departmentId: department.id },
+            {
+              uploadZip: async (files, dirs, target) => {
+                const itemHandles = files.map((f) => registerRegularUpload(f));
+                try {
+                  const res = await driveApi.uploadFiles(files, target.folderId, dirs, (e) => {
+                    if (e.total && e.total > 0) {
+                      itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
+                    }
+                  });
+                  itemHandles.forEach((h) => h.onDone());
+                  return res;
+                } catch (err) {
+                  itemHandles.forEach((h) => h.onError(err));
+                  throw err;
+                }
+              },
+              enqueueLarge,
+              createFolder: (name, parentId) => driveApi.createFolder(name, parentId, 'personal'),
+              reportPendingCount,
+              readHead: readFileHead,
+            }
+          );
+        }
+      }
 
       await fetchDepartmentFiles();
       if (onQuotaUpdated) onQuotaUpdated();
 
       if (onAddToast) {
-        if (result.error) {
-          onAddToast('error', result.error.message);
-        } else {
-          const successCount = result.items.filter((i) => i.ok).length;
-          const failedCount = result.items.length - successCount;
-          if (failedCount > 0) {
-            onAddToast('error', `Tải lên ${successCount} tệp thành công, thất bại ${failedCount} tệp.`);
-          } else {
-            onAddToast('success', `Đã tải lên ${successCount || fileList.length} tệp tin vào phòng ban ${department.name} thành công.`);
-          }
-        }
+        onAddToast('success', `Đã tải lên ${preparedItems.length} tệp tin vào phòng ban ${department.name} thành công.`);
       }
     } catch (err: any) {
       if (onAddToast) onAddToast('error', err?.response?.data?.error || err?.message || 'Có lỗi khi tải tệp tin lên.');
     } finally {
-      setIsUploading(false);
-      setUploadProgress(0);
-      setUploadStepMsg('');
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (directFileInputRef.current) directFileInputRef.current.value = '';
     }
+  };
+
+  const { inspectAndResolveConflicts, conflictModalProps } = useFileConflictResolver({
+    onReadyToUpload: (prepared) => executeUploadPreparedItems(prepared),
+  });
+
+  // Upload handler with pre-upload conflict detection
+  const handleUploadFiles = async (fileList: FileList | File[], directories: string[] = []) => {
+    if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
+    inspectAndResolveConflicts(fileList, items.filter((i) => i.type !== 'folder'));
   };
 
   // Direct Cloud Upload handler (Direct-to-Storage: Google Drive / OneDrive / S3)
   const handleUploadDirectFiles = async (fileList: FileList | File[]) => {
     if (!fileList || fileList.length === 0) return;
-
-    setIsUploading(true);
-    setUploadProgress(20);
-    setUploadStepMsg('Đang chuẩn bị tải tệp lên & kiểm tra hạn mức lưu trữ...');
-
-    try {
-      setUploadProgress(40);
-      setUploadStepMsg('Đang xử lý và tải tệp tin lên hệ thống...');
-
-      const uploadFolderId = currentFolderId && !currentFolderId.startsWith('drive-')
-        ? currentFolderId
-        : null;
-
-      // Đi qua cùng bộ phân luồng F6 (file nhỏ -> đường zip, file lớn -> F5).
-      const result = await uploadSelection(
-        Array.from(fileList),
-        [],
-        { folderId: uploadFolderId, departmentId: department.id },
-        {
-          uploadZip: (files, dirs, target) => driveApi.uploadFiles(files, target.folderId, dirs),
-          enqueueLarge,
-          createFolder: (name, parentId) => driveApi.createFolder(name, parentId, 'personal'),
-          reportPendingCount,
-          readHead: readFileHead,
-        }
-      );
-
-      setUploadProgress(100);
-      setUploadStepMsg('Tải tệp tin hoàn tất!');
-      await new Promise((r) => setTimeout(r, 250));
-
-      await fetchDepartmentFiles();
-      if (onQuotaUpdated) onQuotaUpdated();
-
-      if (onAddToast) {
-        if (result.error) {
-          onAddToast('error', result.error.message);
-        } else {
-          const successCount = result.items.filter((i) => i.ok).length;
-          const failedCount = result.items.length - successCount;
-          if (failedCount > 0) {
-            onAddToast('error', `Tải tệp tin: ${successCount} tệp thành công, thất bại ${failedCount} tệp.`);
-          } else {
-            onAddToast('success', `Đã tải lên ${successCount || fileList.length} tệp tin thành công.`);
-          }
-        }
-      }
-    } catch (err: any) {
-      if (onAddToast) onAddToast('error', err?.response?.data?.error || err?.message || 'Có lỗi khi tải tệp tin lên hệ thống.');
-    } finally {
-      setIsUploading(false);
-      setUploadProgress(0);
-      setUploadStepMsg('');
-      if (directFileInputRef.current) directFileInputRef.current.value = '';
-    }
+    inspectAndResolveConflicts(fileList, items.filter((i) => i.type !== 'folder'));
   };
 
   // Create folder handler (Gọi API thực tế lưu DB)
@@ -666,7 +687,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     }
   };
 
-  // Delete item handler
+  // Delete file handler (Soft Delete - DELETE /api/files/{id})
   const handleDeleteItem = async (id: string, name: string) => {
     if (!window.confirm(`Bạn có chắc chắn muốn chuyển "${name}" vào thùng rác?`)) return;
     try {
@@ -678,7 +699,23 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       await fetchDepartmentFiles();
       fetchTrashFiles();
     } catch (err: any) {
-      if (onAddToast) onAddToast('error', 'Không thể xóa tệp tin.');
+      if (onAddToast) onAddToast('error', apiErrorMessage(err, 'Không thể xóa tệp tin.'));
+    }
+  };
+
+  // Trash folder handler (Soft Delete - DELETE /api/folders/{id})
+  const handleTrashFolder = async (folderId: string, folderName: string) => {
+    if (!window.confirm(`Bạn có chắc chắn muốn chuyển thư mục "${folderName}" vào thùng rác?`)) return;
+    try {
+      await folderApi.trashFolder(folderId);
+      setItems((prev) => prev.filter((i) => i.id !== folderId));
+      setActiveMenuId(null);
+      if (onQuotaUpdated) onQuotaUpdated();
+      if (onAddToast) onAddToast('success', `Đã chuyển thư mục "${folderName}" vào thùng rác.`);
+      await fetchDepartmentFiles();
+      fetchTrashFiles();
+    } catch (err: any) {
+      if (onAddToast) onAddToast('error', apiErrorMessage(err, 'Không thể xóa thư mục.'));
     }
   };
 
@@ -702,18 +739,16 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     }
   };
 
-
-  // Xác nhận tiếp nhận bàn giao (C1) — cho thư mục trong Personal drive
-  const [confirmingHandoverFolderId, setConfirmingHandoverFolderId] = useState<string | null>(null);
+  // Xác nhận tiếp nhận bàn giao (luồng Personal drive của Trưởng phòng; Kho chung nằm ở SharedStoreView)
   const handleConfirmHandover = async (folderId: string) => {
-    if (!window.confirm('Toàn bộ thư mục và tệp trong thư mục bàn giao sẽ được tiếp nhận. Thao tác này không thể hoàn tác.')) return;
+    if (!window.confirm('Toàn bộ thư mục và tệp trong thư mục bàn giao sẽ được chuyển ra My Drive. Thao tác này không thể hoàn tác.')) return;
     try {
       await folderApi.confirmHandover(folderId);
       if (onAddToast) onAddToast('success', 'Đã tiếp nhận bàn giao thành công!');
       await fetchDepartmentFiles();
+      if (onQuotaUpdated) onQuotaUpdated();
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Xác nhận tiếp nhận bàn giao thất bại.';
-      if (onAddToast) onAddToast('error', msg);
+      if (onAddToast) onAddToast('error', apiErrorMessage(err, 'Xác nhận tiếp nhận bàn giao thất bại.'));
     }
   };
 
@@ -1185,27 +1220,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
         </div>
       )}
 
-      {/* Uploading Status Banner */}
-      {isUploading && (
-        <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200/80 shadow-xs flex items-center justify-between gap-4 animate-in fade-in duration-200">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 animate-spin">
-              <Upload className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-blue-900">{uploadStepMsg}</p>
-              <p className="text-[11px] text-blue-600">Đang đồng bộ hóa luồng dữ liệu an toàn</p>
-            </div>
-          </div>
-          <div className="w-32 bg-blue-200 rounded-full h-2 overflow-hidden shrink-0">
-            <div
-              className="bg-blue-600 h-full rounded-full transition-all duration-300"
-              style={{ width: `${uploadProgress}%` }}
-            />
-          </div>
-        </div>
-      )}
-
       {/* ========================================================================= */}
       {/* MAIN CONTENT AREA: TRASH VIEW VS MY DRIVE FILES VIEW                      */}
       {/* ========================================================================= */}
@@ -1269,11 +1283,21 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               {viewMode === 'grid' ? (
                 /* GRID VIEW FOR TRASH */
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {sortedTrashItems.map((file) => (
+                  {sortedTrashItems.map((file) => {
+                    const isFolder = file.type === 'folder';
+                    const cloudPending = Boolean((file as any).cloudDeletePending);
+                    return (
                     <div
                       key={file.id}
-                      onClick={() => ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) ? setArchiveFile(file) : void handleDownload(file))}
-                      className="group relative bg-[#F0F4F9] hover:bg-rose-50/40 border border-slate-200/80 hover:border-rose-300 rounded-2xl flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer"
+                      onClick={() => {
+                        if (isFolder) return;
+                        if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                          setArchiveFile(file);
+                        } else {
+                          void handleDownload(file);
+                        }
+                      }}
+                      className={`group relative bg-[#F0F4F9] hover:bg-rose-50/40 border border-slate-200/80 hover:border-rose-300 rounded-2xl flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 overflow-hidden ${isFolder ? 'cursor-default' : 'cursor-pointer'}`}
                     >
                       {/* Card Header */}
                       <div className="p-3 pb-2.5 flex items-center justify-between gap-2.5">
@@ -1320,27 +1344,36 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => handleRestoreFile(file.id, file.name)}
-                            disabled={isProcessingAction}
-                            className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
-                            title="Khôi phục về phòng ban"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Khôi phục</span>
-                          </button>
-                          <button
-                            onClick={() => setConfirmPermanentItem(file)}
-                            disabled={isProcessingAction}
-                            className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
-                            title="Xóa vĩnh viễn"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {cloudPending ? (
+                            <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-semibold">
+                              Đang xóa cloud
+                            </span>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => handleRestoreFile(file.id, file.name, isFolder ? 'folder' : 'file')}
+                                disabled={isProcessingAction}
+                                className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                title="Khôi phục về phòng ban"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">Khôi phục</span>
+                              </button>
+                              <button
+                                onClick={() => setConfirmPermanentItem(file)}
+                                disabled={isProcessingAction}
+                                className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
+                                title="Xóa vĩnh viễn"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               ) : (
                 /* LIST VIEW FOR TRASH */
@@ -1356,11 +1389,21 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {sortedTrashItems.map((file) => (
+                      {sortedTrashItems.map((file) => {
+                        const isFolder = file.type === 'folder';
+                        const cloudPending = Boolean((file as any).cloudDeletePending);
+                        return (
                         <tr
                           key={file.id}
-                          onClick={() => ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) ? setArchiveFile(file) : void handleDownload(file))}
-                          className="hover:bg-rose-50/30 transition-colors cursor-pointer group"
+                          onClick={() => {
+                            if (isFolder) return;
+                            if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                              setArchiveFile(file);
+                            } else {
+                              void handleDownload(file);
+                            }
+                          }}
+                          className={`hover:bg-rose-50/30 transition-colors group ${isFolder ? 'cursor-default' : 'cursor-pointer'}`}
                         >
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-3">
@@ -1398,27 +1441,36 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                           </td>
                           <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => handleRestoreFile(file.id, file.name)}
-                                disabled={isProcessingAction}
-                                className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                title="Khôi phục về thư mục ban đầu"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span>Khôi phục</span>
-                              </button>
-                              <button
-                                onClick={() => setConfirmPermanentItem(file)}
-                                disabled={isProcessingAction}
-                                className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
-                                title="Xóa vĩnh viễn giải phóng dung lượng"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              {cloudPending ? (
+                                <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-semibold">
+                                  Đang xóa cloud
+                                </span>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => handleRestoreFile(file.id, file.name, isFolder ? 'folder' : 'file')}
+                                    disabled={isProcessingAction}
+                                    className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                    title="Khôi phục về thư mục ban đầu"
+                                  >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    <span>Khôi phục</span>
+                                  </button>
+                                  <button
+                                    onClick={() => setConfirmPermanentItem(file)}
+                                    disabled={isProcessingAction}
+                                    className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
+                                    title="Xóa vĩnh viễn giải phóng dung lượng"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
-                      ))}
+                      );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1438,12 +1490,12 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                   return (
                     <div
                       key={folder.id}
-                      onDoubleClick={() => !folder.isPendingHandover && navigateToFolder(folder.id)}
-                      onClick={() => !folder.isPendingHandover && navigateToFolder(folder.id)}
-                      className={`group relative border rounded-2xl p-3 px-3.5 flex flex-col gap-2 transition-all duration-150 ${
+                      onDoubleClick={() => navigateToFolder(folder.id)}
+                      onClick={() => navigateToFolder(folder.id)}
+                      className={`group relative border rounded-2xl p-3 px-3.5 flex flex-col gap-2 transition-all duration-150 cursor-pointer ${
                         folder.isPendingHandover
-                          ? 'bg-amber-50/60 border-amber-300 cursor-default'
-                          : 'bg-[#F0F4F9] hover:bg-[#E1E9F4] border-slate-200/70 hover:border-slate-300 cursor-pointer'
+                          ? 'bg-amber-50/60 hover:bg-amber-100/70 border-amber-300'
+                          : 'bg-[#F0F4F9] hover:bg-[#E1E9F4] border-slate-200/70 hover:border-slate-300'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1517,7 +1569,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                               <div className="h-px bg-slate-100 my-1" />
                               {folder.id !== 'drive-shared' && folder.id !== 'drive-personal' ? (
                                 <button
-                                  onClick={() => handleDeleteItem(folder.id, folder.name)}
+                                  onClick={() => handleTrashFolder(folder.id, folder.name)}
                                   className="w-full px-3 py-2 text-left hover:bg-rose-50 flex items-center gap-2.5 text-rose-600"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1532,14 +1584,16 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                           )}
                         </div>
                       </div>{/* end row wrapper */}
-                      {/* Confirm handover button (C1) */}
                       {folder.isPendingHandover && (
                         <button
-                          onClick={(e) => { e.stopPropagation(); handleConfirmHandover(folder.id); }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleConfirmHandover(folder.id);
+                          }}
                           className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-lg transition-colors cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          Xác nhận tiếp nhận
+                          <span>Xác nhận tiếp nhận</span>
                         </button>
                       )}
                     </div>
@@ -1834,12 +1888,15 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               <AlertTriangle className="w-6 h-6 stroke-[2]" />
             </div>
             <h3 className="text-base font-bold text-slate-900 mb-2">
-              Xóa vĩnh viễn tài liệu?
+              {confirmPermanentItem.type === 'folder' ? 'Xóa vĩnh viễn thư mục?' : 'Xóa vĩnh viễn tài liệu?'}
             </h3>
             <p className="text-xs text-slate-600 mb-4 leading-relaxed">
-              Bạn có chắc chắn muốn xóa vĩnh viễn tài liệu <span className="font-bold text-slate-900">"{confirmPermanentItem.name}"</span> ({confirmPermanentItem.sizeFormatted}) khỏi phòng ban {department.name}?
+              Bạn có chắc chắn muốn xóa vĩnh viễn {confirmPermanentItem.type === 'folder' ? 'thư mục' : 'tài liệu'}{' '}
+              <span className="font-bold text-slate-900">"{confirmPermanentItem.name}"</span> ({confirmPermanentItem.sizeFormatted}) khỏi phòng ban {department.name}?
               <strong className="block text-rose-700 mt-2 font-semibold">
-                Thao tác này sẽ xóa tệp vĩnh viễn, giải phóng dung lượng Quota của phòng ban và KHÔNG THỂ hoàn tác lại.
+                {confirmPermanentItem.type === 'folder'
+                  ? 'Thao tác này sẽ xóa vĩnh viễn thư mục cùng toàn bộ nội dung bên trong, giải phóng dung lượng Quota và KHÔNG THỂ hoàn tác lại.'
+                  : 'Thao tác này sẽ xóa tệp vĩnh viễn, giải phóng dung lượng Quota của phòng ban và KHÔNG THỂ hoàn tác lại.'}
               </strong>
             </p>
             <div className="flex items-center justify-end gap-2.5">
@@ -1851,7 +1908,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 Hủy bỏ
               </button>
               <button
-                onClick={() => handlePermanentDelete(confirmPermanentItem.id, confirmPermanentItem.name)}
+                onClick={() => handlePermanentDelete(confirmPermanentItem.id, confirmPermanentItem.name, confirmPermanentItem.type === 'folder' ? 'folder' : 'file')}
                 disabled={isProcessingAction}
                 className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-xl shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
               >
@@ -1969,6 +2026,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           onChanged={() => { void fetchDepartmentFiles(); }}
         />
       )}
+
+      {/* Hộp thoại xử lý xung đột tệp trùng tên khi tải lên */}
+      <FileConflictModal {...conflictModalProps} />
 
       {/* Bộ Modals quản lý tài liệu và siêu dữ liệu tập trung */}
       <DocumentModalsContainer

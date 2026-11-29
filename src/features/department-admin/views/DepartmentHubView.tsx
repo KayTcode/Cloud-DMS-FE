@@ -129,20 +129,6 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Trung tâm Điều hành Phòng {department.name}
             </h1>
-            {department.adminName && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/60">
-                <Crown className="w-3 h-3 text-amber-500" />
-                <span>Trưởng phòng: {department.adminName}</span>
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 pt-0.5">
-            <Building2 className="w-3.5 h-3.5 text-blue-600" />
-            <span>Trực thuộc tổ chức:</span>
-            <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/80">
-              {department.tenantName || 'Doanh nghiệp'}
-            </span>
           </div>
         </div>
 
@@ -177,8 +163,7 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
               <span className="text-sm font-normal text-slate-400 ml-1.5 font-sans">nhân viên</span>
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Tài khoản nhân sự</span>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end text-[11px] text-slate-500">
             <span className="text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full text-[10px]">
               Đang hoạt động
             </span>
@@ -203,8 +188,7 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
-              <span>Đã tiêu thụ</span>
+            <div className="flex items-center justify-end text-[11px] text-slate-500 mb-1.5">
               <span className="font-bold text-slate-700 tabular-nums">{percentUsed}%</span>
             </div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -235,8 +219,7 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
               <span className="text-sm font-normal text-slate-400 ml-1.5 font-sans">GB</span>
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Sẵn sàng phân bổ</span>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end text-[11px] text-slate-500">
             <span className="text-purple-700 font-semibold bg-purple-50 px-2 py-0.5 rounded-full text-[10px]">
               Kho đệm phòng
             </span>
@@ -259,8 +242,7 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
               Kho dùng chung
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Lưu trữ nội bộ</span>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end text-[11px] text-slate-500">
             <span className="text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded-full text-[10px]">
               Toàn phòng ban
             </span>
@@ -275,9 +257,6 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
             <h2 className="text-sm font-bold text-slate-900 tracking-tight uppercase">
               Danh mục Chức năng Quản trị
             </h2>
-            <p className="text-xs text-slate-500">
-              Chọn chức năng để bắt đầu làm việc hoặc phân quyền lưu trữ
-            </p>
           </div>
         </div>
 
@@ -301,12 +280,9 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
                     </span>
                   </div>
 
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-3">
                     {card.title}
                   </h3>
-                  <p className="text-xs text-slate-500 leading-relaxed mt-1.5 mb-3">
-                    {card.description}
-                  </p>
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 mt-1">
@@ -335,9 +311,6 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
           <div>
             <p className="font-semibold text-slate-800 text-xs">
               Thao tác nhanh cho Trưởng phòng ban
-            </p>
-            <p className="text-slate-400 text-[11px]">
-              Bạn luôn có thể chuyển đổi giữa các chức năng ngay tại thanh Tab trên cùng.
             </p>
           </div>
         </div>

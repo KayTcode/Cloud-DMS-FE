@@ -43,6 +43,8 @@ import { useAuth } from '@/context/AuthContext';
 import { PendingUploadsSection } from '@/components/upload/PendingUploadsSection';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
+import { useFileConflictResolver, PreparedUploadItem } from '@/hooks/useFileConflictResolver';
+import { FileConflictModal } from '@/components/upload/FileConflictModal';
 
 async function readFileHead(file: File): Promise<Uint8Array> {
   const buffer = await file.slice(0, 65536).arrayBuffer();
@@ -87,7 +89,7 @@ const saveUserActivities = (userId: string | undefined, list: UserActivity[]) =>
 
 export const UserPortal: React.FC = () => {
   const { user: authUser } = useAuth();
-  const { enqueueLarge, reportPendingCount } = useUploadManager();
+  const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
   const { activeNav, setActiveNav, searchQuery, setSearchQuery } = useTenantContext();
   const [activeTab, setActiveTab] = useState<UserNavTab>('documents');
   const [profileActiveTab, setProfileActiveTab] = useState<'info' | 'storage' | 'security' | 'activity'>('info');
@@ -406,56 +408,94 @@ export const UserPortal: React.FC = () => {
     fetchPersonalQuota();
   }, [fetchPersonalQuota]);
 
-  // Xử lý tải lên tệp tin
-  const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
-    if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
+  // Xử lý thực thi tải lên sau khi kiểm tra xung đột
+  const executeUploadPreparedItems = async (preparedItems: PreparedUploadItem[], directories: string[] = []) => {
+    if (!preparedItems || preparedItems.length === 0) return;
 
     try {
-      showNotification(`Đang tải lên ${fileList.length} tệp tin...`, 'info');
-      const result = await uploadSelection(
-        Array.from(fileList),
-        directories,
-        { folderId: currentFolderId },
-        {
-          uploadZip: (files, dirs, target) => driveApi.uploadFiles(files, target.folderId, dirs),
-          enqueueLarge,
-          createFolder: (name, parentId) => driveApi.createFolder(name, parentId),
-          reportPendingCount,
-          readHead: readFileHead,
+      showNotification(`Đang tải lên ${preparedItems.length} tệp tin...`, 'info');
+
+      for (let i = 0; i < preparedItems.length; i++) {
+        const item = preparedItems[i];
+
+        if (item.replaceFileId) {
+          // File được chọn THAY THẾ
+          if (item.file.size > 25 * 1024 * 1024) {
+            await enqueueLarge(item.file, {
+              folderId: currentFolderId,
+              replaceFileId: item.replaceFileId,
+            });
+          } else {
+            const handle = registerRegularUpload(item.file);
+            try {
+              await driveApi.uploadFiles(
+                [item.file],
+                currentFolderId,
+                [],
+                (e) => {
+                  if (e.total && e.total > 0) handle.onProgress(e.loaded, e.total);
+                },
+                item.replaceFileId,
+                'personal'
+              );
+              handle.onDone();
+            } catch (err) {
+              handle.onError(err);
+              throw err;
+            }
+          }
+        } else {
+          // File mới (hoặc đã đổi tên (1))
+          await uploadSelection(
+            [item.file],
+            directories,
+            { folderId: currentFolderId },
+            {
+              uploadZip: async (files, dirs, target) => {
+                const itemHandles = files.map((f) => registerRegularUpload(f));
+                try {
+                  const res = await driveApi.uploadFiles(files, target.folderId, dirs, (e) => {
+                    if (e.total && e.total > 0) {
+                      itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
+                    }
+                  });
+                  itemHandles.forEach((h) => h.onDone());
+                  return res;
+                } catch (err) {
+                  itemHandles.forEach((h) => h.onError(err));
+                  throw err;
+                }
+              },
+              enqueueLarge,
+              createFolder: (name, parentId) => driveApi.createFolder(name, parentId),
+              reportPendingCount,
+              readHead: readFileHead,
+            }
+          );
         }
-      );
+      }
 
       // Refresh lại danh sách files và Quota
       await fetchDriveItems(currentFolderId);
       await fetchPersonalQuota();
 
-      if (result.error) {
-        showNotification(`Lỗi: ${result.error.message}`, 'error');
-      } else {
-        const successCount = result.items.filter((i) => i.ok).length;
-        const failedItems = result.items.filter((i) => !i.ok);
-        const failedCount = failedItems.length;
-
-        if (failedCount > 0 && successCount === 0) {
-          const errorDetail = failedItems.map((f) => `${f.relativePath}: ${f.error?.message}`).join('; ');
-          showNotification(`Tải lên thất bại: ${errorDetail}`, 'error');
-        } else if (failedCount > 0 && successCount > 0) {
-          const errorDetail = failedItems.map((f) => `${f.relativePath}: ${f.error?.message}`).join('; ');
-          showNotification(
-            `Tải lên: ${successCount} thành công, ${failedCount} thất bại (${errorDetail}).`,
-            'error'
-          );
-        } else {
-          showNotification(`Đã tải lên thành công ${successCount || fileList.length} tệp tin!`, 'success');
-        }
-      }
-
-      addActivity('upload', fileList.length === 1 ? fileList[0].name : `${fileList.length} tệp tin`);
+      showNotification(`Đã tải lên thành công ${preparedItems.length} tệp tin!`, 'success');
+      addActivity('upload', preparedItems.length === 1 ? preparedItems[0].file.name : `${preparedItems.length} tệp tin`);
     } catch (error: any) {
       console.error('Lỗi upload file:', error);
       const errMsg = error?.response?.data?.message || error?.message || 'Tải lên tệp tin thất bại.';
       showNotification(`Lỗi: ${errMsg}`, 'error');
     }
+  };
+
+  const { inspectAndResolveConflicts, conflictModalProps } = useFileConflictResolver({
+    onReadyToUpload: (prepared) => executeUploadPreparedItems(prepared),
+  });
+
+  // Xử lý tải lên tệp tin có kiểm tra trùng tên
+  const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
+    if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
+    inspectAndResolveConflicts(fileList, driveItems.filter((i) => !i.isFolder));
   };
 
   // Xử lý tạo thư mục mới
@@ -726,6 +766,9 @@ export const UserPortal: React.FC = () => {
           onClose={() => setShareTarget(null)}
         />
       )}
+
+      {/* Hộp thoại xử lý xung đột tệp trùng tên */}
+      <FileConflictModal {...conflictModalProps} />
     </div>
   );
 };

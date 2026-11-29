@@ -67,6 +67,13 @@ export interface UploadManagerContextValue {
    * Chỉ cho xoá task đã ở trạng thái kết thúc, để không bỏ rơi một upload đang chạy.
    */
   dismiss(id: string): void;
+  dismissAll(): void;
+  registerRegularUpload(file: File): {
+    id: string;
+    onProgress: (uploaded: number, total: number) => void;
+    onDone: () => void;
+    onError: (err: any) => void;
+  };
   resumeWithFile(sessionId: string, file: File): Promise<void>;
   pendingRemote: UploadSessionStatus[];
   refreshPending(): Promise<void>;
@@ -364,9 +371,12 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
   const cancel = useCallback(async (id: string) => {
     preparingRef.current.get(id)?.abort();
     const entry = entriesRef.current.get(id);
-    if (!entry) return;
+    if (!entry) {
+      updateTask(id, { state: 'cancelled' });
+      return;
+    }
     await entry.uploader.cancel();
-  }, []);
+  }, [updateTask]);
 
   const resumeWithFile = useCallback(
     async (sessionId: string, file: File) => {
@@ -462,6 +472,63 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }, []);
 
+  const dismissAll = useCallback(() => {
+    setTasks((prev) =>
+      prev.filter((t) => t.state !== 'done' && t.state !== 'cancelled' && t.state !== 'error')
+    );
+  }, []);
+
+  const registerRegularUpload = useCallback(
+    (file: File) => {
+      const id = newId();
+      setTasks((prev) => [
+        ...prev,
+        {
+          id,
+          fileName: file.name.normalize('NFC'),
+          size: file.size,
+          uploaded: 0,
+          bytesPerSecond: 0,
+          state: 'sending',
+        },
+      ]);
+
+      let lastSampleAt = Date.now();
+      let lastUploaded = 0;
+
+      return {
+        id,
+        onProgress: (uploaded: number, total: number) => {
+          const now = Date.now();
+          const dt = now - lastSampleAt;
+          const db = uploaded - lastUploaded;
+          let bytesPerSecond = 0;
+          if (dt > 0 && db >= 0) {
+            bytesPerSecond = Math.round((db / dt) * 1000);
+          }
+          lastSampleAt = now;
+          lastUploaded = uploaded;
+          updateTask(id, { uploaded, size: total || file.size, bytesPerSecond, state: 'sending' });
+        },
+        onDone: () => {
+          updateTask(id, { state: 'done', uploaded: file.size });
+        },
+        onError: (err: any) => {
+          const message =
+            err?.response?.data?.error ||
+            err?.response?.data?.message ||
+            err?.message ||
+            'Tải lên thất bại.';
+          updateTask(id, {
+            state: 'error',
+            error: { code: 'UPLOAD_FAILED', message },
+          });
+        },
+      };
+    },
+    [updateTask]
+  );
+
   const onFileCompleted = useCallback((cb: (fileId: string, target: UploadTarget) => void) => {
     completedCbsRef.current.add(cb);
     return () => {
@@ -476,6 +543,8 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
     resume,
     cancel,
     dismiss,
+    dismissAll,
+    registerRegularUpload,
     resumeWithFile,
     pendingRemote,
     refreshPending,

@@ -12,6 +12,7 @@ import {
   Trash2,
   Info,
   ChevronRight,
+  History,
 } from 'lucide-react';
 
 export interface DocumentContextMenuProps {
@@ -26,6 +27,7 @@ export interface DocumentContextMenuProps {
     openEdit: (target: string | any) => void;
     openReplace: (fileId: string, fileName: string) => void;
     openExtend: (target: string | any) => void;
+    openVersionHistory?: (fileId: string, fileName: string) => void;
   };
   onOpenItem?: () => void;
   onDownload?: () => void;
@@ -298,6 +300,18 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
               <span className="flex-1">Thay thế tệp mới</span>
             </button>
 
+            {/* 6. Lịch sử phiên bản */}
+            {docModals.openVersionHistory && (
+              <button
+                type="button"
+                onClick={() => handleAction(() => docModals.openVersionHistory!(file.id, file.name))}
+                className="w-full px-3.5 py-2 text-left hover:bg-slate-100/80 flex items-center gap-3 transition-colors cursor-pointer"
+              >
+                <History className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span className="flex-1">Lịch sử phiên bản</span>
+              </button>
+            )}
+
             {/* 7. Thông tin về tệp (Submenu Google Drive) */}
             <div
               ref={infoItemRef}
@@ -389,6 +403,17 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
               <Clock className="w-4 h-4 text-amber-500 shrink-0" />
               <span>Thời hạn lưu trữ & Gia hạn</span>
             </button>
+
+            {docModals.openVersionHistory && (
+              <button
+                type="button"
+                onClick={() => handleAction(() => docModals.openVersionHistory!(file.id, file.name))}
+                className="w-full px-3.5 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 text-slate-700 transition-colors cursor-pointer"
+              >
+                <History className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span>Lịch sử phiên bản</span>
+              </button>
+            )}
           </div>,
           document.body
         )}

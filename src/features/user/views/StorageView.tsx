@@ -25,7 +25,8 @@ import {
   downloadTenantFileApi,
   deleteTenantFileApi,
 } from '@/features/tenants/api/fileApi';
-import { Download, Trash2, CheckCircle2 } from 'lucide-react';
+import { Download, Trash2, CheckCircle2, CalendarPlus } from 'lucide-react';
+import { documentApi } from '@/features/document-submission/api/documentApi';
 
 interface StorageViewProps {
   personalQuota?: PersonalStorageQuotaDto | null;
@@ -79,6 +80,23 @@ export const StorageView: React.FC<StorageViewProps> = ({
       onShowToast?.(`Đã tải về sao lưu thành công tệp ${file.name}`, 'success');
     } catch (err) {
       onShowToast?.('Không thể tải về tệp tin.', 'error');
+    }
+  };
+
+  const handleExtendRetention = async (file: ExpiringFileItemDto) => {
+    const input = window.prompt(`Gia hạn lưu trữ cho tệp '${file.name}'. Nhập số ngày cần gia hạn thêm:`, '30');
+    if (input == null) return;
+    const additionalDays = parseInt(input, 10);
+    if (!Number.isInteger(additionalDays) || additionalDays <= 0) {
+      onShowToast?.('Số ngày gia hạn phải là số nguyên lớn hơn 0.', 'error');
+      return;
+    }
+    try {
+      await documentApi.extendRetention({ fileId: file.id, additionalDays });
+      onShowToast?.(`Đã gia hạn lưu trữ tệp '${file.name}' thêm ${additionalDays} ngày.`, 'success');
+      fetchMyExpiringFiles();
+    } catch (err) {
+      onShowToast?.('Không thể gia hạn thời gian lưu trữ tệp tin.', 'error');
     }
   };
 
@@ -403,7 +421,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
                   Danh sách tệp tin cá nhân sắp đến hạn lưu trữ
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Theo chính sách phòng ban, các tệp tin này sắp hết hạn. Bạn có thể tải về máy tính để sao lưu hoặc chuyển vào thùng rác nếu không còn cần dùng.
+                  Các tệp tin này sắp đến hạn lưu trữ. Khi hết hạn, hệ thống sẽ tự động chuyển tệp vào Thùng rác và xóa vĩnh viễn sau 30 ngày. Bạn có thể tải về sao lưu, bấm Gia hạn để giữ lại, hoặc chủ động chuyển vào thùng rác.
                 </p>
               </div>
 
@@ -477,6 +495,14 @@ export const StorageView: React.FC<StorageViewProps> = ({
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>Tải backup</span>
+                          </button>
+                          <button
+                            onClick={() => handleExtendRetention(file)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition-colors cursor-pointer"
+                            title="Gia hạn lưu trữ"
+                          >
+                            <CalendarPlus className="w-3.5 h-3.5" />
+                            <span>Gia hạn</span>
                           </button>
                           <button
                             onClick={() => handleMoveToTrash(file)}

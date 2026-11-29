@@ -96,8 +96,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
-              <span>Tỷ lệ lấp đầy gói cước</span>
+            <div className="flex items-center justify-end text-[11px] text-slate-500 mb-1.5">
               <span className="font-bold text-slate-700 tabular-nums">{seatPercent}%</span>
             </div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -130,11 +129,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span className="flex items-center gap-1 truncate">
-                <Crown className="w-3 h-3 text-amber-500 shrink-0" />
-                <span>{activeLeadsCount} có Trưởng phòng</span>
-              </span>
+            <div className="flex items-center justify-end text-[11px] text-slate-500">
               {vacantDepartmentsCount > 0 ? (
                 <span className="text-amber-600 font-semibold bg-amber-50 px-1.5 py-0.5 rounded text-[10px] shrink-0 border border-amber-200/80">
                   {vacantDepartmentsCount} khuyết Lead
@@ -166,8 +161,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
-              <span>Đã cấp cho các phòng ban</span>
+            <div className="flex items-center justify-end text-[11px] text-slate-500 mb-1.5">
               <span className="font-bold text-slate-700 tabular-nums">{percentAllocated}%</span>
             </div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">

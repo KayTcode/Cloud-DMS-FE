@@ -14,6 +14,7 @@ import { DriveItem, DriveFilter, FileType, UserProfile } from '@/features/user/t
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
+import { apiErrorMessage } from '../utils/apiErrorMessage';
 
 async function readFileHead(file: File): Promise<Uint8Array> {
   const buffer = await file.slice(0, 65536).arrayBuffer();
@@ -23,7 +24,7 @@ async function readFileHead(file: File): Promise<Uint8Array> {
 export const SharedStoreView: React.FC = () => {
   const { departmentId } = useDepartment();
   const { user: authUser } = useAuth();
-  const { enqueueLarge, reportPendingCount } = useUploadManager();
+  const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
 
   const [activeTab, setActiveTab] = useState<'files' | 'trash'>('files');
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -90,7 +91,7 @@ export const SharedStoreView: React.FC = () => {
       await fetchFolders(currentFolderId);
       showNotification('Đã đổi tên thư mục thành công!', 'success');
     } catch (err: any) {
-      showNotification(err?.response?.data?.message || 'Đổi tên thư mục thất bại.', 'error');
+      showNotification(apiErrorMessage(err, 'Đổi tên thư mục thất bại.'), 'error');
     }
   };
 
@@ -105,7 +106,7 @@ export const SharedStoreView: React.FC = () => {
       await fetchFolders(currentFolderId);
       showNotification(`Đã di chuyển thư mục "${movingFolder.name}" thành công!`, 'success');
     } catch (err: any) {
-      showNotification(err?.response?.data?.message || 'Di chuyển thư mục thất bại.', 'error');
+      showNotification(apiErrorMessage(err, 'Di chuyển thư mục thất bại.'), 'error');
     } finally {
       setMovingFolder(null);
     }
@@ -117,7 +118,7 @@ export const SharedStoreView: React.FC = () => {
       await fetchFolders(currentFolderId);
       showNotification('Đã chuyển thư mục vào thùng rác.', 'info');
     } catch (err: any) {
-      showNotification(err?.response?.data?.message || 'Không thể xóa thư mục.', 'error');
+      showNotification(apiErrorMessage(err, 'Không thể xóa thư mục.'), 'error');
     }
   };
 
@@ -136,16 +137,8 @@ export const SharedStoreView: React.FC = () => {
     }
   };
 
-  const handleConfirmHandover = async (folderId: string) => {
-    try {
-      await folderApi.confirmHandover(folderId);
-      await fetchFolders(currentFolderId);
-      showNotification('Đã tiếp nhận bàn giao.', 'success');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Xác nhận tiếp nhận bàn giao thất bại.';
-      showNotification(msg, 'error');
-    }
-  };
+  // EARS-26 (v2.0.0): Thư mục bàn giao tại Kho chung không có bước xác nhận tiếp nhận.
+  // Đã bỏ handleConfirmHandover và không truyền onConfirmHandover xuống DriveView.
 
   const uploadSelectionDeps = {
     uploadZip: (files: File[], dirs: string[], target: { folderId: string | null }) =>
@@ -157,9 +150,31 @@ export const SharedStoreView: React.FC = () => {
     readHead: readFileHead,
   };
 
+  const createUploadDepsWithProgress = () => ({
+    ...uploadSelectionDeps,
+    uploadZip: async (files: File[], dirs: string[], target: { folderId: string | null }) => {
+      const itemHandles = files.map((f) => registerRegularUpload(f));
+      try {
+        const res = await driveApi.uploadFiles(files, target.folderId, dirs, (e) => {
+          if (e.total && e.total > 0) {
+            itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
+          }
+        });
+        itemHandles.forEach((h) => h.onDone());
+        return res;
+      } catch (err) {
+        itemHandles.forEach((h) => h.onError(err));
+        throw err;
+      }
+    },
+  });
+
   const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
+    const filesArray = Array.from(fileList);
+    const deps = createUploadDepsWithProgress();
+
     try {
-      const result = await uploadSelection(Array.from(fileList), directories, { folderId: currentFolderId }, uploadSelectionDeps);
+      const result = await uploadSelection(filesArray, directories, { folderId: currentFolderId }, deps);
       await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
@@ -174,9 +189,12 @@ export const SharedStoreView: React.FC = () => {
   };
 
   const handleUploadDirectFiles = async (fileList: FileList) => {
+    const filesArray = Array.from(fileList);
+    const deps = createUploadDepsWithProgress();
+
     try {
       // Đi qua cùng bộ phân luồng F6 (file nhỏ -> đường zip, file lớn -> F5).
-      const result = await uploadSelection(Array.from(fileList), [], { folderId: currentFolderId }, uploadSelectionDeps);
+      const result = await uploadSelection(filesArray, [], { folderId: currentFolderId }, deps);
       await fetchFolders(currentFolderId);
       if (result.error) {
         showNotification(result.error.message, 'error');
@@ -313,8 +331,8 @@ export const SharedStoreView: React.FC = () => {
               await driveApi.moveToTrash(id);
               await fetchFolders(currentFolderId);
               showNotification('Đã chuyển tệp vào thùng rác.', 'info');
-            } catch {
-              showNotification('Không thể xoá tệp.', 'error');
+            } catch (err: any) {
+              showNotification(apiErrorMessage(err, 'Không thể xoá tệp.'), 'error');
             }
           }}
           onShareItem={() => {}}
@@ -338,7 +356,6 @@ export const SharedStoreView: React.FC = () => {
           driveKind="DepartmentShared"
           driveOwnerId={deptId}
           isReadOnly={isReadOnly}
-          onConfirmHandover={handleConfirmHandover}
           onUnshareFromDepartment={async (item) => {
             try {
               await driveApi.unshareFromDepartment(item.id);

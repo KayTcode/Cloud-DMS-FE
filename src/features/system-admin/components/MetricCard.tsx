@@ -3,7 +3,7 @@ import React from 'react';
 interface MetricCardProps {
   title: string;
   value: string;
-  subtitle: string;
+  subtitle?: string;
   icon: React.ReactNode;
   iconBgColor: string;
 }
@@ -30,9 +30,11 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         <div className="text-2xl font-bold tracking-tight text-slate-900">
           {value}
         </div>
-        <p className="mt-1 text-xs text-slate-400 font-normal">
-          {subtitle}
-        </p>
+        {subtitle && (
+          <p className="mt-1 text-xs text-slate-400 font-normal">
+            {subtitle}
+          </p>
+        )}
       </div>
     </div>
   );

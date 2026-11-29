@@ -342,3 +342,9 @@ export interface CancelTenantAdminInvitationResultDto {
   smartCleanupApplied: boolean;
 }
 
+export interface ConfirmTenantAdminActivationResultDto {
+  tenantId: string;
+  activatedAdminId: string;
+  message: string;
+}
+

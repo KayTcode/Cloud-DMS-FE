@@ -734,9 +734,16 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               <p className="text-sm font-semibold text-slate-900 truncate group-hover:text-amber-700 transition-colors">
                                 {folder.name}
                               </p>
+                              {/* EARS-28: nhãn nhận biết thư mục bàn giao */}
                               {folder.isPendingHandover && (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200 shrink-0">
-                                  Chờ xác nhận
+                                  {driveKind === 'DepartmentShared'
+                                    ? (folder.isHandoverRecipient
+                                        ? 'Bàn giao cho bạn · Chỉ xem'
+                                        : (folder.handoverRecipientName
+                                            ? `Bàn giao cho: ${folder.handoverRecipientName}`
+                                            : 'Trưởng phòng lưu giữ'))
+                                    : 'Chờ xác nhận'}
                                 </span>
                               )}
                             </div>
@@ -744,8 +751,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
                           <p className="text-[11px] text-slate-400">{new Date(folder.createdAt).toLocaleDateString('vi-VN')}</p>
                         </div>
                       </div>
-                      {/* Action menu */}
-                      {!isReadOnly && !folder.isPendingHandover && (
+                      {/* Action menu — cho phép trong Kho chung khi không bị chỉ đọc (EARS-25: quản lý được thao tác thư mục bàn giao) */}
+                      {!isReadOnly && (!folder.isPendingHandover || driveKind === 'DepartmentShared') && (
                         <div className="relative shrink-0">
                           <button
                             onClick={(e) => {
@@ -762,53 +769,51 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               className="absolute right-0 top-7 z-20 bg-white border border-slate-200 rounded-lg shadow-lg py-1 min-w-[140px]"
                               onMouseLeave={() => setFolderMenuOpenId(null)}
                             >
-                              {!folder.isPendingHandover && (
-                                <>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setFolderMenuOpenId(null);
-                                      setRenamingFolderId(folder.id);
-                                      setRenameValue(folder.name);
-                                    }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                    Đổi tên
-                                  </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setFolderMenuOpenId(null);
-                                      if (onMoveFolder) onMoveFolder(folder);
-                                    }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
-                                  >
-                                    <FolderOutput className="w-3.5 h-3.5" />
-                                    Di chuyển
-                                  </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setFolderMenuOpenId(null);
-                                      if (window.confirm(`Chuyển thư mục "${folder.name}" vào thùng rác?`)) {
-                                        if (onTrashFolder) onTrashFolder(folder.id);
-                                      }
-                                    }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    Xoá vào thùng rác
-                                  </button>
-                                </>
-                              )}
+                              <>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setFolderMenuOpenId(null);
+                                    setRenamingFolderId(folder.id);
+                                    setRenameValue(folder.name);
+                                  }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                  Đổi tên
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setFolderMenuOpenId(null);
+                                    if (onMoveFolder) onMoveFolder(folder);
+                                  }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                                >
+                                  <FolderOutput className="w-3.5 h-3.5" />
+                                  Di chuyển
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setFolderMenuOpenId(null);
+                                    if (window.confirm(`Chuyển thư mục "${folder.name}" vào thùng rác?`)) {
+                                      if (onTrashFolder) onTrashFolder(folder.id);
+                                    }
+                                  }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Xoá vào thùng rác
+                                </button>
+                              </>
                             </div>
                           )}
                         </div>
                       )}
                     </div>
-                    {/* Handover confirm button (F2) */}
-                    {folder.isPendingHandover && onConfirmHandover && (
+                    {/* Handover confirm button (F2) — chỉ cho Personal drive; Kho chung không có bước xác nhận (EARS-26) */}
+                    {folder.isPendingHandover && driveKind !== 'DepartmentShared' && onConfirmHandover && (
                       <button
                         onClick={(e) => {
                           e.stopPropagation();

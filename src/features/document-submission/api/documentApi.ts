@@ -155,7 +155,7 @@ export const documentApi = {
    * Gia hạn thời hạn lưu trữ tài liệu
    */
   extendRetention: async (payload: ExtendRetentionPayload): Promise<any> => {
-    const res: any = await apiClient.post(`/documents/${payload.fileId}/extend-retention`, {
+    const res: any = await apiClient.post(`/files/${payload.fileId}/extend-retention`, {
       additionalDays: payload.additionalDays,
     });
     return res?.value ?? res?.data ?? res;
