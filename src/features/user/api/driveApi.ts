@@ -568,6 +568,21 @@ export const driveApi = {
     const res: any = await apiClient.get(`/files/${fileId}/share-candidates`, { params: { q: query }, signal });
     return res?.value ?? res?.data ?? res;
   },
+  getFolderShares: async (id: string): Promise<FileShareRecipient[]> => {
+    const res: any = await apiClient.get(`/folders/${id}/shares`);
+    return res?.value ?? res?.data ?? res;
+  },
+  getFolderShareCandidates: async (id: string, q: string, signal?: AbortSignal): Promise<ShareCandidate[]> => {
+    const res: any = await apiClient.get(`/folders/${id}/share-candidates`, { params: { q }, signal });
+    return res?.value ?? res?.data ?? res;
+  },
+  shareFolder: async (id: string, email: string, role = 'Viewer', expiresAt?: string): Promise<any> =>
+    apiClient.post(`/folders/${id}/share`, { email, role, expiresAt: expiresAt ?? null }, {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    }),
+  revokeFolderShare: async (id: string, recipientId: string): Promise<any> =>
+    apiClient.delete(`/folders/${id}/share/${recipientId}`, { headers: { 'Idempotency-Key': crypto.randomUUID() } }),
+
   getFileShares: async (fileId: string): Promise<FileShareRecipient[]> => {
     const res: any = await apiClient.get(`/files/${fileId}/shares`);
     return res?.value ?? res?.data ?? res;

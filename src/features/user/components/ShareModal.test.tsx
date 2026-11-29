@@ -7,6 +7,7 @@ import type { ShareCandidate } from '../api/driveApi';
 const auth = vi.hoisted(() => ({ user: { role: 'Employee' } }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../api/driveApi', () => ({ driveApi: {
+  getFolderShares: vi.fn(), getFolderShareCandidates: vi.fn(), shareFolder: vi.fn(), revokeFolderShare: vi.fn(),
   getFileShares: vi.fn(), getShareCandidates: vi.fn(), shareFile: vi.fn(), revokeShare: vi.fn(),
 } }));
 import { driveApi } from '../api/driveApi';
@@ -40,6 +41,28 @@ describe('Sharing recipient picker', () => {
     fireEvent.change(input, { target: { value: email } });
     fireEvent.keyDown(input, { key: 'Enter' });
   };
+
+  it.each(['Employee', 'DepartmentAdmin'])('shares an ordinary folder as %s through folder APIs', async (actorRole) => {
+    auth.user.role = actorRole;
+    vi.mocked(driveApi.getFolderShares).mockResolvedValue([]);
+    vi.mocked(driveApi.getFolderShareCandidates).mockResolvedValue([alice]);
+    vi.mocked(driveApi.shareFolder).mockResolvedValue({});
+    const { rerender } = render(<ShareModal {...props} item={{ id: 'folder', name: 'Work', type: 'folder' }} />);
+    const input = screen.getByRole('combobox', { name: 'Email người nhận' });
+    await waitFor(() => expect(input).toBeEnabled());
+    expect(screen.getByRole('heading', { name: 'Chia sẻ thư mục' })).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'alice@example.test Alice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ' }));
+    await waitFor(() => expect(driveApi.shareFolder).toHaveBeenCalledWith('folder', alice.email, 'Viewer'));
+    expect(driveApi.getFolderShareCandidates).toHaveBeenCalledWith('folder', 'a', expect.any(AbortSignal));
+    expect(driveApi.getFileShares).not.toHaveBeenCalled(); expect(driveApi.shareFile).not.toHaveBeenCalled();
+    vi.mocked(driveApi.getFolderShares).mockResolvedValue([{ recipientId: 'alice', email: alice.email, name: 'Alice', role: 'Viewer' }]);
+    rerender(<ShareModal {...props} item={{ id: 'another-folder', name: 'Other', type: 'folder' }} />);
+    const revoke = await screen.findByRole('button', { name: 'Thu hồi chia sẻ với alice@example.test' });
+    await waitFor(() => expect(revoke).toBeEnabled()); fireEvent.click(revoke);
+    await waitFor(() => expect(driveApi.revokeFolderShare).toHaveBeenCalledWith('another-folder', 'alice'));
+  });
 
   it('looks up after one character, highlights the match and keeps focus after selection', async () => {
     const { input } = await mount();

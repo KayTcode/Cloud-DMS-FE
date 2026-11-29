@@ -1,3 +1,4 @@
+import type { ShareTarget } from './components/ShareModal';
 import { ArchiveBrowser } from './components/ArchiveBrowser';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -153,7 +154,7 @@ export const UserPortal: React.FC = () => {
 
   // Modals state
   const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
-  const [shareItem, setShareItem] = useState<DriveItem | null>(null);
+  const [shareItem, setShareItem] = useState<ShareTarget | null>(null);
   const [shareTarget, setShareTarget] = useState<DriveItem | null>(null);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [isAdjustQuotaOpen, setIsAdjustQuotaOpen] = useState(false);
@@ -309,10 +310,10 @@ export const UserPortal: React.FC = () => {
   const handleTrashFolder = async (folderId: string) => {
     try {
       await folderApi.trashFolder(folderId);
-      await fetchFolders(currentFolderId);
+      await Promise.all([fetchFolders(currentFolderId), fetchDriveItems(currentFolderId)]);
       showNotification('Đã chuyển thư mục vào thùng rác.', 'info');
     } catch (error: any) {
-      const msg = error?.response?.data?.message || 'Không thể xóa thư mục.';
+      const msg = error?.response?.data?.error || error?.response?.data?.errors?.[0] || error?.response?.data?.message || error?.message || 'Không thể xóa thư mục.';
       showNotification(msg, 'error');
     }
   };
@@ -638,6 +639,7 @@ export const UserPortal: React.FC = () => {
             onRenameFolder={handleRenameFolder}
             onMoveFolder={handleMoveFolder}
             onTrashFolder={handleTrashFolder}
+            onShareFolder={(folder) => setShareItem({ id: folder.id, name: folder.name, type: 'folder' })}
             isReadOnly={isReadOnly}
             onConfirmHandover={handleConfirmHandover}
             onRenameFile={handleRenameFile}

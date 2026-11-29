@@ -667,10 +667,11 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   };
 
   // Delete item handler
-  const handleDeleteItem = async (id: string, name: string) => {
+  const handleDeleteItem = async (id: string, name: string, resourceKind: 'file' | 'folder' = 'file') => {
     if (!window.confirm(`Bạn có chắc chắn muốn chuyển "${name}" vào thùng rác?`)) return;
     try {
-      await deleteTenantFileApi(id);
+      if (resourceKind === 'folder') await folderApi.trashFolder(id);
+      else await deleteTenantFileApi(id);
       setItems((prev) => prev.filter((i) => i.id !== id));
       setActiveMenuId(null);
       if (onQuotaUpdated) onQuotaUpdated();
@@ -678,7 +679,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       await fetchDepartmentFiles();
       fetchTrashFiles();
     } catch (err: any) {
-      if (onAddToast) onAddToast('error', 'Không thể xóa tệp tin.');
+      if (onAddToast) onAddToast('error', err?.response?.data?.error || err?.response?.data?.errors?.[0] || err?.response?.data?.message || err?.message || 'Không thể chuyển mục vào thùng rác.');
     }
   };
 
@@ -1475,7 +1476,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                         </div>
 
                         <div className="relative drive-menu-trigger shrink-0 ml-2">
-                          <button
+                          <button aria-label={`Tùy chọn thư mục ${folder.name}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               setActiveMenuId(activeMenuId === folder.id ? null : folder.id);
@@ -1501,6 +1502,12 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                                 <ExternalLink className="w-3.5 h-3.5" />
                                 <span>Mở thư mục</span>
                               </button>
+                              {folder.id !== 'drive-shared' && folder.id !== 'drive-personal' && !folder.isPendingHandover && (
+                                <button type="button" onClick={() => { setShareItem(folder); setActiveMenuId(null); }}
+                                  className="w-full px-3 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 text-slate-700">
+                                  <Share2 className="w-3.5 h-3.5" /> Chia sẻ thư mục
+                                </button>
+                              )}
                               {folder.id !== 'drive-shared' && folder.id !== 'drive-personal' && (
                                 <button
                                   onClick={() => {
@@ -1517,7 +1524,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                               <div className="h-px bg-slate-100 my-1" />
                               {folder.id !== 'drive-shared' && folder.id !== 'drive-personal' ? (
                                 <button
-                                  onClick={() => handleDeleteItem(folder.id, folder.name)}
+                                  onClick={() => handleDeleteItem(folder.id, folder.name, 'folder')}
                                   className="w-full px-3 py-2 text-left hover:bg-rose-50 flex items-center gap-2.5 text-rose-600"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
