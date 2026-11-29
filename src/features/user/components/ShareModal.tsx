@@ -5,8 +5,10 @@ import { driveApi, FileShareRecipient } from '../api/driveApi';
 import { useAuth } from '@/context/AuthContext';
 import { ShareRecipientPicker, normalizeRecipientEmail, recipientInputError } from './ShareRecipientPicker';
 
+export type ShareTarget = Pick<DriveItem, 'id' | 'name' | 'type'>;
+
 interface ShareModalProps {
-  item: DriveItem | null;
+  item: ShareTarget | null;
   onClose: () => void;
   onShareSuccess: (message: string) => void;
   onChanged?: () => void;
@@ -19,6 +21,10 @@ const errorMessage = (error: unknown): string => {
 
 export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSuccess, onChanged }) => {
   const { user } = useAuth();
+  const isFolder = item?.type === 'folder';
+  const getShares = isFolder ? driveApi.getFolderShares : driveApi.getFileShares;
+  const share = isFolder ? driveApi.shareFolder : driveApi.shareFile;
+  const revoke = isFolder ? driveApi.revokeFolderShare : driveApi.revokeShare;
   const sharingExcluded = user?.role?.toLowerCase() === 'tenantadmin';
   const [email, setEmail] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -53,7 +59,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
       return () => { cancelled = true; generation.current++; };
     }
     if (item) {
-      driveApi.getFileShares(item.id).then((data) => {
+      getShares(item.id).then((data) => {
         if (!cancelled) setRecipients(data);
       }).catch((err) => {
         if (!cancelled) setLoadError(errorMessage(err));
@@ -62,7 +68,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
       });
     }
     return () => { cancelled = true; generation.current++; };
-  }, [item?.id, sharingExcluded]);
+  }, [item?.id, isFolder, sharingExcluded]);
 
   if (!item) return null;
 
@@ -80,7 +86,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
       onChanged?.();
       onShareSuccess(message);
       try {
-        const data = await driveApi.getFileShares(fileId);
+        const data = await getShares(fileId);
         if (isCurrent()) {
           setRecipients(data);
           setLoadError('');
@@ -113,16 +119,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
     try {
       for (const recipient of emails) {
         if (!isCurrent()) return;
-        try { await driveApi.shareFile(fileId, recipient, role); succeeded++; }
+        try { await share(fileId, recipient, role); succeeded++; }
         catch (err) { failures[recipient] = errorMessage(err); }
       }
       if (!isCurrent()) return;
       setSelected(Object.keys(failures)); setRecipientErrors(failures);
       if (succeeded) {
         onChanged?.();
-        onShareSuccess(`Đã chia sẻ tài liệu cho ${succeeded}/${emails.length} người nhận.`);
+        onShareSuccess(`Đã chia sẻ ${isFolder ? 'thư mục' : 'tài liệu'} cho ${succeeded}/${emails.length} người nhận.`);
         try {
-          const data = await driveApi.getFileShares(fileId);
+          const data = await getShares(fileId);
           if (isCurrent()) { setRecipients(data); setLoadError(''); }
         } catch {
           if (isCurrent()) setLoadError('Đã lưu thay đổi nhưng chưa thể tải lại danh sách. Hãy mở lại cửa sổ chia sẻ.');
@@ -149,20 +155,21 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
           <div className="flex items-center gap-2.5">
             <Share2 className="w-5 h-5 text-blue-600" />
             <div>
-              <h3 id="share-title" className="font-bold text-slate-900">Chia sẻ tài liệu</h3>
+              <h3 id="share-title" className="font-bold text-slate-900">{isFolder ? 'Chia sẻ thư mục' : 'Chia sẻ tài liệu'}</h3>
               <p className="text-xs text-slate-500 truncate max-w-xs">{item.name}</p>
             </div>
           </div>
           <button autoFocus disabled={busy} aria-label="Đóng cửa sổ chia sẻ" onClick={onClose}><X className="w-5 h-5" /></button>
         </div>
-        <p className="mt-4 text-xs text-slate-500">Chỉ chia sẻ với tài khoản trong cùng tổ chức. Người nhận sẽ thấy tài liệu trong mục “Được chia sẻ”.</p>
+        <p className="mt-4 text-xs text-slate-500">Chỉ chia sẻ với tài khoản trong cùng tổ chức. Người nhận sẽ thấy {isFolder ? 'thư mục' : 'tài liệu'} trong mục “Được chia sẻ”.</p>
+        {isFolder && <p className="mt-2 text-xs text-slate-500">Quyền áp dụng cho toàn bộ thư mục, thư mục con và tệp bên trong, kể cả mục được thêm sau này.</p>}
         {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
         {loadError && <p role="alert" className="mt-3 text-sm text-red-600">{loadError}</p>}
         <form className="mt-4 space-y-3" onSubmit={(event) => {
           event.preventDefault();
           void shareSelected();
         }}>
-          <ShareRecipientPicker key={item.id} fileId={item.id} value={email} onValueChange={setEmail}
+          <ShareRecipientPicker key={`${item.type}:${item.id}`} resourceKind={isFolder ? 'folder' : 'file'} fileId={item.id} value={email} onValueChange={setEmail}
             selected={selected} onSelectedChange={emails => {
               setSelected(emails); setError('');
               setRecipientErrors(previous => Object.fromEntries(Object.entries(previous).filter(([email]) => emails.includes(email))));
@@ -185,11 +192,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({ item, onClose, onShareSu
                 <span className="flex-1 min-w-0 break-all" title={recipient.email}>{recipient.email}</span>
                 <select aria-label={`Quyền của ${recipient.email}`} disabled={busy || !!loadError} value={recipient.role} onChange={(event) => {
                   const nextRole = event.target.value;
-                  void mutate(() => driveApi.shareFile(item.id, recipient.email, nextRole, recipient.expiresAt), 'Đã cập nhật quyền chia sẻ.');
+                  void mutate(() => share(item.id, recipient.email, nextRole, recipient.expiresAt), 'Đã cập nhật quyền chia sẻ.');
                 }} className="border rounded px-2 py-1">
                   <option value="Viewer">Xem</option><option value="Editor">Chỉnh sửa</option>
                 </select>
-                <button type="button" aria-label={`Thu hồi chia sẻ với ${recipient.email}`} disabled={busy || !!loadError} onClick={() => void mutate(() => driveApi.revokeShare(item.id, recipient.recipientId), 'Đã thu hồi quyền chia sẻ.')} className="text-red-600 disabled:opacity-50">Thu hồi</button>
+                <button type="button" aria-label={`Thu hồi chia sẻ với ${recipient.email}`} disabled={busy || !!loadError} onClick={() => void mutate(() => revoke(item.id, recipient.recipientId), 'Đã thu hồi quyền chia sẻ.')} className="text-red-600 disabled:opacity-50">Thu hồi</button>
               </li>
             ))}
           </ul>

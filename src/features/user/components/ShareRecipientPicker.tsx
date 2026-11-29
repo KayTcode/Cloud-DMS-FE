@@ -31,6 +31,7 @@ function HighlightEmail({ email, query }: { email: string; query: string }) {
 }
 
 interface Props {
+  resourceKind?: 'file' | 'folder';
   fileId: string;
   value: string;
   onValueChange: (value: string) => void;
@@ -42,7 +43,7 @@ interface Props {
 }
 
 export const ShareRecipientPicker: React.FC<Props> = ({
-  fileId, value, onValueChange, selected, onSelectedChange, existing, disabled, recipientErrors,
+  resourceKind = 'file', fileId, value, onValueChange, selected, onSelectedChange, existing, disabled, recipientErrors,
 }) => {
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -60,14 +61,14 @@ export const ShareRecipientPicker: React.FC<Props> = ({
     setActive(-1);
     setLookup({ query, fileId, items: [], loading: true, failed: false });
     const timer = window.setTimeout(() => {
-      driveApi.getShareCandidates(fileId, query, controller.signal).then(items => {
+      (resourceKind === 'folder' ? driveApi.getFolderShareCandidates : driveApi.getShareCandidates)(fileId, query, controller.signal).then(items => {
         if (current) setLookup({ query, fileId, items, loading: false, failed: false });
       }).catch(() => {
         if (current) setLookup({ query, fileId, items: [], loading: false, failed: true });
       });
     }, 250);
     return () => { current = false; window.clearTimeout(timer); controller.abort(); };
-  }, [fileId, value, disabled]);
+  }, [fileId, value, disabled, resourceKind]);
 
   const currentLookup = lookup.query === value.trim() && lookup.fileId === fileId;
   const suggestions = currentLookup ? lookup.items.filter(item =>

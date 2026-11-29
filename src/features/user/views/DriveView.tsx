@@ -67,6 +67,7 @@ interface DriveViewProps {
   onRenameFolder?: (folderId: string, newName: string) => Promise<void>;
   onMoveFolder?: (folder: FolderDto) => void;
   onTrashFolder?: (folderId: string) => void;
+  onShareFolder?: (folder: FolderDto) => void;
   // Drive identity (optional, used by consumers to tag the drive context)
   driveKind?: 'Personal' | 'DepartmentShared';
   driveOwnerId?: string;
@@ -114,6 +115,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
   onRenameFolder,
   onMoveFolder,
   onTrashFolder,
+  onShareFolder,
   driveKind,
   isReadOnly = false,
   readOnlyBannerText,
@@ -782,6 +784,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   <Pencil className="w-3.5 h-3.5" />
                                   Đổi tên
                                 </button>
+                                {onShareFolder && driveKind !== 'DepartmentShared' && !folder.isPendingHandover && (
+                                  <button type="button" onClick={(e) => { e.stopPropagation(); setFolderMenuOpenId(null); onShareFolder(folder); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                                    <Share2 className="w-3.5 h-3.5" /> Chia sẻ thư mục
+                                  </button>
+                                )}
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
