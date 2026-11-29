@@ -17,6 +17,11 @@ describe('loginErrorMessage', () => {
     expect(loginErrorMessage(crafted)).toBe('Đăng nhập không thành công. Vui lòng thử lại.');
   });
 
+  it('trả fallback cho prototype pollution key', () => {
+    expect(loginErrorMessage('__proto__')).toBe('Đăng nhập không thành công. Vui lòng thử lại.');
+    expect(loginErrorMessage('constructor')).toBe('Đăng nhập không thành công. Vui lòng thử lại.');
+  });
+
   it('trả null khi không có mã hoặc mã rỗng', () => {
     expect(loginErrorMessage(null)).toBeNull();
     expect(loginErrorMessage('')).toBeNull();

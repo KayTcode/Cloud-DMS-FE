@@ -7,5 +7,5 @@ const FALLBACK = 'Đăng nhập không thành công. Vui lòng thử lại.';
 
 export function loginErrorMessage(code: string | null): string | null {
   if (!code) return null;
-  return ERROR_MESSAGES[code] ?? FALLBACK;
+  return Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : FALLBACK;
 }
