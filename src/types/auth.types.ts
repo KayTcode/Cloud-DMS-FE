@@ -25,4 +25,9 @@ export interface MeResponse {
   tenantId: string | null;
   departmentId: string | null;
   permissions: string[];
+  phoneNumber?: string | null;
+  jobTitle?: string | null;
+  location?: string | null;
+  timezone?: string | null;
+  language?: string | null;
 }
