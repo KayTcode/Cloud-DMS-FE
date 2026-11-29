@@ -91,6 +91,7 @@ export interface SharedFileListResponse {
 }
 
 export interface SharedByMeRecipient {
+  principalKind?: 'User' | 'Team';
   recipientId: string;
   name: string;
   email: string;
@@ -104,7 +105,7 @@ export interface SharedByMeFileItem {
   originalSizeBytes?: number | null;
   id: string;
   name: string;
-  type: 'file';
+  type: 'file' | 'folder';
   fileType: FileType;
   extension: string;
   size: number;

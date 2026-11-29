@@ -121,7 +121,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
       archiveKind: item.archiveKind,
       originalSizeBytes: item.originalSizeBytes,
       name: item.name,
-      type: 'file',
+      type: item.type,
       fileType: item.fileType,
       extension: item.extension,
       size: item.size,
@@ -151,6 +151,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
   };
 
   const handlePreview = (item: SharedByMeFileItem) => {
+    if (item.type === 'folder') { setShareManageFile(toDriveItem(item)); return; }
     const driveItem = toDriveItem(item);
     if (onOpenItem) {
       onOpenItem(driveItem);
@@ -163,7 +164,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
   const handleRevokeSingle = async (file: SharedByMeFileItem, recipient: SharedByMeRecipient) => {
     try {
       setRevokingRecipientId(recipient.recipientId);
-      await driveApi.revokeShare(file.id, recipient.recipientId);
+      await driveApi.revokeOutgoingShare(file, recipient);
       if (onShowToast) {
         onShowToast(`Đã thu hồi quyền truy cập của ${recipient.name || recipient.email} thành công!`, 'success');
       }
@@ -184,14 +185,14 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
       let successCount = 0;
       for (const recipient of confirmRevokeAllFile.recipients) {
         try {
-          await driveApi.revokeShare(confirmRevokeAllFile.id, recipient.recipientId);
+          await driveApi.revokeOutgoingShare(confirmRevokeAllFile, recipient);
           successCount++;
         } catch (e) {
           console.error('Lỗi khi thu hồi người nhận:', recipient.email, e);
         }
       }
       if (onShowToast) {
-        onShowToast(`Đã thu hồi toàn bộ ${successCount} người nhận của tệp "${confirmRevokeAllFile.name}".`, 'success');
+        onShowToast(`Đã thu hồi ${successCount}/${confirmRevokeAllFile.recipients.length} người nhận của "${confirmRevokeAllFile.name}".`, successCount === confirmRevokeAllFile.recipients.length ? 'success' : 'error');
       }
       setConfirmRevokeAllFile(null);
       await fetchSharedByMeFiles();
@@ -264,7 +265,8 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
             }}
             className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer"
           >
-            <option value="all">Mọi loại tệp</option>
+            <option value="all">Mọi loại tài liệu</option>
+            <option value="folder">Thư mục</option>
             <option value="pdf">Tài liệu PDF (.pdf)</option>
             <option value="docx">Văn bản Word (.docx)</option>
             <option value="sheet">Bảng tính Excel (.xlsx)</option>
@@ -378,7 +380,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((file) => (
-                  <tr key={file.id} className="hover:bg-blue-50/30 transition-colors group">
+                  <tr key={`${file.type}:${file.id}`} className="hover:bg-blue-50/30 transition-colors group">
                     {/* Tên tệp & Metadata */}
                     <td className="py-3.5 px-4 max-w-xs">
                       <div className="flex items-start gap-2.5">
@@ -413,7 +415,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
                         <div className="flex flex-wrap gap-1.5">
                           {file.recipients.map((recipient) => (
                             <div
-                              key={recipient.recipientId}
+                              key={`${recipient.principalKind}:${recipient.recipientId}`}
                               className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 border border-slate-200 text-[11px] text-slate-700 transition-colors"
                               title={`${recipient.name} (${recipient.email}) - Quyền: ${recipient.role === 'Editor' ? 'Chỉnh sửa' : 'Xem'}`}
                             >
@@ -462,7 +464,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
 
                     {/* Dung lượng */}
                     <td className="py-3.5 px-4 text-slate-600 font-mono text-xs">
-                      {file.sizeFormatted}
+                      {file.type === 'folder' ? '—' : file.sizeFormatted}
                     </td>
 
                     {/* Thao tác */}
@@ -492,6 +494,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
                         {/* Tải xuống */}
                         <button
                           type="button"
+                          disabled={file.type === 'folder'}
                           onClick={() => handleDownload(file)}
                           className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                           title="Tải xuống tệp"
@@ -502,6 +505,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
                         {/* Chi tiết siêu dữ liệu */}
                         <button
                           type="button"
+                          disabled={file.type === 'folder'}
                           onClick={() => setDetailsFileId(file.id)}
                           className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                           title="Xem chi tiết tài liệu"
@@ -568,7 +572,7 @@ export const SharedByMeView: React.FC<SharedByMeViewProps> = ({
                   <div className="flex items-center -space-x-1 overflow-hidden">
                     {file.recipients.slice(0, 3).map((r) => (
                       <span
-                        key={r.recipientId}
+                        key={`${r.principalKind}:${r.recipientId}`}
                         className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold flex items-center justify-center border border-white"
                         title={`${r.name} (${r.email})`}
                       >

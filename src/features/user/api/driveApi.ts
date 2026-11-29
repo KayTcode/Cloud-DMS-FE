@@ -135,6 +135,7 @@ export const mapSharedByMeFileItemDto = (dto: any): SharedByMeFileItem => {
 
   const recipients: SharedByMeRecipient[] = (dto.recipients || []).map((r: any) => ({
     recipientId: r.recipientId || r.id,
+    principalKind: r.principalKind === 'Team' ? 'Team' : 'User',
     name: r.name || r.email || 'Người dùng',
     email: r.email || '',
     role: r.role || 'Viewer',
@@ -147,8 +148,8 @@ export const mapSharedByMeFileItemDto = (dto: any): SharedByMeFileItem => {
     archiveKind: dto.archiveKind,
     originalSizeBytes: dto.originalSizeBytes,
     name,
-    type: 'file',
-    fileType: dto.archiveKind === 'folder' || dto.archiveKind === 'batch' ? 'folder' : fileType,
+    type: dto.resourceType === 'folder' ? 'folder' : 'file',
+    fileType: dto.resourceType === 'folder' || dto.archiveKind === 'folder' || dto.archiveKind === 'batch' ? 'folder' : fileType,
     extension: ext,
     size: sizeBytes,
     sizeFormatted: formatBytes(sizeBytes),
@@ -512,6 +513,21 @@ export const driveApi = {
     } catch (error) {
       console.error('Lỗi khi tải danh sách tệp tin chia sẻ:', error);
       throw error;
+    }
+  },
+
+  revokeOutgoingShare: async (resource: { id: string; type: 'file' | 'folder' }, recipient: SharedByMeRecipient): Promise<void> => {
+    if (recipient.principalKind === 'Team') {
+      // API enums: RevokeFileGrant=1, RevokeFolderGrant=3; PrincipalKind.Team=1.
+      await apiClient.post('/file-access/mutations', {
+        kind: resource.type === 'folder' ? 3 : 1,
+        resourceId: resource.id, principalId: recipient.recipientId, principalKind: 1,
+        role: 0, expiresAt: null, parentFolderId: null,
+      }, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+    } else if (resource.type === 'folder') {
+      await driveApi.revokeFolderShare(resource.id, recipient.recipientId);
+    } else {
+      await driveApi.revokeShare(resource.id, recipient.recipientId);
     }
   },
 
