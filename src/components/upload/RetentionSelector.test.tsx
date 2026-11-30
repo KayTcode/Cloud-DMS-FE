@@ -69,4 +69,9 @@ describe('RetentionSelector & UploadRetentionConfirmModal', () => {
 
     expect(onConfirm).toHaveBeenCalledWith(7, true);
   });
+
+  it('respects custom max retention policy when clamping', () => {
+    expect(clampRetentionDays(2000, 1825)).toBe(1825);
+    expect(clampRetentionDays(500, 1825)).toBe(500);
+  });
 });

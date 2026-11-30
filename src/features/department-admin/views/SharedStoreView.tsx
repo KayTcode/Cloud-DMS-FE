@@ -330,6 +330,7 @@ export const SharedStoreView: React.FC = () => {
           currentFolderId={currentFolderId}
           setCurrentFolderId={setCurrentFolderId}
           searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           activeFilter={activeFilter}
           setActiveFilter={setActiveFilter}
           onUploadFile={handleUploadFiles}

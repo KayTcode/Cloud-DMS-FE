@@ -24,6 +24,7 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
   const [driveItems, setDriveItems] = useState<DriveItem[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [downloadsDisabled, setDownloadsDisabled] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchSharedStore = useCallback(async (folderId: string | null) => {
     if (!departmentId) return;
@@ -68,32 +69,30 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2.5 px-4 py-3 bg-blue-50/80 border border-blue-200/80 rounded-2xl text-xs font-medium text-blue-800">
-        <span>Bạn chỉ có quyền xem và tải tệp trong Kho chung phòng ban.</span>
-      </div>
       <DriveView
-      items={driveItems}
-      currentUser={currentUser}
-      currentFolderId={currentFolderId}
-      setCurrentFolderId={setCurrentFolderId}
-      searchQuery=""
-      activeFilter="all"
-      setActiveFilter={() => {}}
-      onOpenNewFolderModal={() => {}}
-      onOpenItem={() => {}}
-      onToggleStar={() => {}}
-      onDeleteFile={() => {}}
-      onShareItem={() => {}}
-      onDownloadItem={handleDownloadItem}
-      folders={folders}
-      breadcrumb={breadcrumb}
-      onNavigateFolder={handleNavigateFolder}
-      isReadOnly={true}
-      readOnlyBannerText="Kho chung chỉ cho phép xem và tải tệp."
-      driveKind="DepartmentShared"
-      downloadsDisabled={downloadsDisabled}
-      downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
-    />
+        items={driveItems}
+        currentUser={currentUser}
+        currentFolderId={currentFolderId}
+        setCurrentFolderId={setCurrentFolderId}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        activeFilter="all"
+        setActiveFilter={() => {}}
+        onOpenNewFolderModal={() => {}}
+        onOpenItem={() => {}}
+        onToggleStar={() => {}}
+        onDeleteFile={() => {}}
+        onShareItem={() => {}}
+        onDownloadItem={handleDownloadItem}
+        folders={folders}
+        breadcrumb={breadcrumb}
+        onNavigateFolder={handleNavigateFolder}
+        isReadOnly={true}
+        readOnlyBannerText="Kho chung chỉ cho phép xem và tải tệp."
+        driveKind="DepartmentShared"
+        downloadsDisabled={downloadsDisabled}
+        downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
+      />
     </div>
   );
 };

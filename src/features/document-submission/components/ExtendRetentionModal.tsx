@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { documentApi } from '../api/documentApi';
 import { DocumentDetailsDto } from '../types/document.types';
+import { useRetentionPolicy } from '@/components/upload/RetentionSelector';
 
 interface ExtendRetentionModalProps {
   details: DocumentDetailsDto | null;
@@ -27,6 +28,11 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const policy = useRetentionPolicy();
+  const maxDays = policy.maxRetentionDays;
+  const maxYears = Math.max(1, Math.round(maxDays / 365));
+  const maxMonths = Math.max(1, Math.round(maxDays / 30));
+
   const [mode, setMode] = useState<'extend' | 'reduce'>('extend');
   const [durationValue, setDurationValue] = useState<number>(1);
   const [durationUnit, setDurationUnit] = useState<RetentionDurationUnit>('months');
@@ -264,7 +270,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
                   id="duration-value-input"
                   type="number"
                   min={1}
-                  max={durationUnit === 'years' ? 10 : durationUnit === 'months' ? 120 : 3650}
+                  max={durationUnit === 'years' ? maxYears : durationUnit === 'months' ? maxMonths : maxDays}
                   value={durationValue}
                   onChange={(e) => setDurationValue(Math.max(1, Number(e.target.value)))}
                   disabled={isSubmitting}

@@ -29,6 +29,8 @@ import {
   CheckCircle,
   ShieldAlert,
   Tag,
+  Search,
+  X,
 } from 'lucide-react';
 import { DriveFilter, DriveItem, FileType, UserProfile } from '../types';
 import { FolderDto, BreadcrumbItem } from '../types/folder.types';
@@ -45,6 +47,7 @@ interface DriveViewProps {
   currentFolderId: string | null;
   setCurrentFolderId: (id: string | null) => void;
   searchQuery: string;
+  onSearchChange?: (query: string) => void;
   /**
    * Danh sách hiện tại đã do server tìm kiếm và lọc sẵn (tìm kiếm lai: từ khoá + vector).
    * Khi đó KHÔNG được lọc lại ở client theo tên: kết quả tìm theo nội dung thường có tên
@@ -97,6 +100,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
   currentFolderId,
   setCurrentFolderId,
   searchQuery,
+  onSearchChange,
   serverSearched = false,
   activeFilter,
   setActiveFilter,
@@ -189,6 +193,26 @@ export const DriveView: React.FC<DriveViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
+  // Search state fallback
+  const [internalSearchQuery, setInternalSearchQuery] = useState(searchQuery);
+
+  useEffect(() => {
+    setInternalSearchQuery(searchQuery);
+  }, [searchQuery]);
+
+  const effectiveSearchQuery = onSearchChange ? searchQuery : internalSearchQuery;
+  const handleSearchChange = (val: string) => {
+    if (onSearchChange) {
+      onSearchChange(val);
+    } else {
+      setInternalSearchQuery(val);
+    }
+  };
+
+  const visibleFolders = effectiveSearchQuery.trim()
+    ? apiFolders.filter((f) => f.name.toLowerCase().includes(effectiveSearchQuery.toLowerCase()))
+    : apiFolders;
+
   // Find current folder hierarchy
   const currentFolder = items.find((i) => i.id === currentFolderId && i.type === 'folder');
 
@@ -199,8 +223,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
   const filteredItems = sourceItems.filter((item) => {
     // Search query — bỏ qua khi server đã tìm sẵn, nếu không sẽ lọc mất kết quả tìm theo
     // nội dung (tên tệp không chứa từ khoá nhưng nội dung bên trong thì có).
-    if (searchQuery.trim() && !serverSearched) {
-      const q = searchQuery.toLowerCase();
+    if (effectiveSearchQuery.trim() && !serverSearched) {
+      const q = effectiveSearchQuery.toLowerCase();
       const matchName = item.name.toLowerCase().includes(q);
       const matchTags = item.tags ? item.tags.some((t) => t.toLowerCase().includes(q)) : false;
       const matchDept = item.department ? item.department.toLowerCase().includes(q) : false;
@@ -270,7 +294,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
 
   // Sort items
   const sortedItems = [...filteredItems].sort((a, b) => {
-    if (!searchQuery && a.type !== b.type) {
+    if (!effectiveSearchQuery && a.type !== b.type) {
       return a.type === 'folder' ? -1 : 1;
     }
 
@@ -451,15 +475,37 @@ export const DriveView: React.FC<DriveViewProps> = ({
             </>
           )}
 
-          {searchQuery && (
+          {effectiveSearchQuery && (
             <span className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full font-medium ml-2">
-              Tìm kiếm: "{searchQuery}"
+              Tìm kiếm: "{effectiveSearchQuery}"
             </span>
           )}
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-3">
+        {/* Action Buttons & Search */}
+        <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
+          {/* Ô tìm kiếm tệp tin trong Drive */}
+          <div className="relative w-full sm:w-64 md:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={effectiveSearchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Tìm theo tên, từ khóa, tóm tắt..."
+              className="w-full pl-9 pr-8 py-2 text-xs bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-blue-500 rounded-full text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all"
+            />
+            {effectiveSearchQuery && (
+              <button
+                type="button"
+                onClick={() => handleSearchChange('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5 rounded-full hover:bg-slate-200/50"
+                title="Xóa tìm kiếm"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           {!isReadOnly && (
             <>
               {/* Nút Nộp tài liệu */}
@@ -640,18 +686,28 @@ export const DriveView: React.FC<DriveViewProps> = ({
       </div>
 
       {/* Main Content Area */}
-      {(sortedItems.length === 0 && apiFolders.length === 0) ? (
+      {(sortedItems.length === 0 && visibleFolders.length === 0) ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center my-8">
           <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
             <Upload className="w-8 h-8 stroke-[1.8]" />
           </div>
           <h3 className="text-base font-bold text-slate-900">
-            {searchQuery.trim() ? `Không tìm thấy tài liệu phù hợp với "${searchQuery}"` : 'Không tìm thấy tài liệu nào'}
+            {effectiveSearchQuery.trim() ? `Không tìm thấy tài liệu phù hợp với "${effectiveSearchQuery}"` : 'Không tìm thấy tài liệu nào'}
           </h3>
           <p className="text-xs text-slate-500 mt-1 max-w-md">
-            {searchQuery.trim() ? 'Hãy thử kiểm tra lại chính tả hoặc tìm kiếm bằng từ khóa ngắn hơn.' : 'Kéo thả tệp từ máy tính của bạn vào đây hoặc nhấn vào nút "Tải tệp lên" để bắt đầu.'}
+            {effectiveSearchQuery.trim() ? 'Hãy thử kiểm tra lại chính tả hoặc tìm kiếm bằng từ khóa ngắn hơn.' : 'Kéo thả tệp từ máy tính của bạn vào đây hoặc nhấn vào nút "Tải tệp lên" để bắt đầu.'}
           </p>
-          {!searchQuery.trim() && !isReadOnly && (
+          {effectiveSearchQuery.trim() && (
+            <button
+              type="button"
+              onClick={() => handleSearchChange('')}
+              className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-full transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Xóa bộ lọc tìm kiếm</span>
+            </button>
+          )}
+          {!effectiveSearchQuery.trim() && !isReadOnly && (
             <div className="flex items-center gap-3 mt-5">
               <button
                 onClick={() => docModals.openSubmission()}
@@ -676,13 +732,13 @@ export const DriveView: React.FC<DriveViewProps> = ({
       ) : (
         <div className="space-y-8">
           {/* API Folders Section (from backend) */}
-          {activeFilter !== 'trash' && apiFolders.length > 0 && (
+          {activeFilter !== 'trash' && visibleFolders.length > 0 && (
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
-                Thư mục ({apiFolders.length})
+                Thư mục ({visibleFolders.length})
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {apiFolders.map((folder) => (
+                {visibleFolders.map((folder) => (
                   <div
                     key={folder.id}
                     className={`bg-white rounded-xl p-4 border hover:shadow-sm transition-all group flex flex-col gap-2 relative ${folder.isPendingHandover
@@ -934,6 +990,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                         {file.name}
                                       </p>
                                     )}
+                                    {file.contentSnippet && (
+                                      <p className="text-[10px] text-amber-800 bg-amber-50/70 border border-amber-200/50 rounded px-1.5 py-0.5 mt-1 line-clamp-2" title={file.contentSnippet}>
+                                        {file.contentSnippet}
+                                      </p>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -1151,6 +1212,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                         <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
                                           {file.name}
                                         </span>
+                                      )}
+                                      {file.contentSnippet && (
+                                        <p className="text-[10px] text-amber-800 bg-amber-50/70 border border-amber-200/50 rounded px-1.5 py-0.5 mt-0.5 line-clamp-1" title={file.contentSnippet}>
+                                          {file.contentSnippet}
+                                        </p>
                                       )}
                                     </div>
                                   )}

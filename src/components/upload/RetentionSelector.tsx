@@ -1,9 +1,58 @@
 import React, { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
+import apiClient from '@/api/axiosClient';
 
 export const DEFAULT_RETENTION_DAYS = 30;
 export const MIN_RETENTION_DAYS = 1;
 export const MAX_RETENTION_DAYS = 3650;
+
+export interface RetentionPolicy {
+  maxRetentionDays: number;
+  defaultRetentionDays: number;
+  warningDaysBeforeExpiry: number;
+}
+
+let cachedPolicy: RetentionPolicy | null = null;
+let policyPromise: Promise<RetentionPolicy> | null = null;
+
+export async function fetchRetentionPolicy(): Promise<RetentionPolicy> {
+  if (cachedPolicy) return cachedPolicy;
+  if (!policyPromise) {
+    policyPromise = apiClient
+      .get<RetentionPolicy>('/files/retention-policy')
+      .then((res) => {
+        const data = res.data;
+        cachedPolicy = {
+          maxRetentionDays: data.maxRetentionDays || MAX_RETENTION_DAYS,
+          defaultRetentionDays: data.defaultRetentionDays || DEFAULT_RETENTION_DAYS,
+          warningDaysBeforeExpiry: data.warningDaysBeforeExpiry || 7,
+        };
+        return cachedPolicy;
+      })
+      .catch((err) => {
+        return {
+          maxRetentionDays: MAX_RETENTION_DAYS,
+          defaultRetentionDays: DEFAULT_RETENTION_DAYS,
+          warningDaysBeforeExpiry: 7,
+        };
+      });
+  }
+  return policyPromise;
+}
+
+export function useRetentionPolicy(): RetentionPolicy {
+  const [policy, setPolicy] = useState<RetentionPolicy>(() => cachedPolicy ?? {
+    maxRetentionDays: MAX_RETENTION_DAYS,
+    defaultRetentionDays: DEFAULT_RETENTION_DAYS,
+    warningDaysBeforeExpiry: 7,
+  });
+
+  useEffect(() => {
+    fetchRetentionPolicy().then(setPolicy);
+  }, []);
+
+  return policy;
+}
 
 export const RETENTION_PRESETS = [
   { label: '7 ngày', value: 7 },
@@ -15,12 +64,12 @@ export const RETENTION_PRESETS = [
 
 export type CustomRetentionUnit = 'days' | 'months' | 'years';
 
-export function clampRetentionDays(days: number): number {
+export function clampRetentionDays(days: number, maxAllowedDays = cachedPolicy?.maxRetentionDays ?? MAX_RETENTION_DAYS): number {
   if (!Number.isFinite(days)) return DEFAULT_RETENTION_DAYS;
-  return Math.min(MAX_RETENTION_DAYS, Math.max(MIN_RETENTION_DAYS, Math.round(days)));
+  return Math.min(maxAllowedDays, Math.max(MIN_RETENTION_DAYS, Math.round(days)));
 }
 
-export function customToRetentionDays(value: number, unit: CustomRetentionUnit): number {
+export function customToRetentionDays(value: number, unit: CustomRetentionUnit, maxAllowedDays?: number): number {
   const safeVal = Math.max(1, Math.floor(Number.isFinite(value) ? value : 1));
   const target = new Date();
   const now = target.getTime();
@@ -32,7 +81,7 @@ export function customToRetentionDays(value: number, unit: CustomRetentionUnit):
     target.setDate(target.getDate() + safeVal);
   }
   const diffDays = Math.round((target.getTime() - now) / (1000 * 60 * 60 * 24));
-  return clampRetentionDays(diffDays);
+  return clampRetentionDays(diffDays, maxAllowedDays);
 }
 
 export function computeExpiryDateFromDays(days: number, baseDate: Date = new Date()): Date {
@@ -98,12 +147,22 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
   onChange,
   disabled = false,
   label = 'Thời hạn lưu trữ chủ động',
-  hint = '* Hệ thống sẽ gửi thông báo nhắc trước 7 ngày khi tệp sắp đến hạn (tối đa 3.650 ngày / 10 năm).',
+  hint,
   compact = false,
 }) => {
+  const policy = useRetentionPolicy();
+  const maxDays = policy.maxRetentionDays;
+  const warningDays = policy.warningDaysBeforeExpiry;
+  const maxYears = Math.max(1, Math.round(maxDays / 365));
+  const maxMonths = Math.max(1, Math.round(maxDays / 30));
+
+  const effectiveHint =
+    hint ??
+    `* Hệ thống sẽ gửi thông báo nhắc trước ${warningDays} ngày khi tệp sắp đến hạn (tối đa ${maxDays.toLocaleString('vi-VN')} ngày / ${maxYears} năm).`;
+
   const isPresetValue = RETENTION_PRESETS.some((p) => p.value === value);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(() => !isPresetValue);
-  const [customValue, setCustomValue] = useState<number>(() => clampRetentionDays(value));
+  const [customValue, setCustomValue] = useState<number>(() => clampRetentionDays(value, maxDays));
   const [customUnit, setCustomUnit] = useState<CustomRetentionUnit>('days');
 
   useEffect(() => {
@@ -111,13 +170,13 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
     if (!matchesPreset) {
       setIsCustomMode(true);
       setCustomUnit('days');
-      setCustomValue(clampRetentionDays(value));
+      setCustomValue(clampRetentionDays(value, maxDays));
     } else if (value === DEFAULT_RETENTION_DAYS && isCustomMode && customValue === DEFAULT_RETENTION_DAYS) {
       setIsCustomMode(false);
     }
-  }, [value]);
+  }, [value, maxDays]);
 
-  const effectiveDays = clampRetentionDays(value);
+  const effectiveDays = clampRetentionDays(value, maxDays);
   const estimatedExpiryDate = computeExpiryDateFromDays(effectiveDays);
 
   const handleSelectPreset = (presetDays: number) => {
@@ -133,18 +192,18 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
 
   const handleCustomValueChange = (nextRaw: number) => {
     const safeRaw = Math.max(1, Number.isFinite(nextRaw) ? Math.floor(nextRaw) : 1);
-    const maxForUnit = customUnit === 'years' ? 10 : customUnit === 'months' ? 120 : MAX_RETENTION_DAYS;
+    const maxForUnit = customUnit === 'years' ? maxYears : customUnit === 'months' ? maxMonths : maxDays;
     const boundedRaw = Math.min(maxForUnit, safeRaw);
     setCustomValue(boundedRaw);
-    onChange(customToRetentionDays(boundedRaw, customUnit));
+    onChange(customToRetentionDays(boundedRaw, customUnit, maxDays));
   };
 
   const handleCustomUnitChange = (nextUnit: CustomRetentionUnit) => {
     setCustomUnit(nextUnit);
-    const maxForUnit = nextUnit === 'years' ? 10 : nextUnit === 'months' ? 120 : MAX_RETENTION_DAYS;
+    const maxForUnit = nextUnit === 'years' ? maxYears : nextUnit === 'months' ? maxMonths : maxDays;
     const boundedRaw = Math.min(maxForUnit, Math.max(1, customValue));
     setCustomValue(boundedRaw);
-    onChange(customToRetentionDays(boundedRaw, nextUnit));
+    onChange(customToRetentionDays(boundedRaw, nextUnit, maxDays));
   };
 
   return (
@@ -203,7 +262,7 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
             id="retention-custom-value"
             type="number"
             min={1}
-            max={customUnit === 'years' ? 10 : customUnit === 'months' ? 120 : MAX_RETENTION_DAYS}
+            max={customUnit === 'years' ? maxYears : customUnit === 'months' ? maxMonths : maxDays}
             value={customValue}
             disabled={disabled}
             onChange={(e) => handleCustomValueChange(Number(e.target.value))}
@@ -223,8 +282,8 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
         </div>
       )}
 
-      {hint && (
-        <p className="text-[11px] text-slate-500 leading-relaxed">{hint}</p>
+      {effectiveHint && (
+        <p className="text-[11px] text-slate-500 leading-relaxed">{effectiveHint}</p>
       )}
     </div>
   );

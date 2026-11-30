@@ -5,6 +5,7 @@ import {
   RefreshCw,
   FileText,
   Trash2,
+  AlertCircle,
 } from 'lucide-react';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import { driveApi, formatBytes } from '@/features/user/api/driveApi';
@@ -195,6 +196,14 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
                     <Trash2 className="w-4 h-4" />
                   </button>
                 )}
+              </div>
+            )}
+            {selectedFile && currentFileName && selectedFile.name.trim().toLowerCase() !== currentFileName.trim().toLowerCase() && (
+              <div className="mt-2 text-xs text-amber-700 bg-amber-50/80 border border-amber-200/80 rounded-xl p-2.5 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  Tệp mới <strong>{selectedFile.name}</strong> có tên khác với tệp hiện tại (<strong>{currentFileName}</strong>). Tên tệp lưu trữ sẽ được cập nhật và hệ thống sẽ tự động tránh trùng lặp nếu trùng với tệp khác.
+                </span>
               </div>
             )}
           </div>

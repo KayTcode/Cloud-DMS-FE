@@ -699,6 +699,7 @@ export const UserPortal: React.FC = () => {
             currentFolderId={currentFolderId}
             setCurrentFolderId={handleNavigateFolder}
             searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
             serverSearched={isServerSearch}
             activeFilter={activeFilter}
             setActiveFilter={handleFilterChange}
