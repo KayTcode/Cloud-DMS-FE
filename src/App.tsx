@@ -9,6 +9,7 @@ import { UserPortal } from '@/features/user';
 import { LoginPage, AcceptInvitationPage, GoogleOAuthCallback } from '@/features/auth';
 
 import { OneDriveOAuthCallback } from '@/features/system-admin/components/OneDriveOAuthCallback';
+import { GoogleDriveOAuthCallback } from '@/features/system-admin/components/GoogleDriveOAuthCallback';
 import { UploadManagerProvider } from '@/services/upload/large/UploadManagerContext';
 import { LargeUploadPanel } from '@/components/upload/LargeUploadPanel';
 
@@ -29,6 +30,11 @@ const AppContent: React.FC = () => {
   // If path is OneDrive OAuth callback
   if (window.location.pathname.startsWith('/oauth/onedrive/callback')) {
     return <OneDriveOAuthCallback />;
+  }
+
+  // If path is Google Drive Storage OAuth callback
+  if (window.location.pathname.startsWith('/oauth/google-drive/callback')) {
+    return <GoogleDriveOAuthCallback />;
   }
 
   // If path is Google OAuth callback

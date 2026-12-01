@@ -167,6 +167,28 @@ export const exchangeOneDriveCodeApi = async (payload: {
   return response?.value || response?.data || response;
 };
 
+/**
+ * 11b. Get server-configured Google OAuth Client ID (if any)
+ */
+export const getGoogleDriveOAuthConfigApi = async (): Promise<{ configured: boolean; clientId: string | null }> => {
+  const response: any = await axiosClient.get('/admin/storage-providers/google/oauth-config');
+  return response?.value || response?.data || response;
+};
+
+/**
+ * 11c. Exchange Google OAuth Authorization Code for Refresh Token, test Quota and save provider
+ */
+export const exchangeGoogleDriveCodeApi = async (payload: {
+  clientId?: string;
+  clientSecret?: string;
+  code: string;
+  redirectUri: string;
+  providerName?: string;
+}): Promise<any> => {
+  const response: any = await axiosClient.post('/admin/storage-providers/google/exchange-code', payload);
+  return response?.value || response?.data || response;
+};
+
 
 /**
  * Thêm phân bổ quota cho tenant từ một nhà cung cấp lưu trữ cụ thể
