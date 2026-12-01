@@ -534,7 +534,7 @@ export const UserPortal: React.FC = () => {
   const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
     if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
     pendingDirectoriesRef.current = directories;
-    inspectAndResolveConflicts(fileList, driveItems.filter((i) => !i.isFolder));
+    inspectAndResolveConflicts(fileList, driveItems.filter((i) => i.type !== 'folder'));
   };
 
   // Xử lý tạo thư mục mới

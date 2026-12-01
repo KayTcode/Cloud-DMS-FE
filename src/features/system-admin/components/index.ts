@@ -13,3 +13,4 @@ export * from './ConnectProviderModal';
 export * from './AllocateQuotaModal';
 export * from './OffboardTenantAdminModal';
 export * from './AssignTenantAdminModal';
+export * from './ReplacePendingTenantAdminModal';

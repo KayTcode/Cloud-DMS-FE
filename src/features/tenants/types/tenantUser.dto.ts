@@ -38,9 +38,8 @@ export interface Department {
   adminEmail?: string;
   storageQuotaBytes?: number;
   storageUsedBytes?: number;
-  vacantLeadQuotaBytes?: number;
-  interimHandoverFolderId?: string;
   isVacant?: boolean;
+  isLeadPendingActivation?: boolean;
 }
 
 export interface DepartmentMember {
@@ -59,21 +58,23 @@ export interface DepartmentDetail {
   quotaBytes: number;
   usedBytes: number;
   isVacant: boolean;
+  isActive?: boolean;
+  isLeadPendingActivation?: boolean;
   lead?: DepartmentMember | null;
   employees: DepartmentMember[];
-  hasHeldLeadFiles: boolean;
 }
 
-export interface AssignVacantDepartmentLeadPayload {
+export interface ReplacePendingDepartmentLeadPayload {
   departmentId: string;
   targetUserId?: string | null;
   newAdminEmail?: string | null;
   newAdminFirstName?: string | null;
   newAdminLastName?: string | null;
   newAdminPhoneNumber?: string | null;
+  note?: string | null;
 }
 
-export interface AssignVacantDepartmentLeadResultDto {
+export interface ReplacePendingDepartmentLeadResultDto {
   departmentId: string;
   departmentName: string;
   newDepartmentAdminId: string;
@@ -81,10 +82,8 @@ export interface AssignVacantDepartmentLeadResultDto {
   newDepartmentAdminEmail: string;
   isInternalPromotion: boolean;
   isInvitationEmailSent: boolean;
-  transferredFolderId?: string | null;
+  transferredFoldersCount: number;
   transferredFilesCount: number;
-  transferredBytes: number;
-  newAdminTotalQuotaBytes: number;
-  quotaToNewLeadBytes?: number;
-  assignedAt: string;
+  transferredQuotaBytes: number;
+  message: string;
 }

@@ -255,8 +255,8 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
     ? Math.max(minRequiredBytes, quotaBytes + providerRemainingBytes)
     : Math.max(minRequiredBytes + 50 * UNIT_BYTES.GB, quotaBytes + 50 * UNIT_BYTES.GB);
 
-  // Delta calculations - Không khóa nếu Tenant đang ở chế độ Tiếp quản lâm thời (Interim Management)
-  const isTenantSuspended = (realQuota?.isActive === false || tenant.status === 'Suspended') && !tenant.isInterimManaged;
+  // Delta calculations
+  const isTenantSuspended = realQuota?.isActive === false || tenant.status === 'Suspended';
   const targetQuotaBytes = unitToBytes(quotaValue, quotaUnit);
   const deltaBytes = targetQuotaBytes - quotaBytes;
   const isChanged = targetQuotaBytes !== quotaBytes;
@@ -516,89 +516,60 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                 </div>
               )}
 
-              {/* TÌNH TRẠNG TIẾP QUẢN LÂM THỜI & BỔ NHIỆM ADMIN */}
-              {tenant.isInterimManaged && (
+              {/* TÌNH TRẠNG LỜI MỜI ADMIN CHỜ KÍCH HOẠT */}
+              {pendingAdminUser && (
                 <div className="rounded-2xl border overflow-hidden shadow-xs transition-all">
-                  {pendingAdminUser ? (
-                    /* Trạng thái 1: Đang có lời mời chờ kích hoạt (48 giờ) */
-                    <div className="p-4 bg-linear-to-r from-blue-50/90 to-indigo-50/80 border-blue-200/80 space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <div className="p-2 rounded-xl bg-blue-100 text-blue-600 mt-0.5">
-                            <Clock className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-xs font-bold text-blue-950">
-                                Lời mời Quản trị viên Doanh nghiệp đang chờ kích hoạt
-                              </h4>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                Thời hạn: 48h
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-blue-800/90 mt-0.5">
-                              Người nhận: <strong className="text-blue-950">{pendingAdminUser.name}</strong> ({pendingAdminUser.email})
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Thao tác Gửi lại & Hủy */}
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            disabled={isResendingInvitation || isCancellingInvitation}
-                            onClick={handleResendInvitation}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-white hover:bg-blue-50 border border-blue-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-                            title="Vô hiệu token cũ, sinh token mới và gửi lại Gmail gia hạn 48 giờ"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${isResendingInvitation ? 'animate-spin' : ''}`} />
-                            <span>Gửi lại lời mời</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={isResendingInvitation || isCancellingInvitation}
-                            onClick={handleCancelInvitation}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-                            title="Hủy lời mời và xóa hẳn tài khoản người ngoài khỏi CSDL (Smart Cleanup)"
-                          >
-                            <Trash2 className={`w-3.5 h-3.5 ${isCancellingInvitation ? 'animate-spin' : ''}`} />
-                            <span>Hủy lời mời</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="text-[11px] text-blue-700/80 bg-blue-100/50 p-2.5 rounded-lg border border-blue-200/50">
-                        💡 <strong>Lưu ý:</strong> Khi người nhận kích hoạt mật khẩu thành công qua Gmail, hệ thống sẽ tự động gán toàn quyền điều hành doanh nghiệp và kết thúc trạng thái tiếp quản lâm thời.
-                      </div>
-                    </div>
-                  ) : (
-                    /* Trạng thái 2: Chưa mời Quản trị viên mới (Tiếp quản lâm thời - Purple/Indigo theme) */
-                    <div className="p-4 bg-linear-to-r from-purple-50 to-indigo-50/70 border-purple-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-4 bg-linear-to-r from-blue-50/90 to-indigo-50/80 border-blue-200/80 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div className="flex items-start gap-2.5">
-                        <div className="p-2 rounded-xl bg-purple-100 text-purple-700 mt-0.5">
-                          <ShieldAlert className="w-4 h-4" />
+                        <div className="p-2 rounded-xl bg-blue-100 text-blue-600 mt-0.5">
+                          <Clock className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs font-bold text-purple-950">
-                            Doanh nghiệp đang khuyết Quản trị viên (Tiếp quản Lâm thời)
-                          </h4>
-                          <p className="text-[11px] text-purple-800/90 mt-0.5 max-w-md">
-                            System Admin đang tạm thời nắm quyền điều phối. Hãy mời Quản trị viên mới để bàn giao quyền điều hành cho Doanh nghiệp.
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-xs font-bold text-blue-950">
+                              Lời mời Quản trị viên Doanh nghiệp đang chờ kích hoạt
+                            </h4>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              Thời hạn: 48h
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-blue-800/90 mt-0.5">
+                            Người nhận: <strong className="text-blue-950">{pendingAdminUser.name}</strong> ({pendingAdminUser.email})
                           </p>
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setIsAssignModalOpen(true)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 active:bg-purple-800 rounded-xl shadow-md shadow-purple-500/20 transition-colors shrink-0 cursor-pointer"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>Mời Quản trị viên mới (Gmail)</span>
-                      </button>
+                      {/* Thao tác Gửi lại & Hủy */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isResendingInvitation || isCancellingInvitation}
+                          onClick={handleResendInvitation}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-white hover:bg-blue-50 border border-blue-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                          title="Vô hiệu token cũ, sinh token mới và gửi lại Gmail gia hạn 48 giờ"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${isResendingInvitation ? 'animate-spin' : ''}`} />
+                          <span>Gửi lại lời mời</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isResendingInvitation || isCancellingInvitation}
+                          onClick={handleCancelInvitation}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                          title="Hủy lời mời và dọn dẹp tài khoản"
+                        >
+                          <Trash2 className={`w-3.5 h-3.5 ${isCancellingInvitation ? 'animate-spin' : ''}`} />
+                          <span>Hủy lời mời</span>
+                        </button>
+                      </div>
                     </div>
-                  )}
+
+                    <div className="text-[11px] text-blue-700/80 bg-blue-100/50 p-2.5 rounded-lg border border-blue-200/50">
+                      💡 <strong>Lưu ý:</strong> Khi người nhận kích hoạt mật khẩu thành công qua Gmail, hệ thống sẽ tự động cấp quyền Quản trị viên Doanh nghiệp.
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -780,12 +751,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                               <span>Mã: <code className="font-mono">{dept.code || 'N/A'}</code></span>
                               <span>·</span>
                               <span>Quota: <strong className="font-mono text-slate-700">{formatBytes(dept.storageQuotaBytes || ((dept.allocatedStorageGB || 0) * (1024 ** 3)))}</strong></span>
-                              {isDeptVacant && dept.vacantLeadQuotaBytes ? (
-                                <>
-                                  <span>·</span>
-                                  <span className="text-amber-700 font-medium">Tạm giữ: {(dept.vacantLeadQuotaBytes / (1024 ** 3)).toFixed(1)} GB</span>
-                                </>
-                              ) : null}
                             </div>
                           </div>
 
@@ -864,18 +829,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                 </div>
               )}
 
-              {/* Thông tin: Tiếp quản lâm thời */}
-              {tenant.isInterimManaged && (
-                <div className="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs flex items-start gap-2.5 animate-in fade-in">
-                  <Building2 className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold block">Chế độ Tiếp quản Lâm thời (Interim Management)</span>
-                    <span className="text-indigo-800">
-                      Tổ chức đang khuyết Quản trị viên Doanh nghiệp. System Admin có toàn quyền trực tiếp điều phối Quota và phân bổ tài nguyên lưu trữ cho Doanh nghiệp.
-                    </span>
-                  </div>
-                </div>
-              )}
 
               {/* Provider & Current State Summary */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
@@ -1110,35 +1063,15 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
             </button>
 
             {/* Nút Vô hiệu hóa Quản trị viên (Offboard Tenant Admin) */}
-            {!tenant.isInterimManaged ? (
-              <button
-                type="button"
-                onClick={() => setIsOffboardModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/60 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                title="Vô hiệu hóa Quản trị viên tổ chức này và thực hiện chuyển giao quyền lực"
-              >
-                <UserX className="w-3.5 h-3.5" />
-                <span>Offboard Quản trị viên</span>
-              </button>
-            ) : (
-              <>
-                <span className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg bg-purple-50 text-purple-800 border border-purple-300/80 shrink-0 whitespace-nowrap">
-                  <ShieldAlert className="w-3.5 h-3.5 text-purple-600" />
-                  <span>Đang tiếp quản lâm thời</span>
-                </span>
-                {!pendingAdminUser && (
-                  <button
-                    type="button"
-                    onClick={() => setIsAssignModalOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                    title="Mời Quản trị viên mới qua Email"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Mời Admin mới</span>
-                  </button>
-                )}
-              </>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsOffboardModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/60 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              title="Vô hiệu hóa Quản trị viên tổ chức này và bổ nhiệm Quản trị viên kế nhiệm"
+            >
+              <UserX className="w-3.5 h-3.5" />
+              <span>Offboard Quản trị viên</span>
+            </button>
 
             {onOpenPortal && (
               <>
@@ -1207,13 +1140,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
               fullName: tenant.adminFullName || tenant.name,
             };
           }
-          if (tenant?.vacantAdminUserId) {
-            return {
-              id: tenant.vacantAdminUserId,
-              email: tenant.adminEmail || '',
-              fullName: tenant.name,
-            };
-          }
           return null;
         })();
 
@@ -1249,11 +1175,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                   }
                   : null)
             }
-            onSuccess={(res) => {
-              if (tenant) {
-                tenant.isInterimManaged = res.isInterimManaged;
-                tenant.vacantAdminUserId = res.offboardedAdminId;
-              }
+            onSuccess={() => {
               setIsOffboardModalOpen(false);
             }}
           />

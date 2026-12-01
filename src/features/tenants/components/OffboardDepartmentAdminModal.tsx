@@ -4,11 +4,9 @@ import {
   UserX,
   Mail,
   UserCheck,
-  ShieldAlert,
   Loader2,
   CheckCircle2,
   AlertTriangle,
-  HardDrive,
   FolderSync
 } from 'lucide-react';
 import { Department, TenantUser } from '@/features/tenants/types';
@@ -24,7 +22,7 @@ interface OffboardDepartmentAdminModalProps {
   onSuccess: (result: OffboardDepartmentAdminResult) => void;
 }
 
-type ScenarioType = 'INVITE_EMAIL' | 'DESIGNATED_EMPLOYEE' | 'INTERIM_HOLD';
+type ScenarioType = 'INVITE_EMAIL' | 'DESIGNATED_EMPLOYEE';
 
 export const OffboardDepartmentAdminModal: React.FC<OffboardDepartmentAdminModalProps> = ({
   isOpen,
@@ -227,9 +225,9 @@ export const OffboardDepartmentAdminModal: React.FC<OffboardDepartmentAdminModal
               {/* Lựa chọn Kịch bản bàn giao */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-800 block">
-                  Hình thức Kế nhiệm & Bàn giao:
+                  Hình thức Kế nhiệm Bắt buộc:
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {/* Kịch bản 1: Mời qua Email */}
                   <button
                     type="button"
@@ -245,7 +243,7 @@ export const OffboardDepartmentAdminModal: React.FC<OffboardDepartmentAdminModal
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <Mail className={`w-3.5 h-3.5 ${scenario === 'INVITE_EMAIL' ? 'text-blue-600' : 'text-slate-500'}`} />
-                      <span>Mời Trưởng phòng Mới</span>
+                      <span>Mời Trưởng phòng Mới (Gmail)</span>
                     </div>
                   </button>
 
@@ -264,26 +262,7 @@ export const OffboardDepartmentAdminModal: React.FC<OffboardDepartmentAdminModal
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <UserCheck className={`w-3.5 h-3.5 ${scenario === 'DESIGNATED_EMPLOYEE' ? 'text-indigo-600' : 'text-slate-500'}`} />
-                      <span>Thăng chức Nhân viên</span>
-                    </div>
-                  </button>
-
-                  {/* Kịch bản 3: Tạm khuyết Trưởng phòng / Lưu vào Kho chung */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScenario('INTERIM_HOLD');
-                      setTargetUserId('');
-                    }}
-                    className={`p-3 rounded-xl border text-left flex items-center transition-all cursor-pointer ${
-                      scenario === 'INTERIM_HOLD'
-                        ? 'border-amber-600 bg-amber-50/70 ring-1 ring-amber-600 shadow-2xs'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                      <ShieldAlert className={`w-3.5 h-3.5 ${scenario === 'INTERIM_HOLD' ? 'text-amber-600' : 'text-slate-500'}`} />
-                      <span>Tạm khuyết Trưởng phòng</span>
+                      <span>Thăng chức Nhân viên nội bộ</span>
                     </div>
                   </button>
                 </div>
@@ -359,7 +338,7 @@ export const OffboardDepartmentAdminModal: React.FC<OffboardDepartmentAdminModal
                   </label>
                   {departmentEmployees.length === 0 ? (
                     <div className="text-[11px] text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-                      Phòng ban hiện chưa có nhân viên nào khác. Vui lòng chọn <strong>Mời qua Email</strong> hoặc <strong>Tạm khuyết Trưởng phòng</strong>.
+                      Phòng ban hiện chưa có nhân viên nào khác. Vui lòng chọn <strong>Mời qua Gmail</strong>.
                     </div>
                   ) : (
                     <select
@@ -376,13 +355,6 @@ export const OffboardDepartmentAdminModal: React.FC<OffboardDepartmentAdminModal
                       ))}
                     </select>
                   )}
-                </div>
-              )}
-
-              {scenario === 'INTERIM_HOLD' && (
-                <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/90 flex items-center gap-2 text-xs font-semibold text-amber-950">
-                  <HardDrive className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Lưu trữ tài sản vào Kho dùng chung của Phòng ban</span>
                 </div>
               )}
 

@@ -23,21 +23,16 @@ export interface SystemTenant {
   actualStorageUsedBytes?: number;
   usagePercentage?: number;
 
-  // Tiếp quản lâm thời & Khuyết Admin
-  isInterimManaged?: boolean;
-  vacantAdminUserId?: string | null;
-  interimManagedByUserId?: string | null;
-  interimStartedAt?: string | null;
   departmentsCount?: number;
   adminPhoneNumber?: string | null;
   hasPendingInvitation?: boolean;
 }
 
-export type TenantAdminOffboardScenario = 'InterimTakeover' | 'InviteNewTenantAdmin';
+export type TenantAdminOffboardScenario = 'InviteNewTenantAdmin';
 
 export interface OffboardTenantAdminPayload {
   tenantAdminId: string;
-  scenario: TenantAdminOffboardScenario;
+  scenario?: TenantAdminOffboardScenario;
   newAdminEmail?: string;
   newAdminFirstName?: string;
   newAdminLastName?: string;
@@ -50,7 +45,6 @@ export interface OffboardTenantAdminResult {
   tenantId: string;
   offboardedAdminId: string;
   scenario: number;
-  isInterimManaged: boolean;
   newTenantAdminId?: string | null;
   invitationTokenExpiresAt?: string | null;
   completedAt: string;
@@ -342,9 +336,21 @@ export interface CancelTenantAdminInvitationResultDto {
   smartCleanupApplied: boolean;
 }
 
-export interface ConfirmTenantAdminActivationResultDto {
+export interface ReplacePendingTenantAdminPayload {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber?: string;
+  note?: string;
+}
+
+export interface ReplacePendingTenantAdminResultDto {
   tenantId: string;
-  activatedAdminId: string;
+  oldPendingAdminId: string;
+  newAdminId: string;
+  newAdminEmail: string;
+  invitationExpiresAt?: string;
+  replacedAt: string;
   message: string;
 }
 

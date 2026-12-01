@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { UserPlus, Building2, Crown, Mail, ShieldAlert, RefreshCw, Loader2, HardDrive, UserX, ArrowRight } from 'lucide-react';
 import { useTenantContext } from '@/context/TenantContext';
 import { Department } from '@/features/tenants/types';
-import { AllocateDepartmentQuotaModal, OffboardDepartmentAdminModal, AssignVacantDepartmentLeadModal } from '@/features/tenants/components';
+import { AllocateDepartmentQuotaModal, OffboardDepartmentAdminModal, ReplacePendingDepartmentLeadModal } from '@/features/tenants/components';
 import {
   PendingInvitationsTable,
   resendToastMessage,
@@ -23,7 +23,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
   const { tenant, departments, users, isLoadingDepartments, refreshDepartments, refreshTenantData, addToast } = useTenantContext();
   const [selectedDeptForQuota, setSelectedDeptForQuota] = useState<Department | null>(null);
   const [selectedDeptForOffboard, setSelectedDeptForOffboard] = useState<Department | null>(null);
-  const [selectedDeptForAssignLead, setSelectedDeptForAssignLead] = useState<Department | null>(null);
+  const [selectedDeptForReplaceLead, setSelectedDeptForReplaceLead] = useState<Department | null>(null);
   const [invitationReloadToken, setInvitationReloadToken] = useState(0);
 
   // Find Department Admins who are not yet assigned to any specific department
@@ -201,7 +201,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
                           </span>
                         </div>
 
-                        {hasActiveLead ? (
+                        {hasActiveLead && !dept.isLeadPendingActivation ? (
                           <button
                             onClick={() => setSelectedDeptForOffboard(dept)}
                             className="text-[10px] font-semibold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-full cursor-pointer transition-colors shrink-0 flex items-center gap-1"
@@ -212,12 +212,12 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
                           </button>
                         ) : (
                           <button
-                            onClick={() => setSelectedDeptForAssignLead(dept)}
-                            className="text-[10px] font-semibold text-white bg-blue-600 hover:bg-blue-700 px-2.5 py-0.5 rounded-full cursor-pointer transition-colors shrink-0 flex items-center gap-1 shadow-2xs"
-                            title="Bổ nhiệm Trưởng phòng mới"
+                            onClick={() => setSelectedDeptForReplaceLead(dept)}
+                            className="text-[10px] font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-0.5 rounded-full cursor-pointer transition-colors shrink-0 flex items-center gap-1 shadow-2xs"
+                            title="Thay thế Trưởng phòng đang chờ kích hoạt"
                           >
-                            <Crown className="w-2.5 h-2.5 text-amber-300" />
-                            <span>Bổ nhiệm</span>
+                            <Crown className="w-2.5 h-2.5 text-amber-600" />
+                            <span>Thay thế Lead</span>
                           </button>
                         )}
                       </div>
@@ -293,6 +293,20 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
         <PendingInvitationsTable
           tenantId={tenant?.id}
           reloadToken={invitationReloadToken}
+          onReplaceRequested={(inv) => {
+            if (inv.roleName === 'DepartmentAdmin' && inv.departmentId) {
+              const matched = departments.find((d) => d.id === inv.departmentId);
+              setSelectedDeptForReplaceLead(
+                matched || {
+                  id: inv.departmentId,
+                  name: inv.departmentName || 'Phòng ban',
+                  headCount: 0,
+                  lead: inv.fullName,
+                  allocatedStorageGB: 0,
+                },
+              );
+            }
+          }}
           onResent={(r) => addToast('success', resendToastMessage(r))}
           onCancelled={(r) => {
             addToast('success', cancelToastMessage(r));
@@ -324,17 +338,18 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
         }}
       />
 
-      {/* Modal Bổ nhiệm Trưởng phòng cho Phòng ban Khuyết Lead */}
-      <AssignVacantDepartmentLeadModal
-        isOpen={!!selectedDeptForAssignLead}
-        onClose={() => setSelectedDeptForAssignLead(null)}
-        department={selectedDeptForAssignLead}
+      {/* Modal Thay thế Trưởng phòng đang chờ kích hoạt */}
+      <ReplacePendingDepartmentLeadModal
+        isOpen={!!selectedDeptForReplaceLead}
+        onClose={() => setSelectedDeptForReplaceLead(null)}
+        department={selectedDeptForReplaceLead}
         tenantId={tenant?.id || ''}
         users={users}
         onSuccess={() => {
           refreshDepartments();
           refreshTenantData();
-          addToast('success', 'Bổ nhiệm Trưởng phòng mới và chuyển giao kho tài liệu thành công!');
+          setInvitationReloadToken((t) => t + 1);
+          addToast('success', 'Đã thay thế Trưởng phòng và chuyển giao kho tài liệu thành công!');
         }}
       />
     </div>

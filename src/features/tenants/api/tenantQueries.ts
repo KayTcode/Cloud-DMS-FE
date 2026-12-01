@@ -6,7 +6,7 @@ export const emptyTenantInfo: TenantInfo = {
   id: '',
   name: '',
   status: 'ACTIVE',
-  plan: 'Standard',
+  plan: 'STARTER',
   contactEmail: '',
   createdAt: '',
   licenseUsed: 0,
@@ -264,9 +264,8 @@ export async function getTenantDepartments(tenantId: string): Promise<Department
           adminId: d.adminId || d.AdminId,
           adminEmail: d.adminEmail,
           adminIsActive: d.adminIsActive ?? d.AdminIsActive ?? true,
-          vacantLeadQuotaBytes: d.vacantLeadQuotaBytes ?? d.VacantLeadQuotaBytes ?? undefined,
-          interimHandoverFolderId: d.interimHandoverFolderId ?? d.InterimHandoverFolderId ?? undefined,
           isVacant: typeof d.isVacant === 'boolean' ? d.isVacant : (typeof d.IsVacant === 'boolean' ? d.IsVacant : false),
+          isLeadPendingActivation: !!(d.isLeadPendingActivation ?? d.IsLeadPendingActivation),
         };
       });
     }
@@ -350,25 +349,6 @@ export async function getDepartmentDetail(tenantId: string, departmentId: string
     return null;
   } catch (error) {
     console.error('[Tenant] Lỗi khi lấy chi tiết phòng ban:', error);
-    throw error;
-  }
-}
-
-/**
- * Query: Lấy danh sách tệp/thư mục trong kho cá nhân của Trưởng phòng cũ khi phòng đang khuyết
- * Khớp BE: GetHeldLeadDriveChildrenQuery -> GET /api/tenant/{tenantId}/departments/{departmentId}/held-lead-drive
- */
-export async function getHeldLeadDriveChildren(
-  tenantId: string,
-  departmentId: string,
-  folderId?: string
-): Promise<any> {
-  try {
-    const url = API_ENDPOINTS.TENANTS.HELD_LEAD_DRIVE(tenantId, departmentId);
-    const res: any = await apiClient.get(url, { params: folderId ? { folderId } : undefined });
-    return res?.value || res?.data || res;
-  } catch (error) {
-    console.error('[Tenant] Lỗi khi lấy tệp Trưởng phòng cũ:', error);
     throw error;
   }
 }

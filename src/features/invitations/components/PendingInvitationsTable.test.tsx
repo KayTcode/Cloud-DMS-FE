@@ -104,6 +104,23 @@ describe('PendingInvitationsTable', () => {
     expect(hook.cancel).not.toHaveBeenCalled();
   });
 
+  it('calls onReplaceRequested instead of onCancelRequested for DepartmentAdmin when supplied', async () => {
+    const deptAdminRow = makeInvitation({ roleName: 'DepartmentAdmin', departmentId: 'd1' });
+    mockHook({ items: [deptAdminRow] });
+    const onCancelRequested = vi.fn();
+    const onReplaceRequested = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PendingInvitationsTable
+        onCancelRequested={onCancelRequested}
+        onReplaceRequested={onReplaceRequested}
+      />,
+    );
+    await user.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: /Hủy/ }));
+    expect(onReplaceRequested).toHaveBeenCalledWith(deptAdminRow);
+    expect(onCancelRequested).not.toHaveBeenCalled();
+  });
+
   it('renders the empty state when there are no pending invitations', async () => {
     mockHook({ items: [], totalCount: 0 });
     render(<PendingInvitationsTable onCancelRequested={vi.fn()} />);

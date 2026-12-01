@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, UserPlus, Filter, Users, Loader2 } from 'lucide-react';
-import { TenantUser } from '@/features/tenants/types';
+import { Department, TenantUser } from '@/features/tenants/types';
 import { useTenantContext } from '@/context/TenantContext';
 import { useToast } from '@/hooks/useToast';
 import {
@@ -8,6 +8,7 @@ import {
   resendToastMessage,
   cancelToastMessage,
 } from '@/features/invitations';
+import { ReplacePendingDepartmentLeadModal } from '../components/ReplacePendingDepartmentLeadModal';
 
 interface TenantUsersViewProps {
   users: TenantUser[];
@@ -20,10 +21,12 @@ export const TenantUsersView: React.FC<TenantUsersViewProps> = ({
   onBackToOverview,
   onCreateDepartmentUser,
 }) => {
-  const { departments, isLoadingData } = useTenantContext();
+  const { tenant, departments, isLoadingData, refreshDepartments, refreshTenantData } = useTenantContext();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
+  const [selectedDeptForReplaceLead, setSelectedDeptForReplaceLead] = useState<Department | null>(null);
+  const [invitationReloadToken, setInvitationReloadToken] = useState(0);
 
   const filteredUsers = users.filter((u) => {
     const matchesSearch =
@@ -183,10 +186,45 @@ export const TenantUsersView: React.FC<TenantUsersViewProps> = ({
           Lời mời đang chờ
         </h3>
         <PendingInvitationsTable
+          reloadToken={invitationReloadToken}
+          onReplaceRequested={(inv) => {
+            if (inv.roleName === 'DepartmentAdmin' && inv.departmentId) {
+              const matched = departments.find((d) => d.id === inv.departmentId);
+              setSelectedDeptForReplaceLead(
+                matched || {
+                  id: inv.departmentId,
+                  name: inv.departmentName || 'Phòng ban',
+                  headCount: 0,
+                  lead: inv.fullName,
+                  allocatedStorageGB: 0,
+                },
+              );
+            }
+          }}
           onResent={(r) => toast.success(resendToastMessage(r))}
-          onCancelled={(r) => toast.success(cancelToastMessage(r))}
+          onCancelled={(r) => {
+            toast.success(cancelToastMessage(r));
+            refreshDepartments();
+            refreshTenantData();
+            setInvitationReloadToken((t) => t + 1);
+          }}
         />
       </section>
+
+      {/* Modal Thay thế Trưởng phòng đang chờ kích hoạt */}
+      <ReplacePendingDepartmentLeadModal
+        isOpen={!!selectedDeptForReplaceLead}
+        onClose={() => setSelectedDeptForReplaceLead(null)}
+        department={selectedDeptForReplaceLead}
+        tenantId={tenant?.id || ''}
+        users={users}
+        onSuccess={() => {
+          refreshDepartments();
+          refreshTenantData();
+          setInvitationReloadToken((t) => t + 1);
+          toast.success('Đã thay thế Trưởng phòng và chuyển giao kho tài liệu thành công!');
+        }}
+      />
     </div>
   );
 };

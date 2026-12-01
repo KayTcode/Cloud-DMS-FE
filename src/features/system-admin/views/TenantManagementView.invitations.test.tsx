@@ -7,6 +7,7 @@ import {
   resendVacantTenantAdminInvitationApi,
   cancelVacantTenantAdminInvitationApi,
 } from '../api/systemAdminCommands';
+import { getSystemTenantsApi } from '../api/systemAdminQueries';
 import type { AdminUserDto } from '../types';
 import type { PendingInvitationDto } from '@/features/invitations';
 
@@ -23,6 +24,17 @@ vi.mock('@/features/quota', () => ({
 vi.mock('../api/systemAdminCommands', () => ({
   resendVacantTenantAdminInvitationApi: vi.fn(),
   cancelVacantTenantAdminInvitationApi: vi.fn(),
+}));
+
+vi.mock('../api/systemAdminQueries', () => ({
+  getSystemTenantsApi: vi.fn().mockResolvedValue({
+    items: [],
+    pageNumber: 1,
+    totalPages: 1,
+    totalCount: 0,
+    hasPreviousPage: false,
+    hasNextPage: false,
+  } as never),
 }));
 
 vi.mock('@/features/invitations/api/invitationsApi', () => ({
@@ -92,6 +104,14 @@ const renderView = (onRefreshUsers = vi.fn()) => {
 describe('TenantManagementView: legacy and new invitation UIs stay in sync', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getSystemTenantsApi).mockResolvedValue({
+      items: [],
+      pageNumber: 1,
+      totalPages: 1,
+      totalCount: 0,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    } as never);
     vi.mocked(invitationsApi.getPending).mockResolvedValue(page([invitation()]));
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
@@ -129,10 +149,13 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
     expect(onRefreshUsers).toHaveBeenCalled();
   });
 
-  it('refreshes the legacy list after the new table cancels an invitation', async () => {
+  it('refreshes the legacy list after the new table cancels an employee invitation', async () => {
+    vi.mocked(invitationsApi.getPending).mockResolvedValue(
+      page([invitation({ roleName: 'Employee', email: 'emp@congty-a.vn' })]),
+    );
     vi.mocked(invitationsApi.cancel).mockResolvedValue({
       targetUserId: 'u1',
-      email: 'admin@congty-a.vn',
+      email: 'emp@congty-a.vn',
       cleanupAction: 'HARD_DELETED',
       message: 'Đã hủy lời mời.',
     });
@@ -143,6 +166,20 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
 
     await waitFor(() => expect(onRefreshUsers).toHaveBeenCalled());
     expect(addToast).toHaveBeenCalledWith('success', expect.stringContaining('xóa hoàn toàn'));
+  });
+
+  it('opens the ReplacePendingTenantAdminModal directly when clicking Hủy lời mời on a pending TenantAdmin', async () => {
+    vi.mocked(invitationsApi.getPending).mockResolvedValue(
+      page([invitation({ roleName: 'TenantAdmin', email: 'admin@congty-a.vn' })]),
+    );
+    const user = userEvent.setup();
+    renderView();
+    await user.click(await screen.findByRole('button', { name: 'Hủy lời mời' }));
+
+    expect(
+      await screen.findByText(/Thay thế Quản trị viên đang chờ kích hoạt/i),
+    ).toBeInTheDocument();
+    expect(invitationsApi.cancel).not.toHaveBeenCalled();
   });
 
   it('displays "Chờ kích hoạt" badge and action buttons for users with pending invitations even if isActive is true', async () => {

@@ -1,26 +1,27 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Plus, 
+import {
+  Plus,
   Search,
-  ShieldAlert, 
-  Building2, 
-  Clock, 
-  MailCheck, 
-  UserX, 
+  ShieldAlert,
+  Building2,
+  Clock,
+  MailCheck,
+  UserX,
   Loader2,
   RefreshCw,
   AlertCircle,
-  UserCheck
+  UserCheck,
+  UserPlus
 } from 'lucide-react';
 import { AdminUserDto, SystemTenant } from '../types';
 import { quotaApi } from '@/features/quota';
 import {
   resendVacantTenantAdminInvitationApi,
   cancelVacantTenantAdminInvitationApi,
-  confirmTenantAdminActivationApi
 } from '../api/systemAdminCommands';
 import { getSystemTenantsApi } from '../api/systemAdminQueries';
 import { OffboardTenantAdminModal } from '../components/OffboardTenantAdminModal';
+import { ReplacePendingTenantAdminModal } from '../components/ReplacePendingTenantAdminModal';
 import { useToast } from '@/hooks/useToast';
 import {
   PendingInvitationsTable,
@@ -71,11 +72,11 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
 }) => {
   const { toast } = useToast();
   // Filter states
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Interim' | 'Pending' | 'Active' | 'Suspended'>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Active' | 'Suspended'>('All');
   const [offboardTargetTenant, setOffboardTargetTenant] = useState<SystemTenant | null>(null);
+  const [replaceTargetTenant, setReplaceTargetTenant] = useState<SystemTenant | null>(null);
   const [resendingTenantId, setResendingTenantId] = useState<string | null>(null);
   const [cancellingTenantId, setCancellingTenantId] = useState<string | null>(null);
-  const [confirmingActivationTenantId, setConfirmingActivationTenantId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [invitationsReloadToken, setInvitationsReloadToken] = useState(0);
@@ -109,7 +110,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
 
   // Kiểm tra một row có đang ở trạng thái chờ kích hoạt lời mời hay không
   const checkIsPending = (item: any) => {
-    if (item.isInterimManaged) return false;
     const emailKey = item.email ? item.email.trim().toLowerCase() : '';
     const idKey = item.id || '';
     const isPendingByInvite = (emailKey && pendingEmailsSet.has(emailKey)) || (idKey && pendingUserIdsSet.has(idKey));
@@ -130,7 +130,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
             setLocalTenants(res);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [tenants]);
 
@@ -155,7 +155,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
         adminEmail: item.email,
         adminFullName: item.fullName,
         adminPhoneNumber: item.phoneNumber,
-        isInterimManaged: item.isInterimManaged,
       });
     }
   };
@@ -245,34 +244,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
     }
   };
 
-  const handleConfirmAdminActivation = async (tenantId: string) => {
-    const confirmed = window.confirm(
-      'Xác nhận Quản trị viên mới đã kích hoạt tài khoản?\n\n' +
-      'Hành động này sẽ tắt chế độ tiếp quản lâm thời và chuyển quyền quản trị cho Admin mới.'
-    );
-    if (!confirmed) return;
-
-    try {
-      setConfirmingActivationTenantId(tenantId);
-      const res = await confirmTenantAdminActivationApi(tenantId);
-      setActionNotice({
-        type: 'success',
-        message: res?.message || 'Đã xác nhận kích hoạt Quản trị viên mới. Chế độ tiếp quản lâm thời đã tắt.',
-      });
-      setInvitationsReloadToken((t) => t + 1);
-      if (onRefreshTenants) onRefreshTenants();
-      if (onRefreshUsers) onRefreshUsers();
-    } catch (err: any) {
-      setActionNotice({
-        type: 'error',
-        message: err?.response?.data?.message || err?.response?.data?.error || err.message || 'Lỗi khi xác nhận kích hoạt.',
-      });
-    } finally {
-      setConfirmingActivationTenantId(null);
-      setTimeout(() => setActionNotice(null), 5000);
-    }
-  };
-
   // Nguồn dữ liệu bảng: Lấy trực tiếp từ Tenants (chuẩn Single Source of Truth)
   const allRows = useMemo(() => {
     if (effectiveTenants && effectiveTenants.length > 0) {
@@ -284,19 +255,13 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
           tenantId: t.id,
           tenantName: t.name,
           tenantCode: t.tenantCode,
-          fullName: t.isInterimManaged
-            ? 'Khuyết Quản trị viên'
-            : (t.adminFullName || 'Chưa thiết lập Quản trị viên'),
-          email: t.isInterimManaged
-            ? 'System Admin tạm quyền'
-            : (t.adminEmail || 'Chưa có email'),
+          fullName: t.adminFullName || 'Chưa thiết lập Quản trị viên',
+          email: t.adminEmail || 'Chưa có email',
           phoneNumber: t.adminPhoneNumber || t.phoneNumber || '',
           departmentName: depCount > 0 ? `${depCount} phòng ban` : undefined,
-          roles: t.isInterimManaged ? ['Tiếp quản lâm thời'] : ['TenantAdmin'],
+          roles: ['TenantAdmin'],
           createdAt: t.createdDate || 'Mới tạo',
           isActive: t.status === 'Active',
-          isInterimManaged: !!t.isInterimManaged,
-          vacantAdminUserId: t.vacantAdminUserId,
           departmentsCount: depCount,
           hasPendingInvitation: hasPending,
           rawTenant: t,
@@ -319,18 +284,12 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
         roles: u.roles,
         createdAt: u.createdAt,
         isActive: u.isActive,
-        isInterimManaged: false,
         departmentsCount: depName ? 1 : 0,
         hasPendingInvitation: false,
         rawUser: u,
       };
     });
   }, [effectiveTenants, users]);
-
-  // Đếm số lượng tiếp quản lâm thời để hiện badge trên tab
-  const interimCount = useMemo(() => {
-    return allRows.filter((r) => r.isInterimManaged).length;
-  }, [allRows]);
 
   // Đếm số lượng tài khoản/tổ chức đang chờ kích hoạt lời mời
   const pendingCount = useMemo(() => {
@@ -351,9 +310,8 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
 
       const matchesStatus =
         statusFilter === 'All' ||
-        (statusFilter === 'Interim' && item.isInterimManaged) ||
         (statusFilter === 'Pending' && isPending) ||
-        (statusFilter === 'Active' && item.isActive && !item.isInterimManaged && !isPending) ||
+        (statusFilter === 'Active' && item.isActive && !isPending) ||
         (statusFilter === 'Suspended' && !item.isActive && !isPending);
 
       return matchesSearch && matchesStatus;
@@ -398,7 +356,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                     const list = Array.isArray(res) ? res : res?.items;
                     if (list) setLocalTenants(list);
                   })
-                  .catch(() => {});
+                  .catch(() => { });
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200/80 rounded-full shadow-2xs transition-colors cursor-pointer"
               title="Làm mới danh sách"
@@ -421,11 +379,10 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
       {/* 2. ACTION NOTIFICATION BANNER */}
       {actionNotice && (
         <div
-          className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between shadow-2xs ${
-            actionNotice.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border-rose-200'
-          }`}
+          className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between shadow-2xs ${actionNotice.type === 'success'
+            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            : 'bg-rose-50 text-rose-800 border-rose-200'
+            }`}
         >
           <span>{actionNotice.message}</span>
           <button
@@ -457,10 +414,10 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
         {/* Filter Chips dạng viên thuốc chuẩn Material 3 */}
         <div className="flex flex-wrap items-center gap-1.5 self-end sm:self-auto">
           <span className="text-[11px] font-medium text-slate-400 mr-1 hidden sm:inline">Trạng thái:</span>
-          {(['All', 'Interim', 'Active', 'Suspended'] as const).map((status) => {
+          {(['All', 'Pending', 'Active', 'Suspended'] as const).map((status) => {
             const labels = {
               All: 'Tất cả',
-              Interim: `Tiếp quản lâm thời${interimCount > 0 ? ` (${interimCount})` : ''}`,
+              Pending: `Chờ kích hoạt${pendingCount > 0 ? ` (${pendingCount})` : ''}`,
               Active: 'Đang hoạt động',
               Suspended: 'Tạm ngưng',
             };
@@ -472,19 +429,11 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                   setStatusFilter(status);
                   onPageChange(1);
                 }}
-                className={`px-3 py-1.5 text-xs rounded-full font-medium transition-colors cursor-pointer border flex items-center gap-1.5 ${
-                  isActive
-                    ? status === 'Interim'
-                      ? 'bg-purple-600 text-white border-purple-600 font-bold shadow-xs'
-                      : 'bg-blue-600 text-white border-blue-600 font-semibold'
-                    : status === 'Interim' && interimCount > 0
-                      ? 'bg-purple-50 text-purple-700 border-purple-200/90 hover:bg-purple-100/70 font-semibold'
-                      : 'bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50'
-                }`}
+                className={`px-3 py-1.5 text-xs rounded-full font-medium transition-colors cursor-pointer border flex items-center gap-1.5 ${isActive
+                  ? 'bg-blue-600 text-white border-blue-600 font-semibold'
+                  : 'bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50'
+                  }`}
               >
-                {status === 'Interim' && (
-                  <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-purple-600'}`} />
-                )}
                 <span>{labels[status]}</span>
               </button>
             );
@@ -518,21 +467,16 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                 </tr>
               ) : (
                 combinedRows.map((item, index) => {
-                  const isInterim = item.isInterimManaged;
                   const isPendingTenantAdmin = checkIsPending(item);
                   const matchedInvite = (item.email ? pendingInvitationMap.get(item.email.trim().toLowerCase()) : null) ||
-                                        (item.id ? pendingInvitationMap.get(item.id) : null);
+                    (item.id ? pendingInvitationMap.get(item.id) : null);
                   const effectiveUserId = matchedInvite?.userId || item.id;
                   const actionKey = item.tenantId || effectiveUserId || item.email || '';
 
                   return (
                     <tr
                       key={item.id}
-                      className={`transition-colors group ${
-                        isInterim
-                          ? 'bg-purple-50/25 hover:bg-purple-50/50'
-                          : 'hover:bg-slate-50/80'
-                      }`}
+                      className="transition-colors group hover:bg-slate-50/80"
                     >
                       {/* STT */}
                       <td className="py-3.5 px-3 text-center font-mono text-slate-400 text-xs">
@@ -542,37 +486,20 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                       {/* Tổ chức & Quản trị viên */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                            isInterim
-                              ? 'bg-purple-100 text-purple-700 border border-purple-200'
-                              : 'bg-blue-50 text-blue-600'
-                          }`}>
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-blue-50 text-blue-600">
                             <Building2 className="w-4 h-4" />
                           </div>
                           <div>
                             <button
                               type="button"
                               onClick={() => handleSelectRow(item)}
-                              className={`font-bold transition-colors text-left cursor-pointer inline-flex items-center gap-1.5 ${
-                                isInterim
-                                  ? 'text-purple-950 hover:text-purple-700'
-                                  : 'text-slate-900 hover:text-blue-600'
-                              }`}
+                              className="font-bold transition-colors text-left cursor-pointer inline-flex items-center gap-1.5 text-slate-900 hover:text-blue-600"
                               title="Bấm để xem chi tiết doanh nghiệp"
                             >
                               <span>{item.tenantName}</span>
-                              {isInterim && (
-                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-purple-100 text-purple-800 border border-purple-300">
-                                  Tiếp quản
-                                </span>
-                              )}
                             </button>
                             <div className="text-[11px] text-slate-500 font-normal flex items-center gap-1.5">
-                              {isInterim ? (
-                                <span className="text-purple-800 font-medium">Khuyết Quản trị viên</span>
-                              ) : (
-                                <span>Admin: {item.fullName}</span>
-                              )}
+                              <span>Admin: {item.fullName}</span>
                               {item.tenantCode && (
                                 <span className="text-[10px] font-mono text-slate-400">({item.tenantCode})</span>
                               )}
@@ -583,35 +510,18 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
 
                       {/* Email & Số điện thoại */}
                       <td className="py-3.5 px-4">
-                        {isInterim ? (
-                          <div>
-                            <div className="text-purple-900 font-semibold flex items-center gap-1 text-xs">
-                              <AlertCircle className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                              <span>System Admin tạm quyền</span>
-                            </div>
-                            <div className="text-[11px] text-slate-400 italic">Chưa bàn giao Quản trị viên mới</div>
-                          </div>
-                        ) : (
-                          <div>
-                            <div className="text-slate-800 font-medium">{item.email}</div>
-                            <div className="text-[11px] text-slate-400">{item.phoneNumber || 'Chưa cập nhật SĐT'}</div>
-                          </div>
-                        )}
+                        <div>
+                          <div className="text-slate-800 font-medium">{item.email}</div>
+                          <div className="text-[11px] text-slate-400">{item.phoneNumber || 'Chưa cập nhật SĐT'}</div>
+                        </div>
                       </td>
 
-                      {/* Phòng ban: Nếu chưa có phòng ban nào (departmentsCount = 0), hiện rõ ràng 'Chưa có phòng ban' */}
+                      {/* Phòng ban */}
                       <td className="py-3.5 px-4 text-slate-600">
                         {item.departmentsCount > 0 ? (
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-slate-800">
-                              {item.departmentName || `${item.departmentsCount} phòng ban`}
-                            </span>
-                            {isInterim && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                Khuyết Lead
-                              </span>
-                            )}
-                          </div>
+                          <span className="font-semibold text-slate-800">
+                            {item.departmentName || `${item.departmentsCount} phòng ban`}
+                          </span>
                         ) : (
                           <span className="text-slate-400 italic text-[11px] inline-flex items-center gap-1">
                             Chưa có phòng ban
@@ -622,11 +532,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                       {/* Vai trò */}
                       <td className="py-3.5 px-4">
                         <div className="flex flex-wrap gap-1">
-                          {isInterim ? (
-                            <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold border border-purple-200">
-                              Tiếp quản lâm thời
-                            </span>
-                          ) : item.roles && item.roles.length > 0 ? (
+                          {item.roles && item.roles.length > 0 ? (
                             item.roles.map((r: string) => (
                               <span
                                 key={r}
@@ -646,17 +552,9 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                         {item.createdAt}
                       </td>
 
-                      {/* Trạng thái: Tiếp quản lâm thời (Purple) vs Chờ kích hoạt (Amber) */}
+                      {/* Trạng thái: Chờ kích hoạt (Amber) vs Hoạt động */}
                       <td className="py-3.5 px-4">
-                        {isInterim ? (
-                          <span
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/90 shadow-2xs"
-                            title="Tổ chức đang khuyết Admin, System Admin trực tiếp tạm quyền điều hành"
-                          >
-                            <ShieldAlert className="w-3 h-3 text-purple-600 shrink-0" />
-                            <span>Tiếp quản lâm thời</span>
-                          </span>
-                        ) : isPendingTenantAdmin ? (
+                        {isPendingTenantAdmin ? (
                           <span
                             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200"
                             title="Đã gửi thư mời qua Gmail, chờ người dùng kích hoạt (48h)"
@@ -666,11 +564,10 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                           </span>
                         ) : (
                           <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                              item.isActive
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                                : 'bg-rose-50 text-rose-600 border border-rose-200/60'
-                            }`}
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${item.isActive
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                              : 'bg-rose-50 text-rose-600 border border-rose-200/60'
+                              }`}
                           >
                             {item.isActive ? 'Đang hoạt động' : 'Tạm dừng'}
                           </span>
@@ -680,34 +577,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                       {/* Thao tác */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {isInterim ? (
-                            /* Thao tác cho Tenant Tiếp quản lâm thời */
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleConfirmAdminActivation(item.tenantId)}
-                                disabled={confirmingActivationTenantId === item.tenantId}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-                                title="Xác nhận Admin mới đã kích hoạt → tắt chế độ tiếp quản lâm thời"
-                              >
-                                {confirmingActivationTenantId === item.tenantId ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                                ) : (
-                                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                )}
-                                <span>Xác nhận kích hoạt</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleSelectRow(item)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                                title="Xem chi tiết doanh nghiệp để bổ nhiệm Trưởng phòng khuyết hoặc mời Admin mới"
-                              >
-                                <Building2 className="w-3.5 h-3.5" />
-                                <span>Quản lý</span>
-                              </button>
-                            </>
-                          ) : isPendingTenantAdmin ? (
+                          {isPendingTenantAdmin ? (
                             <>
                               <button
                                 onClick={() => handleResendAdminInvitation(item.tenantId, item.email, effectiveUserId)}
@@ -724,17 +594,15 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                               </button>
 
                               <button
-                                onClick={() => handleCancelAdminInvitation(item.tenantId, item.email, effectiveUserId)}
-                                disabled={resendingTenantId === actionKey || cancellingTenantId === actionKey}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-                                title="Hủy lời mời"
+                                onClick={() => {
+                                  const rawT = ('rawTenant' in item ? item.rawTenant : undefined) || effectiveTenants.find((t) => t.id === item.tenantId || t.id === item.id);
+                                  setReplaceTargetTenant(rawT || ({ id: item.tenantId || item.id, name: item.tenantName } as any));
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                                title="Thay thế Quản trị viên đang chờ kích hoạt bằng Email mới"
                               >
-                                {cancellingTenantId === actionKey ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
-                                ) : (
-                                  <UserX className="w-3.5 h-3.5 text-rose-600" />
-                                )}
-                                <span>Hủy</span>
+                                <UserPlus className="w-3.5 h-3.5 text-amber-600" />
+                                <span>Thay thế Admin</span>
                               </button>
                             </>
                           ) : (
@@ -755,7 +623,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                                 type="button"
                                 onClick={() => handleOpenOffboard(item)}
                                 className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-colors cursor-pointer shrink-0"
-                                title="Miễn nhiệm / Chuyển giao Quản trị viên (Tiếp quản hoặc Mời Admin mới)"
+                                title="Miễn nhiệm / Chuyển giao Quản trị viên (Bắt buộc người kế nhiệm)"
                               >
                                 <UserX className="w-4 h-4" />
                               </button>
@@ -790,11 +658,10 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
               <button
                 key={page}
                 onClick={() => onPageChange(page)}
-                className={`w-7 h-7 rounded-full font-medium transition-colors cursor-pointer text-xs ${
-                  currentPage === page
-                    ? 'bg-blue-600 text-white font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
+                className={`w-7 h-7 rounded-full font-medium transition-colors cursor-pointer text-xs ${currentPage === page
+                  ? 'bg-blue-600 text-white font-semibold'
+                  : 'text-slate-600 hover:bg-slate-100'
+                  }`}
               >
                 {page}
               </button>
@@ -819,6 +686,14 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
         <PendingInvitationsTable
           reloadToken={invitationsReloadToken}
           onItemsLoaded={setPendingInvitations}
+          onReplaceRequested={(inv) => {
+            if (inv.roleName === 'TenantAdmin' && inv.tenantId) {
+              const rawT = effectiveTenants.find((t) => t.id === inv.tenantId);
+              setReplaceTargetTenant(
+                rawT || ({ id: inv.tenantId, name: inv.tenantName || 'Tổ chức' } as any),
+              );
+            }
+          }}
           onResent={(r) => {
             toast.success(resendToastMessage(r));
             setInvitationsReloadToken((t) => t + 1);
@@ -832,7 +707,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
         />
       </section>
 
-      {/* Modal Miễn nhiệm / Tiếp quản / Mời Admin mới */}
+      {/* Modal Miễn nhiệm / Mời Admin mới */}
       <OffboardTenantAdminModal
         isOpen={!!offboardTargetTenant}
         onClose={() => setOffboardTargetTenant(null)}
@@ -842,6 +717,20 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
           if (onRefreshTenants) onRefreshTenants();
           if (onRefreshUsers) onRefreshUsers();
           toast.success('Đã chuyển giao quyền quản trị viên thành công!');
+        }}
+      />
+
+      {/* Modal Thay thế Quản trị viên đang chờ kích hoạt */}
+      <ReplacePendingTenantAdminModal
+        isOpen={!!replaceTargetTenant}
+        onClose={() => setReplaceTargetTenant(null)}
+        tenant={replaceTargetTenant}
+        onSuccess={() => {
+          setReplaceTargetTenant(null);
+          if (onRefreshTenants) onRefreshTenants();
+          if (onRefreshUsers) onRefreshUsers();
+          setInvitationsReloadToken((t) => t + 1);
+          toast.success('Đã thay thế Quản trị viên và gửi thư mời mới thành công!');
         }}
       />
     </div>

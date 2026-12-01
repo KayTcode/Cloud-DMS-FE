@@ -17,13 +17,8 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { DepartmentDetail, DepartmentMember } from '@/features/tenants/types';
 import { getDepartmentDetail } from '@/features/tenants/api/tenantQueries';
-import { InterimManagementPanel, DepartmentExpiringFilesTable } from '../components';
+import { ReplacePendingDepartmentLeadModal } from '../components';
 import { TransferEmployeeDepartmentModal } from '@/features/tenants/components/TransferEmployeeDepartmentModal';
-import {
-  PendingInvitationsTable,
-  resendToastMessage,
-  cancelToastMessage,
-} from '@/features/invitations';
 
 interface TenantDepartmentDetailViewProps {
   tenantId?: string;
@@ -47,6 +42,7 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [transferTarget, setTransferTarget] = useState<DepartmentMember | null>(null);
   const [memberSearch, setMemberSearch] = useState<string>('');
+  const [isReplaceModalOpen, setIsReplaceModalOpen] = useState<boolean>(false);
 
   const showToast = (type: 'success' | 'error' | 'info', message: string) => {
     setToast({ type, message });
@@ -129,13 +125,12 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-semibold shadow-2xs animate-in fade-in ${
-            toast.type === 'success'
+          className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-semibold shadow-2xs animate-in fade-in ${toast.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
               : toast.type === 'error'
-              ? 'bg-rose-50 text-rose-800 border-rose-200'
-              : 'bg-blue-50 text-blue-800 border-blue-200'
-          }`}
+                ? 'bg-rose-50 text-rose-800 border-rose-200'
+                : 'bg-blue-50 text-blue-800 border-blue-200'
+            }`}
         >
           <span>{toast.message}</span>
           <button onClick={() => setToast(null)} className="text-slate-400 hover:text-slate-600 font-bold ml-4">
@@ -160,6 +155,14 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
                 <h2 className="text-lg font-bold text-slate-900 truncate">{detail.name}</h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700">
                   {detail.code}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${detail.isActive !== false
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                      : 'bg-rose-50 text-rose-700 border border-rose-200/60'
+                    }`}
+                >
+                  {detail.isActive !== false ? 'Đang hoạt động' : 'Ngừng hoạt động'}
                 </span>
                 {detail.isVacant && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/60">
@@ -212,9 +215,8 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
             </div>
             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all duration-300 rounded-full ${
-                  usagePct >= 90 ? 'bg-rose-500' : usagePct >= 75 ? 'bg-amber-500' : 'bg-blue-600'
-                }`}
+                className={`h-full transition-all duration-300 rounded-full ${usagePct >= 90 ? 'bg-rose-500' : usagePct >= 75 ? 'bg-amber-500' : 'bg-blue-600'
+                  }`}
                 style={{ width: `${Math.max(3, usagePct)}%` }}
               />
             </div>
@@ -229,13 +231,12 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
               </span>
               {detail.lead ? (
                 <span
-                  className={`px-2 py-0.2 rounded-full text-[10px] font-semibold ${
-                    detail.lead.isActive
+                  className={`px-2 py-0.2 rounded-full text-[10px] font-semibold ${detail.lead.isActive && !detail.isLeadPendingActivation
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                       : 'bg-amber-50 text-amber-700 border border-amber-200/60'
-                  }`}
+                    }`}
                 >
-                  {detail.lead.isActive ? 'Đang hoạt động' : 'Chờ kích hoạt'}
+                  {detail.lead.isActive && !detail.isLeadPendingActivation ? 'Đang hoạt động' : 'Chờ kích hoạt'}
                 </span>
               ) : (
                 <span className="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/60">
@@ -244,12 +245,22 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
               )}
             </div>
             {detail.lead ? (
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <div className="text-xs font-bold text-slate-900 truncate">{detail.lead.fullName}</div>
                 <div className="text-[11px] text-slate-500 font-mono truncate flex items-center gap-1">
                   <Mail className="w-3 h-3 text-slate-400 shrink-0" />
                   <span className="truncate">{detail.lead.email}</span>
                 </div>
+                {(!detail.lead.isActive || detail.isLeadPendingActivation) && (
+                  <button
+                    type="button"
+                    onClick={() => setIsReplaceModalOpen(true)}
+                    className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-800 bg-amber-100/70 hover:bg-amber-200/70 rounded-md transition-colors cursor-pointer"
+                  >
+                    <UserPlus className="w-3 h-3 text-amber-700" />
+                    <span>Thay thế Trưởng phòng</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="text-xs text-slate-400 italic pt-1">
@@ -333,11 +344,10 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                          emp.isActive
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${emp.isActive
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                             : 'bg-amber-50 text-amber-700 border border-amber-200/60'
-                        }`}
+                          }`}
                       >
                         {emp.isActive ? 'Đang hoạt động' : 'Chờ kích hoạt'}
                       </span>
@@ -360,37 +370,24 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
         )}
       </div>
 
-      {/* Danh sách lời mời đang chờ của phòng ban */}
-      <section className="space-y-3" aria-labelledby="pending-invitations-heading">
-        <h3 id="pending-invitations-heading" className="text-sm font-bold text-slate-900">
-          Lời mời đang chờ ({detail.name})
-        </h3>
-        <PendingInvitationsTable
-          tenantId={tenantId}
-          departmentId={detail.id}
-          onResent={(r) => showToast('success', resendToastMessage(r))}
-          onCancelled={(r) => {
-            showToast('success', cancelToastMessage(r));
-            loadDetail();
+      {/* Modal Thay thế Trưởng phòng đang chờ kích hoạt */}
+      {isReplaceModalOpen && (
+        <ReplacePendingDepartmentLeadModal
+          isOpen={isReplaceModalOpen}
+          onClose={() => setIsReplaceModalOpen(false)}
+          department={{
+            id: detail.id,
+            name: detail.name,
+            headCount: detail.employees.length + (detail.lead ? 1 : 0),
+            lead: detail.lead?.fullName || '',
+            allocatedStorageGB: Number((detail.quotaBytes / (1024 ** 3)).toFixed(2)),
           }}
-        />
-      </section>
-
-      {/* Danh sách tệp tin sắp hết hạn của phòng ban */}
-      <DepartmentExpiringFilesTable
-        tenantId={tenantId}
-        departmentId={detail.id}
-        departmentName={detail.name}
-        onShowToast={(message, type) => showToast(type, message)}
-        onQuotaChanged={loadDetail}
-      />
-
-      {/* Khu vực "Đang tạm quản lý" khi phòng khuyết Trưởng phòng */}
-      {detail.isVacant && (
-        <InterimManagementPanel
-          department={detail}
-          onRefresh={loadDetail}
-          onShowToast={showToast}
+          tenantId={tenantId}
+          onSuccess={() => {
+            setIsReplaceModalOpen(false);
+            loadDetail();
+            showToast('success', 'Đã thay thế Trưởng phòng và chuyển giao kho thành công!');
+          }}
         />
       )}
 

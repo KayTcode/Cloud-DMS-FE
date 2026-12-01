@@ -21,6 +21,12 @@ interface PendingInvitationsTableProps {
    * When omitted, the table renders CancelInvitationModal itself.
    */
   onCancelRequested?: (inv: PendingInvitationDto) => void;
+  /**
+   * When supplied and the row is a pending DepartmentAdmin or TenantAdmin,
+   * clicking the cancel/replace button opens the Replacement modal directly
+   * instead of failing on single-item cancellation.
+   */
+  onReplaceRequested?: (inv: PendingInvitationDto) => void;
   onResent?: (result: ResendInvitationResultDto) => void;
   onCancelled?: (result: CancelInvitationResultDto) => void;
   /**
@@ -43,6 +49,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
   tenantId,
   departmentId,
   onCancelRequested,
+  onReplaceRequested,
   onResent,
   onCancelled,
   reloadToken,
@@ -116,6 +123,13 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
   const [isCancelling, setIsCancelling] = useState(false);
 
   const handleCancelClick = (inv: PendingInvitationDto) => {
+    if (
+      onReplaceRequested &&
+      (inv.roleName === 'DepartmentAdmin' || inv.roleName === 'TenantAdmin')
+    ) {
+      onReplaceRequested(inv);
+      return;
+    }
     if (onCancelRequested) onCancelRequested(inv);
     else setInvitationToCancel(inv);
   };

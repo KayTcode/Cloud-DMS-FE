@@ -216,13 +216,13 @@ export async function transferEmployeeDepartment(
   return response?.value || response?.data || response;
 }
 
-export async function assignVacantDepartmentLeadApi(
+export async function replacePendingDepartmentLeadApi(
   tenantId: string,
   departmentId: string,
-  payload: import('@/features/tenants/types').AssignVacantDepartmentLeadPayload
-): Promise<import('@/features/tenants/types').AssignVacantDepartmentLeadResultDto> {
+  payload: import('@/features/tenants/types').ReplacePendingDepartmentLeadPayload
+): Promise<import('@/features/tenants/types').ReplacePendingDepartmentLeadResultDto> {
   const response = await apiClient.post<any, any>(
-    API_ENDPOINTS.TENANTS.DEPARTMENT_ADMINS_ASSIGN_VACANT_LEAD(tenantId, departmentId),
+    API_ENDPOINTS.TENANTS.DEPARTMENT_ADMINS_REPLACE_PENDING_LEAD(tenantId, departmentId),
     payload
   );
   return response?.value || response?.data || response;

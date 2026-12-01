@@ -260,6 +260,11 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                                 <AlertTriangle className="w-3 h-3 text-amber-500" />
                                 <span>Khuyết Lead</span>
                               </span>
+                            ) : dept.isLeadPendingActivation ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full font-medium" title="Đang chờ người nhận mở email kích hoạt">
+                                <Clock className="w-3 h-3 text-indigo-500 shrink-0" />
+                                <span className="truncate max-w-[130px]">{dept.lead} (Chờ kích hoạt)</span>
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1.5 text-slate-700 font-medium">
                                 <Crown className="w-3 h-3 text-amber-500 shrink-0" />

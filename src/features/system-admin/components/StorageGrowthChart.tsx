@@ -1,10 +1,5 @@
 import React, { useState } from 'react';
-
-export interface StorageGrowthPoint {
-  month: string;
-  value: number;
-  display: string;
-}
+import type { StorageGrowthPoint } from '../types';
 
 interface StorageGrowthChartProps {
   data?: StorageGrowthPoint[];

@@ -40,6 +40,11 @@ export const CancelInvitationModal: React.FC<CancelInvitationModalProps> = ({
     >
       {invitation && (
         <div className="space-y-3 text-sm text-slate-600">
+          {(invitation.roleName === 'TenantAdmin' || invitation.roleName === 'DepartmentAdmin') && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-xs leading-relaxed">
+              <strong>Lưu ý:</strong> Nếu tài khoản này là Quản trị viên hoặc Trưởng phòng duy nhất của tổ chức/phòng ban đang chờ kích hoạt, hệ thống sẽ từ chối hủy đơn lẻ. Vui lòng sử dụng tính năng <strong>&quot;Thay thế Quản trị viên / Trưởng phòng&quot;</strong> tại màn hình quản lý tương ứng.
+            </div>
+          )}
           <p>
             Bạn sắp hủy lời mời gửi tới{' '}
             <strong className="text-slate-900">{invitation.email}</strong>. Hãy kiểm tra kỹ địa chỉ

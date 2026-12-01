@@ -229,12 +229,13 @@ export const cancelVacantTenantAdminInvitationApi = async (
 };
 
 /**
- * 16. Xac nhan TenantAdmin moi da kich hoat -> tat che do tiep quan lam thoi
- * Backend Endpoint: POST /api/admin/tenants/{tenantId}/confirm-admin-activation
+ * 16. Thay thế Quản trị viên Doanh nghiệp đang chờ kích hoạt
+ * Backend Endpoint: POST /api/admin/tenants/{tenantId}/replace-pending-admin
  */
-export const confirmTenantAdminActivationApi = async (
-  tenantId: string
-): Promise<import('../types').ConfirmTenantAdminActivationResultDto> => {
-  const response: any = await axiosClient.post(`/admin/tenants/${tenantId}/confirm-admin-activation`);
+export const replacePendingTenantAdminApi = async (
+  tenantId: string,
+  payload: import('../types').ReplacePendingTenantAdminPayload
+): Promise<import('../types').ReplacePendingTenantAdminResultDto> => {
+  const response: any = await axiosClient.post(`/admin/tenants/${tenantId}/replace-pending-admin`, payload);
   return response?.value || response?.data || response;
 };

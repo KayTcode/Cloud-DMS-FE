@@ -157,10 +157,6 @@ export const getSystemTenantsApi = async (
         adminPhoneNumber: t.adminPhoneNumber,
         storageProviderName: t.storageProviderName || 'Cloud Storage Pool',
         usagePercentage: usagePct,
-        isInterimManaged: !!t.isInterimManaged,
-        vacantAdminUserId: t.vacantAdminUserId || null,
-        interimManagedByUserId: t.interimManagedByUserId || null,
-        interimStartedAt: t.interimStartedAt || null,
         departmentsCount: t.departmentsCount || 0,
         hasPendingInvitation: !!t.hasPendingInvitation,
       };

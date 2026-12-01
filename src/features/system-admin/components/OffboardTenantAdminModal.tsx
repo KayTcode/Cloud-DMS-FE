@@ -6,7 +6,6 @@ import {
   ShieldAlert,
   Loader2,
   CheckCircle2,
-  Building2,
   ShieldCheck,
 } from 'lucide-react';
 import {
@@ -33,7 +32,7 @@ export const OffboardTenantAdminModal: React.FC<OffboardTenantAdminModalProps> =
   currentAdminUser,
   onSuccess,
 }) => {
-  const [scenario, setScenario] = useState<TenantAdminOffboardScenario>('InterimTakeover');
+  const [scenario, setScenario] = useState<TenantAdminOffboardScenario>('InviteNewTenantAdmin');
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminFirstName, setNewAdminFirstName] = useState('');
   const [newAdminLastName, setNewAdminLastName] = useState('');
@@ -222,7 +221,7 @@ export const OffboardTenantAdminModal: React.FC<OffboardTenantAdminModalProps> =
                 <div className="flex justify-between items-center py-0.5">
                   <span className="text-slate-400">Hình thức:</span>
                   <span className="font-semibold text-blue-600">
-                    {result.isInterimManaged ? 'System Admin tiếp quản lâm thời' : 'Mời Quản trị viên mới'}
+                    Bổ nhiệm Quản trị viên mới qua Email
                   </span>
                 </div>
                 {result.invitationTokenExpiresAt && (
@@ -281,52 +280,21 @@ export const OffboardTenantAdminModal: React.FC<OffboardTenantAdminModalProps> =
               {/* Lựa chọn phương thức chuyển giao */}
               <div className="space-y-2">
                 <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
-                  Phương thức tiếp quản quản trị:
+                  Phương thức kế nhiệm bắt buộc:
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  
-                  {/* Scenario 1: InterimTakeover */}
-                  <div
-                    onClick={() => setScenario('InterimTakeover')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                      scenario === 'InterimTakeover'
-                        ? 'border-blue-600 bg-blue-50/50 text-blue-950 ring-2 ring-blue-500/20 shadow-2xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50 text-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1 font-bold text-xs">
-                      <Building2 className={`w-4 h-4 ${scenario === 'InterimTakeover' ? 'text-blue-600' : 'text-slate-500'}`} />
-                      <span>Tiếp quản lâm thời</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      System Admin tạm quyền điều hành tổ chức trong khi chờ nhân sự mới.
-                    </p>
+                <div className="p-3.5 rounded-xl border border-blue-600 bg-blue-50/50 text-blue-950 ring-2 ring-blue-500/20 shadow-2xs">
+                  <div className="flex items-center gap-2 mb-1 font-bold text-xs">
+                    <Mail className="w-4 h-4 text-blue-600" />
+                    <span>Bổ nhiệm Quản trị viên mới qua Email (Bắt buộc người kế nhiệm)</span>
                   </div>
-
-                  {/* Scenario 2: InviteNewTenantAdmin */}
-                  <div
-                    onClick={() => setScenario('InviteNewTenantAdmin')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                      scenario === 'InviteNewTenantAdmin'
-                        ? 'border-blue-600 bg-blue-50/50 text-blue-950 ring-2 ring-blue-500/20 shadow-2xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50 text-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1 font-bold text-xs">
-                      <Mail className={`w-4 h-4 ${scenario === 'InviteNewTenantAdmin' ? 'text-blue-600' : 'text-slate-500'}`} />
-                      <span>Bổ nhiệm qua Email</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Gửi thư mời kèm mã kích hoạt 48 giờ qua Gmail cho Quản trị viên mới.
-                    </p>
-                  </div>
-
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Hệ thống chuyển giao trực tiếp quyền quản trị. Gửi thư mời kèm mã kích hoạt 48 giờ qua Gmail cho Quản trị viên mới.
+                  </p>
                 </div>
               </div>
 
-              {/* Form fields khi chọn mời Admin mới qua Email */}
-              {scenario === 'InviteNewTenantAdmin' && (
-                <div className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-3 animate-in fade-in duration-150">
+              {/* Form fields khi mời Admin mới qua Email */}
+              <div className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-3">
                   <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
                     <span>Thông tin Quản trị viên mới</span>
@@ -380,7 +348,6 @@ export const OffboardTenantAdminModal: React.FC<OffboardTenantAdminModalProps> =
                     />
                   </div>
                 </div>
-              )}
 
               {/* Lý do chuyển giao */}
               <div>

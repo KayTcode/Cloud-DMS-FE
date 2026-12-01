@@ -39,7 +39,6 @@ const mockDeptDetail: DepartmentDetail = {
   quotaBytes: 10 * 1024 ** 3,
   usedBytes: 2 * 1024 ** 3,
   isVacant: false,
-  hasHeldLeadFiles: false,
   lead: {
     id: 'u-lead',
     fullName: 'Lead Name',
