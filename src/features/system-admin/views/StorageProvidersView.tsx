@@ -94,8 +94,13 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
       }
       fetchProviders();
     } catch (err: any) {
+      const detail = err?.response?.data?.detail;
+      const msg =
+        detail === 'PROVIDER_STILL_REFERENCED'
+          ? 'Kho lưu trữ vẫn đang được tham chiếu (còn hạn mức đã cấp, tệp tin hoặc job di chuyển dữ liệu).'
+          : err?.response?.data?.message || detail || err?.message || 'Không thể xóa kho lưu trữ.';
       if (onAddToast) {
-        onAddToast('error', `Lỗi: ${err?.message || 'Không thể xóa kho lưu trữ.'}`);
+        onAddToast('error', `Lỗi: ${msg}`);
       }
     }
   };
