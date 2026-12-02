@@ -61,6 +61,7 @@ export const API_ENDPOINTS = {
     LOGS: (deptId: string) => `/department/${deptId}/logs`,
     SHARED_QUOTA: (deptId: string) => `/department/${deptId}/quota/shared`,
     QUOTA_BREAKDOWN: (deptId: string) => `/department/${deptId}/quota/breakdown`,
+    REQUEST_FREE_SPACE: (deptId: string, userId: string) => `/department/${deptId}/quota/users/${userId}/request-free-space`,
   },
   QUOTA: {
     REQUESTS: '/quota/requests',

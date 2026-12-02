@@ -23,6 +23,7 @@ import {
   CreateEmployeePayload,
 } from './types';
 import { DepartmentProvider, useDepartment } from './context/DepartmentContext';
+import { requestFreeUpSpace } from './api/departmentApi';
 import { useAuth } from '@/context/AuthContext';
 import { useTenantContext } from '@/context/TenantContext';
 import { bytesToGB, gbToBytes } from './utils/quotaUtils';
@@ -33,6 +34,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
   const { user } = useAuth();
   const { activeNav, setActiveNav, searchQuery, setSearchQuery, tenant } = useTenantContext();
   const {
+    departmentId,
     hasDepartment,
     summary,
     employees,
@@ -174,11 +176,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
         `Đã cập nhật hạn mức cho ${targetMember?.name || 'thành viên'} lên ${displayStr}.`
       );
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        'Không thể cập nhật hạn mức. Vui lòng kiểm tra lại.';
-      showNotification('error', msg);
+      showNotification('error', apiErrorMessage(err, 'Không thể cập nhật hạn mức. Vui lòng kiểm tra lại.'));
       throw err;
     }
   };
@@ -338,6 +336,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
         deptAvailableGB={availableDeptGB}
         onClose={() => setSelectedMemberForQuota(null)}
         onSave={handleSaveMemberQuota}
+        onRequestFreeSpace={departmentId ? (id) => requestFreeUpSpace(departmentId, id) : undefined}
       />
 
       <OffboardEmployeeModal

@@ -62,7 +62,7 @@ const SharedQuotaRow: React.FC<SharedQuotaRowProps> = ({ departmentId, onShowToa
       setIsEditOpen(false);
       await loadSharedQuota();
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || err?.response?.data?.message || 'Không thể cập nhật hạn mức kho chung.';
+      const msg = err?.message || err?.response?.data?.detail || err?.response?.data?.message || 'Không thể cập nhật hạn mức kho chung.';
       onShowToast?.('error', msg);
     } finally {
       setIsSaving(false);

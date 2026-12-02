@@ -139,6 +139,13 @@ export const departmentApi = {
   },
 };
 
+/**
+ * Yêu cầu nhân viên giải phóng dung lượng để hạn mức có thể giảm
+ * Khớp BE: POST /api/department/{departmentId}/quota/users/{userId}/request-free-space
+ */
+export const requestFreeUpSpace = (departmentId: string, userId: string): Promise<void> =>
+  apiClient.post(API_ENDPOINTS.DEPARTMENT.REQUEST_FREE_SPACE(departmentId, userId)).then(() => undefined);
+
 // GET /department/{deptId}/quota/breakdown
 export interface DepartmentQuotaBreakdownDto {
   totalBytes: number;
