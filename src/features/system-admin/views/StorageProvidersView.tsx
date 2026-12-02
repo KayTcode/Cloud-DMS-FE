@@ -1,20 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Cloud, 
-  CheckCircle2, 
-  RefreshCw, 
-  Plus, 
-  HardDrive, 
-  Trash2, 
-  Building2, 
+  Cloud,
+  CheckCircle2,
+  RefreshCw,
+  Plus,
+  HardDrive,
+  Trash2,
+  Building2,
   Layers,
   Activity,
   Key,
-  ArrowRightLeft
+  ArrowRightLeft,
+  SlidersHorizontal
 } from 'lucide-react';
 import { StorageProviderItem } from '../types';
 import { ConnectProviderModal } from '../components/ConnectProviderModal';
 import { EditProviderModal } from '../components/EditProviderModal';
+import { EditHeadroomModal } from '../components/EditHeadroomModal';
 import { StorageMigrationPanel } from '../components/StorageMigrationPanel';
 import {
   getStorageProvidersApi,
@@ -39,6 +41,7 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
   const [testingId, setTestingId] = useState<string | null>(null);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState<StorageProviderItem | null>(null);
+  const [editingHeadroomProvider, setEditingHeadroomProvider] = useState<StorageProviderItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [migrationOpen, setMigrationOpen] = useState(false);
   // Tệp đã yêu cầu xoá vĩnh viễn nhưng cloud chưa xoá xong: vẫn chiếm dung lượng thật. Không
@@ -332,6 +335,18 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
 
                   <div className="flex justify-between py-0.5">
                     <span className="text-slate-500 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-slate-400" />
+                      Khoảng chừa:
+                    </span>
+                    <span className="font-mono font-semibold text-indigo-600">
+                      {p.headroomBytes != null
+                        ? `${formatBytes(p.headroomBytes)}${p.headroomPercent == null && p.headroomCapBytes == null ? ' (mặc định)' : ''}`
+                        : '—'}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between py-0.5">
+                    <span className="text-slate-500 flex items-center gap-1.5">
                       <RefreshCw className="w-3.5 h-3.5 text-slate-400" />
                       Cập nhật lần cuối:
                     </span>
@@ -355,6 +370,15 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
                     }`}
                   />
                   <span>{testingId === p.id ? 'Đang ping...' : 'Kiểm tra'}</span>
+                </button>
+
+                <button
+                  onClick={() => setEditingHeadroomProvider(p)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-full border border-indigo-200/60 transition-colors cursor-pointer"
+                  title="Chỉnh khoảng chừa"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Khoảng chừa</span>
                 </button>
 
                 <button
@@ -386,6 +410,17 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
         isOpen={!!editingProvider}
         provider={editingProvider}
         onClose={() => setEditingProvider(null)}
+        onSuccess={(msg) => {
+          if (onAddToast) onAddToast('success', msg);
+          fetchProviders();
+        }}
+      />
+
+      {/* Edit Headroom Modal */}
+      <EditHeadroomModal
+        isOpen={!!editingHeadroomProvider}
+        provider={editingHeadroomProvider}
+        onClose={() => setEditingHeadroomProvider(null)}
         onSuccess={(msg) => {
           if (onAddToast) onAddToast('success', msg);
           fetchProviders();

@@ -167,6 +167,9 @@ export interface StorageProviderItem {
   externalUsedBytes?: number;
   systemUsedBytes?: number;
   availableToGrantBytes?: number;
+  headroomPercent?: number | null;
+  headroomCapBytes?: number | null;
+  headroomBytes?: number;
   rootFolderId?: string;
   /** Email tài khoản sở hữu kho trên provider (Google Drive / OneDrive). Không có với Local/S3. */
   accountEmail?: string | null;
