@@ -23,7 +23,7 @@ import {
   CreateEmployeePayload,
 } from './types';
 import { DepartmentProvider, useDepartment } from './context/DepartmentContext';
-import { requestFreeUpSpace } from './api/departmentApi';
+import { departmentApi } from './api/departmentApi';
 import { useAuth } from '@/context/AuthContext';
 import { useTenantContext } from '@/context/TenantContext';
 import { bytesToGB, gbToBytes } from './utils/quotaUtils';
@@ -336,7 +336,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
         deptAvailableGB={availableDeptGB}
         onClose={() => setSelectedMemberForQuota(null)}
         onSave={handleSaveMemberQuota}
-        onRequestFreeSpace={departmentId ? (id) => requestFreeUpSpace(departmentId, id) : undefined}
+        onRequestFreeSpace={departmentId ? (id) => departmentApi.requestFreeUpSpace(departmentId, id) : undefined}
       />
 
       <OffboardEmployeeModal

@@ -137,14 +137,15 @@ export const departmentApi = {
     const res: any = await apiClient.post(API_ENDPOINTS.DEPARTMENT.SETUP, payload);
     return res?.value ?? res?.data ?? res;
   },
-};
 
-/**
- * Yêu cầu nhân viên giải phóng dung lượng để hạn mức có thể giảm
- * Khớp BE: POST /api/department/{departmentId}/quota/users/{userId}/request-free-space
- */
-export const requestFreeUpSpace = (departmentId: string, userId: string): Promise<void> =>
-  apiClient.post(API_ENDPOINTS.DEPARTMENT.REQUEST_FREE_SPACE(departmentId, userId)).then(() => undefined);
+  /**
+   * Yêu cầu nhân viên giải phóng dung lượng để hạn mức có thể giảm
+   * Khớp BE: POST /api/department/{departmentId}/quota/users/{userId}/request-free-space
+   */
+  requestFreeUpSpace: async (departmentId: string, userId: string): Promise<void> => {
+    await apiClient.post(API_ENDPOINTS.DEPARTMENT.REQUEST_FREE_SPACE(departmentId, userId));
+  },
+};
 
 // GET /department/{deptId}/quota/breakdown
 export interface DepartmentQuotaBreakdownDto {
