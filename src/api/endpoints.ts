@@ -105,4 +105,14 @@ export const API_ENDPOINTS = {
     RESEND: (userId: string) => `/invitations/${userId}/resend`,
     CANCEL: (userId: string) => `/invitations/${userId}/cancel`,
   },
+  AI: {
+    NOTEBOOKS: '/ai/notebooks',
+    NOTEBOOK: (notebookId: string) => `/ai/notebooks/${notebookId}`,
+    SOURCES: (notebookId: string) => `/ai/notebooks/${notebookId}/sources`,
+    SOURCE: (notebookId: string, sourceId: string) => `/ai/notebooks/${notebookId}/sources/${sourceId}`,
+    THREADS: (notebookId: string) => `/ai/notebooks/${notebookId}/threads`,
+    THREAD: (notebookId: string, threadId: string) => `/ai/notebooks/${notebookId}/threads/${threadId}`,
+    MESSAGES: (notebookId: string, threadId: string) => `/ai/notebooks/${notebookId}/threads/${threadId}/messages`,
+    CHAT_STREAM: (notebookId: string) => `/ai/notebooks/${notebookId}/chat/stream`,
+  },
 } as const;

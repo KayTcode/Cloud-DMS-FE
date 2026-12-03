@@ -1,3 +1,5 @@
+import type { TenantQuotaAllocationItem } from '../api/tenantQueries';
+
 export type UserStatus = 'Active' | 'Pending' | 'Suspended';
 
 export interface TenantUser {
@@ -40,6 +42,7 @@ export interface Department {
   storageUsedBytes?: number;
   isVacant?: boolean;
   isLeadPendingActivation?: boolean;
+  allocations?: TenantQuotaAllocationItem[];
 }
 
 export interface DepartmentMember {

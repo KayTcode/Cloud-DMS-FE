@@ -134,11 +134,21 @@ export async function setUnscannedDownloadPolicy(tenantId: string, allow: boolea
 export async function allocateDepartmentQuotaApi(
   tenantId: string,
   departmentId: string,
-  quotaBytes: number
-): Promise<{ departmentId: string; storageQuotaBytes: number; storageQuotaGB: number }> {
+  quotaBytes: number,
+  storageProviderId?: string
+): Promise<{
+  departmentId: string;
+  storageQuotaBytes: number;
+  storageQuotaGB?: number;
+  allocations?: import('@/features/tenants/api/tenantQueries').TenantQuotaAllocationItem[];
+}> {
+  const payload: { quotaBytes: number; storageProviderId?: string } = { quotaBytes };
+  if (storageProviderId) {
+    payload.storageProviderId = storageProviderId;
+  }
   const response = await apiClient.put<any, any>(
     API_ENDPOINTS.TENANTS.DEPARTMENT_QUOTA(tenantId, departmentId),
-    { quotaBytes }
+    payload
   );
   return response?.value || response?.data || response;
 }

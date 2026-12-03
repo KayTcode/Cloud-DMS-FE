@@ -90,6 +90,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           return 'Kho Chung';
         case 'shared':
           return 'Được chia sẻ';
+        case 'ai-notebook':
+          return 'AI Notebook';
         case 'tenants':
           return 'Quản lý nhân viên';
         case 'audit-logs':
@@ -103,6 +105,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       switch (activeNav) {
         case 'dashboard':
           return 'Tài liệu & My Drive';
+        case 'ai-notebook':
+          return 'AI Notebook';
         case 'trash':
           return 'Thùng rác';
         case 'storage-providers':

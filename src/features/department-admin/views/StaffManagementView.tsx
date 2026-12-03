@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Search,
   Sliders,
@@ -6,13 +6,14 @@ import {
   HardDrive,
   Users,
   UserX,
-  FileText,
+  Clock,
 } from 'lucide-react';
 import { DepartmentMember, DepartmentInfo } from '../types';
 import { useDepartment } from '../context/DepartmentContext';
 import { useToast } from '@/hooks/useToast';
 import {
   PendingInvitationsTable,
+  PendingInvitationDto,
   resendToastMessage,
   cancelToastMessage,
 } from '@/features/invitations';
@@ -41,6 +42,33 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
 }) => {
   const [selectedTeam, setSelectedTeam] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [pendingInvitations, setPendingInvitations] = useState<PendingInvitationDto[]>([]);
+
+  const pendingEmailsSet = useMemo(() => {
+    const set = new Set<string>();
+    pendingInvitations.forEach((inv) => {
+      if (inv.email) set.add(inv.email.trim().toLowerCase());
+    });
+    return set;
+  }, [pendingInvitations]);
+
+  const pendingUserIdsSet = useMemo(() => {
+    const set = new Set<string>();
+    pendingInvitations.forEach((inv) => {
+      if (inv.userId) set.add(inv.userId);
+    });
+    return set;
+  }, [pendingInvitations]);
+
+  const getEffectiveStatus = (m: DepartmentMember): DepartmentMember['status'] => {
+    if (m.status === 'paused') return 'paused';
+    const emailKey = m.email ? m.email.trim().toLowerCase() : '';
+    const isPendingByInvite =
+      (emailKey && pendingEmailsSet.has(emailKey)) ||
+      (m.id && pendingUserIdsSet.has(m.id));
+    if (m.status === 'pending' || isPendingByInvite) return 'pending';
+    return m.status;
+  };
 
   const subTeams = Array.from(new Set(members.map((m) => m.subTeam)));
 
@@ -52,19 +80,21 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
 
     const matchesTeam = selectedTeam === 'all' || m.subTeam === selectedTeam;
 
+    const effectiveStatus = getEffectiveStatus(m);
     const percent = m.allocatedQuotaGB > 0 ? (m.usedSpaceGB / m.allocatedQuotaGB) * 100 : 0;
     const matchesStatus =
       selectedStatus === 'all' ||
-      (selectedStatus === 'warning' && percent >= 80) ||
-      (selectedStatus === 'active' && m.status === 'active') ||
-      (selectedStatus === 'paused' && m.status === 'paused');
+      (selectedStatus === 'warning' && effectiveStatus !== 'pending' && percent >= 80) ||
+      (selectedStatus === 'active' && effectiveStatus === 'active') ||
+      (selectedStatus === 'pending' && effectiveStatus === 'pending') ||
+      (selectedStatus === 'paused' && effectiveStatus === 'paused');
 
     return matchesSearch && matchesTeam && matchesStatus;
   });
 
   const totalUsedSpace = members.reduce((acc, m) => acc + m.usedSpaceGB, 0);
   const totalAllocated = members.reduce((acc, m) => acc + m.allocatedQuotaGB, 0);
-  const activeCount = members.filter((m) => m.status === 'active').length;
+  const activeCount = members.filter((m) => getEffectiveStatus(m) === 'active').length;
 
   const { departmentId } = useDepartment();
   const { toast } = useToast();
@@ -170,6 +200,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
               <option value="all">Tất cả</option>
               <option value="warning">Cận hạn mức (&gt;80%)</option>
               <option value="active">Đang hoạt động</option>
+              <option value="pending">Chờ kích hoạt</option>
               <option value="paused">Tạm dừng</option>
             </select>
           </div>
@@ -200,6 +231,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                 </tr>
               ) : (
                 filteredMembers.map((member, index) => {
+                  const effectiveStatus = getEffectiveStatus(member);
                   const percent = member.allocatedQuotaGB > 0
                     ? Math.round((member.usedSpaceGB / member.allocatedQuotaGB) * 100)
                     : 0;
@@ -291,7 +323,15 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
 
                       {/* Status */}
                       <td className="py-3.5 px-4">
-                        {member.status === 'paused' ? (
+                        {effectiveStatus === 'pending' ? (
+                          <span
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200"
+                            title="Đã gửi thư mời qua email, chờ nhân viên kích hoạt tài khoản"
+                          >
+                            <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                            <span>Chờ kích hoạt</span>
+                          </span>
+                        ) : effectiveStatus === 'paused' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
                             Tạm dừng
                           </span>
@@ -315,14 +355,16 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                           >
                             Hạn mức
                           </button>
-                          <button
-                            onClick={() => onToggleStatus(member.id)}
-                            title={member.status === 'paused' ? 'Kích hoạt lại' : 'Tạm dừng đồng bộ'}
-                            className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
-                          >
-                            <Sliders className="w-3.5 h-3.5" />
-                          </button>
-                          {onOffboardMember && member.role !== 'Trưởng phòng' && member.status !== 'paused' && (
+                          {effectiveStatus !== 'pending' && (
+                            <button
+                              onClick={() => onToggleStatus(member.id)}
+                              title={effectiveStatus === 'paused' ? 'Kích hoạt lại' : 'Tạm dừng đồng bộ'}
+                              className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                              <Sliders className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {onOffboardMember && member.role !== 'Trưởng phòng' && effectiveStatus !== 'paused' && effectiveStatus !== 'pending' && (
                             <button
                               onClick={() => onOffboardMember(member)}
                               title="Vô hiệu hóa & Bàn giao tài sản số"
@@ -349,6 +391,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
         </h3>
         <PendingInvitationsTable
           departmentId={departmentId ?? undefined}
+          onItemsLoaded={setPendingInvitations}
           onResent={(r) => toast.success(resendToastMessage(r))}
           onCancelled={(r) => toast.success(cancelToastMessage(r))}
         />

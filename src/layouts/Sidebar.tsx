@@ -15,6 +15,7 @@ import {
   Share2,
   ClipboardCheck,
   FolderOpen,
+  Sparkles,
 } from 'lucide-react';
 import { NavItem } from '@/features/tenants/types';
 import { useAuth } from '@/context/AuthContext';
@@ -118,6 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'dashboard', label: 'Tài liệu & Upload', icon: FolderTree },
         { id: 'shared-store', label: 'Kho chung', icon: FolderOpen },
         { id: 'shared', label: 'Được chia sẻ', icon: Share2 },
+        { id: 'ai-notebook', label: 'AI Notebook', icon: Sparkles },
         { id: 'trash', label: 'Thùng rác phòng ban', icon: Trash2 },
         { id: 'tenants', label: 'Quản lý nhân viên', icon: Users },
         { id: 'storage-providers', label: 'Hạn mức & Quota', icon: HardDrive },
@@ -133,6 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
     employeeItems.push(
       { id: 'shared', label: 'Được chia sẻ', icon: Share2 },
+      { id: 'ai-notebook', label: 'AI Notebook', icon: Sparkles },
       { id: 'trash', label: 'Thùng rác', icon: Trash2 },
       { id: 'storage-providers', label: 'Dung lượng lưu trữ', icon: HardDrive },
       { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: FileText },

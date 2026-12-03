@@ -266,6 +266,18 @@ export async function getTenantDepartments(tenantId: string): Promise<Department
           adminIsActive: d.adminIsActive ?? d.AdminIsActive ?? true,
           isVacant: typeof d.isVacant === 'boolean' ? d.isVacant : (typeof d.IsVacant === 'boolean' ? d.IsVacant : false),
           isLeadPendingActivation: !!(d.isLeadPendingActivation ?? d.IsLeadPendingActivation),
+          allocations: Array.isArray(d.allocations ?? d.Allocations)
+            ? (d.allocations ?? d.Allocations).map((a: any) => ({
+                allocationId: a.allocationId || a.id,
+                storageProviderId: a.storageProviderId,
+                storageProviderName: a.storageProviderName || 'Cloud Storage',
+                storageProviderType: a.storageProviderType ?? 0,
+                grantedBytes: Number(a.grantedBytes || 0),
+                allocatedToChildrenBytes: Number(a.allocatedToChildrenBytes || 0),
+                usedBytes: Number(a.usedBytes || 0),
+                createdAt: a.createdAt,
+              }))
+            : [],
         };
       });
     }

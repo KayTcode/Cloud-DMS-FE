@@ -8,7 +8,7 @@ export interface DepartmentMember {
   usedSpaceGB: number;
   fileCount: number;
   lastActive: string;
-  status: 'active' | 'warning' | 'paused';
+  status: 'active' | 'warning' | 'paused' | 'pending';
   avatarInitials: string;
   avatarColor: string;
 }
@@ -62,7 +62,7 @@ export interface DepartmentInfo {
   growthDeltaSinceAprGB: number;
 }
 
-export type DepartmentNavTab = 'hub' | 'files' | 'trash' | 'staff' | 'logs' | 'storage' | 'settings' | 'report' | 'quota' | 'shared-store' | 'shared';
+export type DepartmentNavTab = 'hub' | 'files' | 'trash' | 'staff' | 'logs' | 'storage' | 'settings' | 'report' | 'quota' | 'shared-store' | 'shared' | 'ai-notebook';
 
 export interface DepartmentActivityLog {
   id: string;

@@ -55,9 +55,9 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
 
   if (!isOpen || !employee) return null;
 
-  // Lọc danh sách đồng nghiệp cùng phòng đang Active (loại trừ chính người bị offboard và tài khoản tạm ngưng)
+  // Lọc danh sách đồng nghiệp cùng phòng đang Active (loại trừ chính người bị offboard, tài khoản tạm ngưng và chưa kích hoạt)
   const availablePeers = departmentMembers.filter(
-    (m) => m.id !== employee.id && m.status !== 'paused'
+    (m) => m.id !== employee.id && m.status !== 'paused' && m.status !== 'pending'
   );
 
   const handleSubmit = async (e: React.FormEvent) => {

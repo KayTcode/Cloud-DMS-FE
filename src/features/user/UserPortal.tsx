@@ -10,6 +10,7 @@ import {
   SharedFilesView,
   EmployeeSharedStoreView,
 } from './views';
+import { AiNotebookView } from '@/features/ai-chat/views/AiNotebookView';
 import {
   AdjustQuotaModal,
   MoveFolderModal,
@@ -377,6 +378,8 @@ export const UserPortal: React.FC = () => {
       setActiveFilter('all');
     } else if (activeNav === 'shared-store') {
       setActiveTab('shared-store');
+    } else if (activeNav === 'ai-notebook') {
+      setActiveTab('ai-notebook');
     }
   }, [activeNav]);
 
@@ -741,6 +744,10 @@ export const UserPortal: React.FC = () => {
             onDownloadItem={handleDownloadItem}
             onShowToast={showNotification}
           />
+        )}
+
+        {activeTab === 'ai-notebook' && (
+          <AiNotebookView onShowToast={showNotification} />
         )}
 
         {activeTab === 'storage' && (

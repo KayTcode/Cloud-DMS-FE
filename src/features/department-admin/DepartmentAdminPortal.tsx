@@ -28,6 +28,7 @@ import { useTenantContext } from '@/context/TenantContext';
 import { bytesToGB, gbToBytes } from './utils/quotaUtils';
 import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
 import { DepartmentSharedFilesView } from './views/DepartmentSharedFilesView';
+import { AiNotebookView } from '@/features/ai-chat/views/AiNotebookView';
 
 const DepartmentAdminPortalContent: React.FC = () => {
   const { user } = useAuth();
@@ -52,12 +53,17 @@ const DepartmentAdminPortalContent: React.FC = () => {
   // Toast / Status notification
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
-  const showNotification = (type: 'success' | 'error' | 'info', message: string) => {
+  const showNotification = React.useCallback((type: 'success' | 'error' | 'info', message: string) => {
     setNotification({ type, message });
     setTimeout(() => {
       setNotification(null);
     }, 4000);
-  };
+  }, []);
+
+  const handleAiToast = React.useCallback(
+    (message: string, type: 'success' | 'error' | 'info' = 'info') => showNotification(type, message),
+    [showNotification],
+  );
 
   // Sync activeNav from Sidebar with activeTab
   useEffect(() => {
@@ -77,6 +83,8 @@ const DepartmentAdminPortalContent: React.FC = () => {
       setActiveTab('shared-store');
     } else if (activeNav === 'shared') {
       setActiveTab('shared');
+    } else if (activeNav === 'ai-notebook') {
+      setActiveTab('ai-notebook');
     }
   }, [activeNav]);
 
@@ -98,6 +106,8 @@ const DepartmentAdminPortalContent: React.FC = () => {
       setActiveNav('shared-store');
     } else if (tab === 'shared') {
       setActiveNav('shared');
+    } else if (tab === 'ai-notebook') {
+      setActiveNav('ai-notebook');
     }
   };
 
@@ -156,7 +166,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
       allocatedQuotaGB: bytesToGB(u.quotaBytes),
       usedSpaceGB: bytesToGB(u.usedBytes),
       fileCount: u.fileCount || (u as any).FileCount || 0,
-      lastActive: isUserActive ? 'Đang hoạt động' : 'Chờ kích hoạt',
+      lastActive: isUserActive ? 'Đang hoạt động' : 'Tạm dừng',
       status: !isUserActive ? 'paused' : (u.usagePercentage >= 90 ? 'warning' : 'active'),
       avatarInitials: initials,
       avatarColor: colors[idx % colors.length],
@@ -319,6 +329,10 @@ const DepartmentAdminPortalContent: React.FC = () => {
         {/* 7. CHỨC NĂNG 6: KHO CHUNG PHÒNG BAN */}
         {activeTab === 'shared-store' && (
           <SharedStoreView />
+        )}
+
+        {activeTab === 'ai-notebook' && (
+          <AiNotebookView onShowToast={handleAiToast} />
         )}
       </div>
 

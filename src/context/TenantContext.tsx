@@ -26,6 +26,7 @@ import {
 import { CreateDepartmentAdminPayload, Department } from '@/features/tenants/types';
 import { notificationApi, NotificationDto } from '@/features/notifications';
 import { signalRService } from '@/services/signalrService';
+import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
 
 interface TenantContextType {
   // Navigation & Tabs
@@ -86,7 +87,12 @@ interface TenantContextType {
   handleOpenCreateDepartmentUser: (deptName?: string) => void;
   handleUserCreated: (newUser: TenantUser) => Promise<void>;
   handleCreateDepartmentAdmin: (payload: CreateDepartmentAdminPayload) => Promise<boolean>;
-  handleAllocateDepartmentQuota: (departmentId: string, quotaGBOrBytes: number, isBytes?: boolean) => Promise<boolean>;
+  handleAllocateDepartmentQuota: (
+    departmentId: string,
+    quotaGBOrBytes: number,
+    isBytes?: boolean,
+    storageProviderId?: string
+  ) => Promise<boolean>;
   handleUpdateTenant: (updated: Partial<TenantInfo>) => Promise<void>;
   handleSelectNav: (nav: NavItem) => void;
 }
@@ -531,33 +537,64 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }
   };
 
-  const handleAllocateDepartmentQuota = async (departmentId: string, quotaGBOrBytes: number, isBytes = false): Promise<boolean> => {
+  const handleAllocateDepartmentQuota = async (
+    departmentId: string,
+    quotaGBOrBytes: number,
+    isBytes = false,
+    storageProviderId?: string
+  ): Promise<boolean> => {
     try {
       const quotaBytes = isBytes ? Math.round(quotaGBOrBytes) : Math.round(quotaGBOrBytes * 1024 * 1024 * 1024);
-      await allocateDepartmentQuotaApi(tenant.id, departmentId, quotaBytes);
+      const updatedQuota = await allocateDepartmentQuotaApi(tenant.id, departmentId, quotaBytes, storageProviderId);
 
       const displayGB = Number((quotaBytes / (1024 ** 3)).toFixed(1));
+      const updatedAllocations = Array.isArray(updatedQuota?.allocations)
+        ? updatedQuota.allocations.map((a: any) => ({
+            allocationId: a.allocationId || a.id,
+            storageProviderId: a.storageProviderId,
+            storageProviderName: a.storageProviderName || 'Cloud Storage',
+            storageProviderType: a.storageProviderType ?? 0,
+            grantedBytes: Number(a.grantedBytes || 0),
+            allocatedToChildrenBytes: Number(a.allocatedToChildrenBytes || 0),
+            usedBytes: Number(a.usedBytes || 0),
+            createdAt: a.createdAt,
+          }))
+        : undefined;
+
       setDepartments((prev) =>
-        prev.map((d) => (d.id === departmentId ? { ...d, allocatedStorageGB: displayGB } : d))
+        prev.map((d) =>
+          d.id === departmentId
+            ? {
+                ...d,
+                allocatedStorageGB: displayGB,
+                storageQuotaBytes: quotaBytes,
+                ...(updatedAllocations !== undefined ? { allocations: updatedAllocations } : {}),
+              }
+            : d
+        )
       );
 
       const targetDept = departments.find((d) => d.id === departmentId);
       const deptName = targetDept?.name || 'Phòng ban';
 
-      addToast('success', `Đã cập nhật Quota lưu trữ cho phòng ban ${deptName}: ${displayGB} GB thành công!`);
+      const formattedQuota = formatQuotaAuto(quotaBytes);
+      addToast('success', `Đã cập nhật Quota lưu trữ cho phòng ban ${deptName}: ${formattedQuota} thành công!`);
 
       const newEvent: TenantEvent = {
         id: `evt-${Date.now()}`,
-        text: `Điều chỉnh hạn mức lưu trữ phòng ban ${deptName} lên ${displayGB} GB`,
+        text: `Điều chỉnh hạn mức lưu trữ phòng ban ${deptName} thành ${formattedQuota}`,
         timeAgo: 'Just now',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         type: 'storage',
       };
       setEvents((prev) => [newEvent, ...prev]);
+
+      // Đồng bộ lại tenant allocations / unallocatedBytes và danh sách phòng ban mới nhất từ server
+      await refreshTenantData(tenant.id);
       return true;
     } catch (err: any) {
       console.error('[TenantContext] Lỗi khi cấp Quota cho phòng ban:', err);
-      const errMsg = err?.response?.data?.message || err?.message || 'Không thể cập nhật Quota phòng ban.';
+      const errMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Không thể cập nhật Quota phòng ban.';
       addToast('error', errMsg);
       return false;
     }

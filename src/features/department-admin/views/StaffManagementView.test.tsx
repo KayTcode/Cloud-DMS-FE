@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { StaffManagementView } from './StaffManagementView';
 import { DepartmentMember, DepartmentInfo } from '../types';
 
@@ -12,8 +12,15 @@ vi.mock('@/hooks/useToast', () => ({
   useToast: () => ({ toast: { success: vi.fn(), error: vi.fn() } }),
 }));
 
+const mockPendingItems: Array<{ userId: string; email: string }> = [];
+
 vi.mock('@/features/invitations', () => ({
-  PendingInvitationsTable: () => <div data-testid="pending-invitations" />,
+  PendingInvitationsTable: ({ onItemsLoaded }: { onItemsLoaded?: (items: any[]) => void }) => {
+    useEffect(() => {
+      onItemsLoaded?.(mockPendingItems);
+    }, [onItemsLoaded]);
+    return <div data-testid="pending-invitations" />;
+  },
   resendToastMessage: vi.fn(),
   cancelToastMessage: vi.fn(),
 }));
@@ -115,5 +122,68 @@ describe('StaffManagementView - Offboard action button visibility', () => {
     const leadRow = screen.getByText('Lead User').closest('tr');
     expect(leadRow).not.toBeNull();
     expect(leadRow?.querySelector('button[title="Vô hiệu hóa & Bàn giao tài sản số"]')).toBeNull();
+  });
+
+  it('renders "Chờ kích hoạt" and hides toggle/offboard actions for pending employees', () => {
+    const pendingMember: DepartmentMember = {
+      ...activeMember,
+      id: 'emp-pending',
+      name: 'Nguyen Huy',
+      email: 'huybat2004@gmail.com',
+      status: 'pending',
+    };
+
+    render(
+      <StaffManagementView
+        members={[activeMember, pendingMember]}
+        department={mockDepartment}
+        onEditQuota={vi.fn()}
+        onAddMember={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOffboardMember={vi.fn()}
+        searchFilter=""
+        onSearchChange={vi.fn()}
+      />
+    );
+
+    const pendingRow = screen.getByText('Nguyen Huy').closest('tr');
+    expect(pendingRow).not.toBeNull();
+    expect(within(pendingRow!).getByText('Chờ kích hoạt')).toBeInTheDocument();
+    expect(within(pendingRow!).queryByText('Hoạt động')).toBeNull();
+    expect(pendingRow?.querySelector('button[title="Vô hiệu hóa & Bàn giao tài sản số"]')).toBeNull();
+    expect(pendingRow?.querySelector('button[title="Tạm dừng đồng bộ"]')).toBeNull();
+  });
+
+  it('syncs "Chờ kích hoạt" status from PendingInvitationsTable even if member.status was active', () => {
+    mockPendingItems.length = 0;
+    mockPendingItems.push({ userId: 'emp-invited', email: 'invited@example.com' });
+
+    const invitedMember: DepartmentMember = {
+      ...activeMember,
+      id: 'emp-invited',
+      name: 'Invited Employee',
+      email: 'invited@example.com',
+      status: 'active',
+    };
+
+    render(
+      <StaffManagementView
+        members={[activeMember, invitedMember]}
+        department={mockDepartment}
+        onEditQuota={vi.fn()}
+        onAddMember={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOffboardMember={vi.fn()}
+        searchFilter=""
+        onSearchChange={vi.fn()}
+      />
+    );
+
+    const invitedRow = screen.getByText('Invited Employee').closest('tr');
+    expect(invitedRow).not.toBeNull();
+    expect(within(invitedRow!).getByText('Chờ kích hoạt')).toBeInTheDocument();
+    expect(within(invitedRow!).queryByText('Hoạt động')).toBeNull();
+
+    mockPendingItems.length = 0;
   });
 });
