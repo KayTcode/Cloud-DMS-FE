@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ArrowLeft,
   Building2,
@@ -43,18 +43,19 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
   const [transferTarget, setTransferTarget] = useState<DepartmentMember | null>(null);
   const [memberSearch, setMemberSearch] = useState<string>('');
   const [isReplaceModalOpen, setIsReplaceModalOpen] = useState<boolean>(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = (type: 'success' | 'error' | 'info', message: string) => {
     setToast({ type, message });
     setTimeout(() => setToast(null), 4000);
   };
 
-  const loadDetail = useCallback(async () => {
+  const loadDetail = useCallback(async (search?: string) => {
     if (!tenantId || !departmentId) return;
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getDepartmentDetail(tenantId, departmentId);
+      const data = await getDepartmentDetail(tenantId, departmentId, search);
       if (data) {
         setDetail(data);
       } else {
@@ -72,17 +73,15 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
     loadDetail();
   }, [loadDetail]);
 
-  const filteredEmployees = useMemo(() => {
-    if (!detail?.employees) return [];
-    if (!memberSearch.trim()) return detail.employees;
-    const q = memberSearch.toLowerCase();
-    return detail.employees.filter(
-      (e) =>
-        e.fullName.toLowerCase().includes(q) ||
-        e.email.toLowerCase().includes(q) ||
-        (e.phoneNumber && e.phoneNumber.toLowerCase().includes(q))
-    );
-  }, [detail?.employees, memberSearch]);
+  const handleSearchChange = (value: string) => {
+    setMemberSearch(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      loadDetail(value.trim() || undefined);
+    }, 400);
+  };
+
+  const filteredEmployees = detail?.employees ?? [];
 
   if (isLoading) {
     return (
@@ -305,7 +304,7 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
             <input
               type="text"
               value={memberSearch}
-              onChange={(e) => setMemberSearch(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Tìm theo tên, email..."
               className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200/80 rounded-full text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
             />

@@ -6,9 +6,17 @@ export type QuotaRequestStatus =
   | 'Cancelled';
 
 export type QuotaHistoryEventType =
+  | 'Created'
+  | 'Cancelled'
+  | 'Approved'
+  | 'PartiallyApproved'
+  | 'Rejected'
   | 'InitialGrant'
-  | 'RequestApproved'
   | 'TemporaryExpired'
+  | 'Escalated'
+  | 'ManualAdjusted'
+  // Alias tương thích ngược
+  | 'RequestApproved'
   | 'ManualAdjust';
 
 export interface QuotaRequestDto {
@@ -18,7 +26,7 @@ export interface QuotaRequestDto {
   requesterEmail: string;
   requesterRole?: string;
   approverId: string;
-  approverName: string;
+  approverName?: string | null;
   quotaType: string;
   currentQuotaBytes: number | null;
   requestedAdditionalBytes: number;
@@ -45,12 +53,13 @@ export interface QuotaHistoryDto {
   id: string;
   accountId: string;
   accountEmail: string;
-  accountName: string;
+  accountFullName?: string;
+  accountName?: string;
   quotaRequestId?: string | null;
-  eventType: QuotaHistoryEventType;
+  eventType: QuotaHistoryEventType | number;
   oldQuotaBytes: number;
   newQuotaBytes: number;
-  deltaBytes: number;
+  deltaBytes?: number;
   note?: string | null;
   occurredAt: string;
 }
@@ -95,4 +104,9 @@ export interface GetQuotaHistoryFilter {
 export interface DecideQuotaRequestPayload {
   approvedAdditionalBytes: number;
   storageProviderId?: string;
+}
+
+export interface UpdateQuotaRequestPayload {
+  requestedAdditionalBytes: number;
+  reason: string;
 }

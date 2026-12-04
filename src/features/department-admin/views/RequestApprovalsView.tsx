@@ -1,3 +1,6 @@
+/**
+ * @deprecated Legacy mock-only component. Use {@link DepartmentQuotaView} and `PendingQuotaTable` instead.
+ */
 import React, { useState } from 'react';
 import {
   CheckCircle2,

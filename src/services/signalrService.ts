@@ -50,6 +50,8 @@ class SignalRNotificationService {
             type: raw.type || 'General',
             isRead: false,
             createdAt: raw.createdAt || new Date().toISOString(),
+            relatedQuotaRequestId: raw.relatedQuotaRequestId ?? null,
+            relatedFileId: raw.relatedFileId ?? null,
           };
 
           this.listeners.forEach((callback) => {

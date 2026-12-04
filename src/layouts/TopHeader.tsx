@@ -22,7 +22,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   title,
   onToggleMobileMenu,
   onOpenNotifications,
-  notificationCount = 1,
+  notificationCount = 0,
 }) => {
   const { user } = useAuth();
   const isSysAdmin = user?.role === 'SystemAdmin';

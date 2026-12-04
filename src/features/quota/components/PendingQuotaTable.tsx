@@ -13,6 +13,7 @@ import {
 import { quotaApi } from '../api/quotaApi';
 import { PendingQuotaRequestDto, QuotaRequestDto } from '../types/quota.types';
 import { DecideQuotaModal } from './DecideQuotaModal';
+import { useOptionalTenantContext } from '@/context/TenantContext';
 
 interface PendingQuotaTableProps {
   onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
@@ -29,10 +30,22 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
   onDecisionSuccess,
   onRequestTopUp,
 }) => {
+  const tenantCtx = useOptionalTenantContext();
   const [requests, setRequests] = useState<PendingQuotaRequestDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedRequest, setSelectedRequest] = useState<PendingQuotaRequestDto | null>(null);
   const [isDecideModalOpen, setIsDecideModalOpen] = useState<boolean>(false);
+
+  const onShowToastRef = React.useRef(onShowToast);
+  useEffect(() => { onShowToastRef.current = onShowToast; });
+
+  const notify = useCallback((message: string, type: 'success' | 'error' | 'info') => {
+    if (onShowToastRef.current) {
+      onShowToastRef.current(message, type);
+    } else {
+      tenantCtx?.addToast?.(type, message);
+    }
+  }, [tenantCtx]);
 
   const fetchPending = useCallback(async () => {
     try {
@@ -42,15 +55,15 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
       onCountChange?.(data.length);
     } catch (err: any) {
       console.error('Lỗi nạp danh sách yêu cầu chờ duyệt:', err);
-      onShowToast?.('Không thể nạp danh sách yêu cầu chờ duyệt.', 'error');
+      notify('Không thể nạp danh sách yêu cầu chờ duyệt.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [onShowToast, onCountChange]);
+  }, [notify, onCountChange]);
 
   useEffect(() => {
     fetchPending();
-  }, [fetchPending]);
+  }, [fetchPending, tenantCtx?.quotaRefreshVersion]);
 
   const handleOpenDecide = (req: PendingQuotaRequestDto) => {
     setSelectedRequest(req);
@@ -58,10 +71,11 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
   };
 
   const handleDecideSuccess = (_updated: QuotaRequestDto, message: string) => {
-    onShowToast?.(message, 'success');
+    notify(message, 'success');
     onDecisionSuccess?.();
     fetchPending();
-    onDecisionSuccess?.();
+    tenantCtx?.refreshPendingQuotaCount?.();
+    tenantCtx?.bumpQuotaRefreshVersion?.();
   };
 
   return (

@@ -64,7 +64,10 @@ export const API_ENDPOINTS = {
   },
   QUOTA: {
     REQUESTS: '/quota/requests',
+    MY_REQUESTS: '/quota/requests/my-requests',
+    UPDATE: (id: string) => `/quota/requests/${id}`,
     CANCEL: (id: string) => `/quota/requests/${id}/cancel`,
+    MY_PENDING: '/quota/requests/my-pending',
     PENDING_FOR_ME: '/quota/requests/pending-for-me',
     DECIDE: (id: string) => `/quota/requests/${id}/decide`,
     REJECT: (id: string) => `/quota/requests/${id}/reject`,

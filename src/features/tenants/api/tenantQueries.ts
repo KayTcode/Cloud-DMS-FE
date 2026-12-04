@@ -339,9 +339,10 @@ export async function getTenantEvents(tenantId: string): Promise<TenantEvent[]> 
  * Query: Lấy chi tiết phòng ban của Tenant (kèm thông tin Trưởng phòng và danh sách nhân sự)
  * Khớp BE: GetDepartmentDetailQuery -> GET /api/tenant/{tenantId}/departments/{departmentId}
  */
-export async function getDepartmentDetail(tenantId: string, departmentId: string): Promise<DepartmentDetail | null> {
+export async function getDepartmentDetail(tenantId: string, departmentId: string, searchTerm?: string): Promise<DepartmentDetail | null> {
   try {
-    const res: any = await apiClient.get(API_ENDPOINTS.TENANTS.DEPARTMENT_DETAIL(tenantId, departmentId));
+    const params = searchTerm?.trim() ? { searchTerm: searchTerm.trim() } : undefined;
+    const res: any = await apiClient.get(API_ENDPOINTS.TENANTS.DEPARTMENT_DETAIL(tenantId, departmentId), { params });
     const data = res?.value || res?.data || res;
     if (data && data.id) {
       return data;

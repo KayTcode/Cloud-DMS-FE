@@ -27,11 +27,21 @@ import { useAuth } from '@/context/AuthContext';
 import { useTenantContext } from '@/context/TenantContext';
 import { bytesToGB, gbToBytes } from './utils/quotaUtils';
 import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
+import { PendingQuotaBanner } from '@/features/quota';
 import { DepartmentSharedFilesView } from './views/DepartmentSharedFilesView';
 
 const DepartmentAdminPortalContent: React.FC = () => {
   const { user } = useAuth();
-  const { activeNav, setActiveNav, searchQuery, setSearchQuery, tenant } = useTenantContext();
+  const {
+    activeNav,
+    setActiveNav,
+    searchQuery,
+    setSearchQuery,
+    tenant,
+    addToast,
+    pendingQuotaCount = 0,
+    quotaRefreshVersion = 0,
+  } = useTenantContext();
   const {
     hasDepartment,
     summary,
@@ -53,11 +63,21 @@ const DepartmentAdminPortalContent: React.FC = () => {
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
   const showNotification = (type: 'success' | 'error' | 'info', message: string) => {
+    if (addToast) {
+      addToast(type, message);
+      return;
+    }
     setNotification({ type, message });
     setTimeout(() => {
       setNotification(null);
     }, 4000);
   };
+
+  useEffect(() => {
+    if (quotaRefreshVersion > 0) {
+      refreshData?.();
+    }
+  }, [quotaRefreshVersion, refreshData]);
 
   // Sync activeNav from Sidebar with activeTab
   useEffect(() => {
@@ -269,17 +289,25 @@ const DepartmentAdminPortalContent: React.FC = () => {
 
         {/* 3. CHỨC NĂNG 2: QUẢN LÝ NHÂN SỰ PHÒNG BAN */}
         {activeTab === 'staff' && (
-          <StaffManagementView
-            members={members}
-            department={departmentInfo}
-            onEditQuota={(m) => setSelectedMemberForQuota(m)}
-            onAddMember={() => setIsAddMemberOpen(true)}
-            onToggleStatus={() => { }}
-            onOffboardMember={(m) => setSelectedMemberForOffboard(m)}
-            searchFilter={searchQuery}
-            onSearchChange={setSearchQuery}
-            onBackToHub={() => handleNavigateTab('hub')}
-          />
+          <div className="space-y-4">
+            <PendingQuotaBanner
+              count={pendingQuotaCount}
+              title={`Có ${pendingQuotaCount} yêu cầu xin thêm dung lượng từ nhân viên đang chờ duyệt`}
+              description="Chuyển sang màn hình Hạn mức & Quota để phê duyệt hoặc từ chối yêu cầu."
+              onAction={() => handleNavigateTab('quota')}
+            />
+            <StaffManagementView
+              members={members}
+              department={departmentInfo}
+              onEditQuota={(m) => setSelectedMemberForQuota(m)}
+              onAddMember={() => setIsAddMemberOpen(true)}
+              onToggleStatus={() => { }}
+              onOffboardMember={(m) => setSelectedMemberForOffboard(m)}
+              searchFilter={searchQuery}
+              onSearchChange={setSearchQuery}
+              onBackToHub={() => handleNavigateTab('hub')}
+            />
+          </div>
         )}
 
         {/* 4. CHỨC NĂNG 3: NHẬT KÝ HOẠT ĐỘNG NHÂN VIÊN */}

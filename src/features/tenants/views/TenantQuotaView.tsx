@@ -1,22 +1,8 @@
 import React, { useState } from 'react';
-import {
-  ArrowLeft,
-  Database,
-  HardDrive,
-  PlusCircle,
-  ShieldCheck,
-  Building2,
-  CheckCircle2,
-  Sparkles,
-  Info,
-  Layers,
-} from 'lucide-react';
+import { ArrowLeft, Database, HardDrive, PlusCircle, ShieldCheck, Building2, CheckCircle2, Sparkles, Info, Layers } from 'lucide-react';
 import { TenantInfo } from '../types';
 import { useTenantContext } from '@/context/TenantContext';
-import {
-  PendingQuotaTable,
-  RequestQuotaModal,
-} from '@/features/quota';
+import { PendingQuotaTable, MyQuotaRequestsPanel, RequestQuotaModal } from '@/features/quota';
 import { DepartmentQuotaHistoryTable, DepartmentExpiringFilesTable } from '../components';
 
 interface TenantQuotaViewProps {
@@ -24,14 +10,11 @@ interface TenantQuotaViewProps {
   onBackToOverview: () => void;
 }
 
-export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
-  tenant,
-  onBackToOverview,
-}) => {
+export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBackToOverview }) => {
   const { addToast, refreshTenantData, departments } = useTenantContext();
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [topUpBytes, setTopUpBytes] = useState<number | undefined>(undefined);
-  const [activeSubTab, setActiveSubTab] = useState<'pending' | 'history' | 'expiring'>('pending');
+  const [activeSubTab, setActiveSubTab] = useState<'pending' | 'history' | 'expiring' | 'my_requests'>('pending');
 
   const formatBytesToGB = (bytes?: number) => {
     if (!bytes || bytes <= 0) return 0;
@@ -75,9 +58,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
           </button>
           <div>
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Quản lý Hạn mức Quota & Phê duyệt
-              </h2>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Quản lý Hạn mức Quota & Phê duyệt</h2>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
                 Tenant Admin
               </span>
@@ -91,7 +72,10 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
         {/* Nút gửi yêu cầu tăng Quota Tenant lên SystemAdmin */}
         <div className="flex items-center gap-3">
           <button
-            onClick={() => { setTopUpBytes(undefined); setIsRequestModalOpen(true); }}
+            onClick={() => {
+              setTopUpBytes(undefined);
+              setIsRequestModalOpen(true);
+            }}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow-sm transition-all cursor-pointer"
           >
             <PlusCircle className="w-4 h-4 stroke-[2.5]" />
@@ -111,8 +95,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
             </div>
           </div>
           <p className="text-2xl font-extrabold text-slate-900">
-            {totalQuotaGB}{' '}
-            <span className="text-xs font-semibold text-slate-500">GB</span>
+            {totalQuotaGB} <span className="text-xs font-semibold text-slate-500">GB</span>
           </p>
           <div className="mt-2 text-[11px] text-slate-500 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-blue-500" />
@@ -129,15 +112,11 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
             </div>
           </div>
           <p className="text-2xl font-extrabold text-slate-900">
-            {allocatedToDeptsGB}{' '}
-            <span className="text-xs font-semibold text-slate-500">GB</span>
+            {allocatedToDeptsGB} <span className="text-xs font-semibold text-slate-500">GB</span>
             <span className="text-xs font-semibold text-slate-400 ml-2">({percentAllocated}%)</span>
           </p>
           <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-indigo-600"
-              style={{ width: `${percentAllocated}%` }}
-            />
+            <div className="h-full rounded-full bg-indigo-600" style={{ width: `${percentAllocated}%` }} />
           </div>
         </div>
 
@@ -150,15 +129,12 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
             </div>
           </div>
           <p className="text-2xl font-extrabold text-slate-900">
-            {usedStorageGB}{' '}
-            <span className="text-xs font-semibold text-slate-500">GB</span>
+            {usedStorageGB} <span className="text-xs font-semibold text-slate-500">GB</span>
             <span className="text-xs font-semibold text-slate-400 ml-2">({percentUsed}%)</span>
           </p>
           <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
             <div
-              className={`h-full rounded-full ${
-                percentUsed > 85 ? 'bg-rose-500' : percentUsed > 60 ? 'bg-amber-500' : 'bg-purple-600'
-              }`}
+              className={`h-full rounded-full ${percentUsed > 85 ? 'bg-rose-500' : percentUsed > 60 ? 'bg-amber-500' : 'bg-purple-600'}`}
               style={{ width: `${percentUsed}%` }}
             />
           </div>
@@ -173,8 +149,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
             </div>
           </div>
           <p className="text-2xl font-extrabold text-emerald-600">
-            {availablePoolGB}{' '}
-            <span className="text-xs font-semibold text-slate-500">GB</span>
+            {availablePoolGB} <span className="text-xs font-semibold text-slate-500">GB</span>
           </p>
           <div className="mt-2 text-[11px] text-slate-500 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -192,13 +167,9 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                  Nguồn Lưu Trữ Doanh Nghiệp (Drive Storage Pools)
-                </h3>
+                <h3 className="text-sm font-bold text-slate-900 tracking-tight">Nguồn Lưu Trữ Doanh Nghiệp (Drive Storage Pools)</h3>
                 {tenant.allocations && tenant.allocations.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
-                    {tenant.allocations.length} Drive
-                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">{tenant.allocations.length} Drive</span>
                 )}
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
@@ -212,11 +183,12 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
           </div>
         </div>
 
-        {(!tenant.allocations || tenant.allocations.length === 0) ? (
+        {!tenant.allocations || tenant.allocations.length === 0 ? (
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-center gap-2.5">
             <Info className="w-4 h-4 text-blue-600 shrink-0" />
             <span>
-              Tenant hiện đang sử dụng Cloud Provider chính: <strong>{tenant.storageProviderName || 'Google Drive Primary'}</strong> (Tổng {totalQuotaGB} GB).
+              Tenant hiện đang sử dụng Cloud Provider chính: <strong>{tenant.storageProviderName || 'Google Drive Primary'}</strong> (Tổng{' '}
+              {totalQuotaGB} GB).
             </span>
           </div>
         ) : (
@@ -235,14 +207,22 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
                   {/* Top info */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 truncate">
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        isGoogle
-                          ? 'bg-amber-50 text-amber-600 border border-amber-200/60'
-                          : isOneDrive
-                          ? 'bg-sky-50 text-sky-600 border border-sky-200/60'
-                          : 'bg-indigo-50 text-indigo-600 border border-indigo-200/60'
-                      }`}>
-                        {isGoogle ? <HardDrive className="w-4.5 h-4.5" /> : isOneDrive ? <Database className="w-4.5 h-4.5" /> : <Layers className="w-4.5 h-4.5" />}
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isGoogle
+                            ? 'bg-amber-50 text-amber-600 border border-amber-200/60'
+                            : isOneDrive
+                              ? 'bg-sky-50 text-sky-600 border border-sky-200/60'
+                              : 'bg-indigo-50 text-indigo-600 border border-indigo-200/60'
+                        }`}
+                      >
+                        {isGoogle ? (
+                          <HardDrive className="w-4.5 h-4.5" />
+                        ) : isOneDrive ? (
+                          <Database className="w-4.5 h-4.5" />
+                        ) : (
+                          <Layers className="w-4.5 h-4.5" />
+                        )}
                       </div>
                       <div className="truncate">
                         <span className="font-bold text-xs text-slate-800 block truncate" title={alloc.storageProviderName}>
@@ -254,9 +234,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="text-sm font-extrabold text-slate-900 font-mono">
-                        {formatBytesDetail(alloc.grantedBytes)}
-                      </span>
+                      <span className="text-sm font-extrabold text-slate-900 font-mono">{formatBytesDetail(alloc.grantedBytes)}</span>
                     </div>
                   </div>
 
@@ -270,7 +248,9 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
                       />
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono pt-0.5">
-                      <span>Đã cấp PB: <strong className="text-slate-700">{pAlloc}%</strong></span>
+                      <span>
+                        Đã cấp PB: <strong className="text-slate-700">{pAlloc}%</strong>
+                      </span>
                       <span className="text-emerald-600 font-semibold">Khả dụng: {formatBytesDetail(freeBytes)}</span>
                     </div>
                   </div>
@@ -299,9 +279,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
           <button
             onClick={() => setActiveSubTab('pending')}
             className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${
-              activeSubTab === 'pending'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-slate-500 hover:text-slate-800'
+              activeSubTab === 'pending' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <span>Yêu cầu chờ phê duyệt</span>
@@ -309,22 +287,19 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
           <button
             onClick={() => setActiveSubTab('history')}
             className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${
-              activeSubTab === 'history'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-slate-500 hover:text-slate-800'
+              activeSubTab === 'history' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <span>Lịch sử cấp phát Quota</span>
           </button>
+
           <button
-            onClick={() => setActiveSubTab('expiring')}
+            onClick={() => setActiveSubTab('my_requests')}
             className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${
-              activeSubTab === 'expiring'
-                ? 'text-rose-600 border-b-2 border-rose-600'
-                : 'text-slate-500 hover:text-slate-800'
+              activeSubTab === 'my_requests' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            <span>Tệp sắp hết hạn các phòng</span>
+            <span>Yêu cầu tôi đã gửi</span>
           </button>
         </div>
 
@@ -333,28 +308,31 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 <Info className="w-4 h-4 text-blue-600" />
-                <span>
-                  Tenant Admin phê duyệt yêu cầu từ Trưởng phòng hoặc nhân viên. Yêu cầu quá hạn 7 ngày sẽ hiển thị cờ cảnh báo.
-                </span>
+                <span>Tenant Admin phê duyệt yêu cầu từ Trưởng phòng hoặc nhân viên. Yêu cầu quá hạn 7 ngày sẽ hiển thị cờ cảnh báo.</span>
               </div>
             </div>
             <PendingQuotaTable
-              onRequestTopUp={(bytes) => { setTopUpBytes(bytes); setIsRequestModalOpen(true); }}
+              onShowToast={(msg, type) => addToast(type, msg)}
+              onRequestTopUp={(bytes) => {
+                setTopUpBytes(bytes);
+                setIsRequestModalOpen(true);
+              }}
               onDecisionSuccess={() => {
-                addToast('success', 'Đã ghi nhận quyết định phê duyệt thành công.');
                 refreshTenantData(tenant.id);
               }}
             />
           </div>
         ) : activeSubTab === 'history' ? (
           <DepartmentQuotaHistoryTable tenantId={tenant.id} onShowToast={(msg, type) => addToast(type === 'info' ? 'success' : type, msg)} />
-        ) : (
+        ) : activeSubTab === 'expiring' ? (
           <DepartmentExpiringFilesTable
             tenantId={tenant.id}
             departments={departments}
             onShowToast={(msg, type) => addToast(type === 'info' ? 'success' : type, msg)}
             onQuotaChanged={() => refreshTenantData(tenant.id)}
           />
+        ) : (
+          <MyQuotaRequestsPanel onShowToast={(msg, type) => addToast(type, msg)} onMutateSuccess={() => refreshTenantData(tenant.id)} />
         )}
       </div>
 

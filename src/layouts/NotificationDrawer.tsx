@@ -11,6 +11,9 @@ import {
   CheckCheck,
   Clock,
   Trash2,
+  TrendingUp,
+  TrendingDown,
+  UserCheck,
 } from 'lucide-react';
 import { NotificationDto, NotificationType } from '@/features/notifications';
 import { formatRelativeTime } from '@/utils/dateUtils';
@@ -23,8 +26,17 @@ interface NotificationDrawerProps {
   hasMore: boolean;
   onLoadMore: () => void;
   onItemClick: (id: string) => void;
+  onNavigate?: (notif: NotificationDto) => void;
   onMarkAllRead: () => void;
 }
+
+const isQuotaNotification = (n: NotificationDto): boolean =>
+  n.type === 'QuotaRequest' ||
+  n.type === 'QuotaIncreased' ||
+  n.type === 'QuotaDecreased' ||
+  n.type === 'QuotaLocked' ||
+  n.type === 'QuotaUnlocked' ||
+  Boolean(n.relatedQuotaRequestId);
 
 function NotificationIconBadge({ type }: { type: NotificationType }) {
   switch (type) {
@@ -44,6 +56,24 @@ function NotificationIconBadge({ type }: { type: NotificationType }) {
       return (
         <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
           <HardDrive className="w-4 h-4" />
+        </div>
+      );
+    case 'QuotaIncreased':
+      return (
+        <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+          <TrendingUp className="w-4 h-4" />
+        </div>
+      );
+    case 'QuotaDecreased':
+      return (
+        <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+          <TrendingDown className="w-4 h-4" />
+        </div>
+      );
+    case 'HandoverReceived':
+      return (
+        <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+          <UserCheck className="w-4 h-4" />
         </div>
       );
     case 'StorageProviderAlert':
@@ -82,6 +112,12 @@ function getNotificationTag(type: NotificationType): { label: string; className:
       return { label: 'Mở Khóa Quota', className: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
     case 'QuotaRequest':
       return { label: 'Yêu Cầu Quota', className: 'text-amber-700 bg-amber-50 border-amber-200' };
+    case 'QuotaIncreased':
+      return { label: 'Tăng Quota', className: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
+    case 'QuotaDecreased':
+      return { label: 'Giảm Quota', className: 'text-amber-700 bg-amber-50 border-amber-200' };
+    case 'HandoverReceived':
+      return { label: 'Bàn Giao Quyền', className: 'text-indigo-700 bg-indigo-50 border-indigo-200' };
     case 'StorageProviderAlert':
       return { label: 'Cảnh Báo Lưu Trữ', className: 'text-amber-700 bg-amber-50 border-amber-200' };
     case 'FileExpiring':
@@ -102,15 +138,20 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   hasMore,
   onLoadMore,
   onItemClick,
+  onNavigate,
   onMarkAllRead,
 }) => {
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'quota'>('all');
 
   const unreadCount = useMemo(() => items.filter((n) => !n.isRead).length, [items]);
+  const quotaCount = useMemo(() => items.filter((n) => isQuotaNotification(n)).length, [items]);
 
   const filteredItems = useMemo(() => {
     if (filter === 'unread') {
       return items.filter((n) => !n.isRead);
+    }
+    if (filter === 'quota') {
+      return items.filter((n) => isQuotaNotification(n));
     }
     return items;
   }, [items, filter]);
@@ -159,7 +200,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
         </div>
 
         {/* Filter Chips */}
-        <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2">
+        <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setFilter('all')}
@@ -182,6 +223,17 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           >
             Chưa đọc ({unreadCount})
           </button>
+          <button
+            type="button"
+            onClick={() => setFilter('quota')}
+            className={`px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              filter === 'quota'
+                ? 'bg-blue-600 text-white shadow-2xs'
+                : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            Quota &amp; Duyệt ({quotaCount})
+          </button>
         </div>
 
         {/* List Content */}
@@ -192,12 +244,18 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 <BellOff className="w-6 h-6" />
               </div>
               <h4 className="text-sm font-semibold text-slate-700">
-                {filter === 'unread' ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo nào'}
+                {filter === 'unread'
+                  ? 'Không có thông báo chưa đọc'
+                  : filter === 'quota'
+                    ? 'Chưa có thông báo quota nào'
+                    : 'Chưa có thông báo nào'}
               </h4>
               <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
                 {filter === 'unread'
                   ? 'Bạn đã xem hết các thông báo mới.'
-                  : 'Bạn đã cập nhật hết mọi tin tức và hoạt động gần đây.'}
+                  : filter === 'quota'
+                    ? 'Các thông báo tăng/giảm dung lượng hoặc duyệt quota sẽ xuất hiện ở đây.'
+                    : 'Bạn đã cập nhật hết mọi tin tức và hoạt động gần đây.'}
               </p>
             </div>
           )}
@@ -208,7 +266,10 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
             return (
               <div
                 key={n.id}
-                onClick={() => !n.isRead && onItemClick(n.id)}
+                onClick={() => {
+                  if (!n.isRead) onItemClick(n.id);
+                  onNavigate?.(n);
+                }}
                 className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
                   n.isRead
                     ? 'border-slate-200/80 bg-white hover:bg-slate-50/80 text-slate-600'

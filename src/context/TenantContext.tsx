@@ -25,6 +25,8 @@ import {
 } from '@/features/tenants/api';
 import { CreateDepartmentAdminPayload, Department } from '@/features/tenants/types';
 import { notificationApi, NotificationDto } from '@/features/notifications';
+import { quotaApi } from '@/features/quota/api/quotaApi';
+import { departmentApi } from '@/features/department-admin/api/departmentApi';
 import { signalRService } from '@/services/signalrService';
 
 interface TenantContextType {
@@ -73,9 +75,20 @@ interface TenantContextType {
   refreshTenantData: (targetIdOverride?: string) => Promise<void>;
   setCurrentTenantId: (id: string, initialMeta?: Partial<TenantInfo>) => void;
 
+  // Quota Notifications & Badge
+  pendingQuotaCount: number;
+  refreshPendingQuotaCount: () => Promise<void>;
+  quotaRefreshVersion: number;
+  bumpQuotaRefreshVersion: () => void;
+  navigateFromNotification: (notif: NotificationDto) => boolean;
+
   // Toasts
   toasts: ToastMessage[];
-  addToast: (type: 'success' | 'warning' | 'info' | 'error', message: string) => void;
+  addToast: (
+    type: 'success' | 'warning' | 'info' | 'error',
+    message: string,
+    options?: { actionLabel?: string; onAction?: () => void; durationMs?: number }
+  ) => void;
   handleDismissToast: (id: string) => void;
 
   // Actions
@@ -193,13 +206,28 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [isImpersonateModalOpen, setIsImpersonateModalOpen] = useState(false);
   const [isImpersonating, setIsImpersonating] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [pendingQuotaCount, setPendingQuotaCount] = useState(0);
+  const [quotaRefreshVersion, setQuotaRefreshVersion] = useState(0);
 
-  const addToast = useCallback((type: 'success' | 'warning' | 'info' | 'error', message: string) => {
+  const addToast = useCallback((
+    type: 'success' | 'warning' | 'info' | 'error',
+    message: string,
+    options?: { actionLabel?: string; onAction?: () => void; durationMs?: number }
+  ) => {
     const id = `${Date.now()}-${Math.random()}`;
-    setToasts((prev) => [...prev, { id, type, message }]);
+    setToasts((prev) => [
+      ...prev,
+      {
+        id,
+        type,
+        message,
+        actionLabel: options?.actionLabel,
+        onAction: options?.onAction,
+      },
+    ]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+    }, options?.durationMs ?? 4000);
   }, []);
 
   const handleDismissToast = useCallback((id: string) => {
@@ -485,7 +513,18 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
   const handleCreateDepartmentAdmin = async (payload: CreateDepartmentAdminPayload): Promise<boolean> => {
     try {
-      const createdAdmin = await createDepartmentAdminApi(tenant.id, payload);
+      const { additionalAllocations, ...createPayload } = payload;
+      const createdAdmin = await createDepartmentAdminApi(tenant.id, createPayload);
+
+      // Nếu có additional allocations và đủ context (departmentId + userId), cố gắng cộng thêm bytes
+      if (additionalAllocations?.length && payload.departmentId && createdAdmin.id) {
+        const totalAdditionalBytes = additionalAllocations.reduce((sum, a) => sum + a.quotaBytes, 0);
+        if (totalAdditionalBytes > 0) {
+          await Promise.allSettled([
+            departmentApi.allocateUserQuota(payload.departmentId, createdAdmin.id, totalAdditionalBytes),
+          ]);
+        }
+      }
 
       // Update Users list
       setUsers((prev) => [createdAdmin, ...prev]);
@@ -569,7 +608,7 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     addToast('success', 'Đã lưu cấu hình Tenant thành công!');
   };
 
-  const handleSelectNav = (nav: NavItem) => {
+  const handleSelectNav = useCallback((nav: NavItem) => {
     setActiveNav(nav);
     if (authUser?.role === 'TenantAdmin') {
       switch (nav) {
@@ -582,6 +621,9 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         case 'tenants':
           setActiveTab('departments');
           break;
+        case 'quota-requests':
+          setActiveTab('quota');
+          break;
         case 'audit-logs':
           setActiveTab('activity');
           break;
@@ -590,16 +632,85 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
           break;
       }
     }
-  };
+  }, [authUser?.role]);
+
+  const bumpQuotaRefreshVersion = useCallback(() => {
+    setQuotaRefreshVersion((v) => v + 1);
+  }, []);
+
+  const refreshPendingQuotaCount = useCallback(async () => {
+    const role = authUser?.role;
+    if (role !== 'SystemAdmin' && role !== 'TenantAdmin' && role !== 'DepartmentAdmin') {
+      setPendingQuotaCount(0);
+      return;
+    }
+    try {
+      const items = await quotaApi.getPendingForMe();
+      setPendingQuotaCount(items.length);
+    } catch {
+      // Giữ nguyên số hiện tại nếu lỗi mạng hoặc feature bị tắt
+    }
+  }, [authUser?.role]);
+
+  const navigateFromNotification = useCallback((notif: NotificationDto): boolean => {
+    const role = authUser?.role;
+    if (!role) return false;
+
+    const isQuotaType =
+      notif.type === 'QuotaRequest' ||
+      notif.type === 'QuotaIncreased' ||
+      notif.type === 'QuotaDecreased' ||
+      notif.type === 'QuotaLocked' ||
+      notif.type === 'QuotaUnlocked' ||
+      Boolean(notif.relatedQuotaRequestId);
+
+    if (isQuotaType) {
+      if (role === 'SystemAdmin') {
+        handleSelectNav('quota-requests');
+        return true;
+      }
+      if (role === 'TenantAdmin') {
+        handleSelectNav('quota-requests');
+        return true;
+      }
+      if (role === 'DepartmentAdmin' || role === 'Employee' || role === 'User') {
+        handleSelectNav('storage-providers');
+        return true;
+      }
+    }
+
+    if (notif.type === 'StorageProviderAlert' && role === 'SystemAdmin') {
+      handleSelectNav('storage-providers');
+      return true;
+    }
+
+    if (notif.type === 'HandoverReceived' && (role === 'Employee' || role === 'User')) {
+      handleSelectNav('shared');
+      return true;
+    }
+
+    return false;
+  }, [authUser?.role, handleSelectNav]);
+
+  const navigateFromNotificationRef = useRef(navigateFromNotification);
+  useEffect(() => {
+    navigateFromNotificationRef.current = navigateFromNotification;
+  }, [navigateFromNotification]);
+
+  const refreshPendingQuotaCountRef = useRef(refreshPendingQuotaCount);
+  useEffect(() => {
+    refreshPendingQuotaCountRef.current = refreshPendingQuotaCount;
+  }, [refreshPendingQuotaCount]);
 
   // Kết nối SignalR Realtime thay thế Polling định kỳ
   useEffect(() => {
     if (!authUser) {
       signalRService.stop();
+      setPendingQuotaCount(0);
       return;
     }
 
-    // 1. Lấy số lượng thông báo chưa đọc ban đầu
+    // 1. Lấy số lượng thông báo chưa đọc & quota chờ duyệt ban đầu
     const fetchInitialUnread = async () => {
       try {
         const count = await notificationApi.unreadCount();
@@ -609,6 +720,7 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
     };
     fetchInitialUnread();
+    refreshPendingQuotaCountRef.current();
 
     // 2. Khởi động kết nối SignalR
     signalRService.start();
@@ -621,8 +733,44 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       // Chèn thông báo mới vào đầu danh sách
       setNotifications((prev) => [newNotif, ...prev]);
 
-      // Bật popup Toast thông báo tức thời
-      addToast('info', `${newNotif.title}: ${newNotif.content}`);
+      const isQuotaEvent =
+        newNotif.type === 'QuotaRequest' ||
+        newNotif.type === 'QuotaIncreased' ||
+        newNotif.type === 'QuotaDecreased' ||
+        newNotif.type === 'QuotaLocked' ||
+        newNotif.type === 'QuotaUnlocked' ||
+        Boolean(newNotif.relatedQuotaRequestId);
+
+      if (isQuotaEvent) {
+        setQuotaRefreshVersion((v) => v + 1);
+        refreshPendingQuotaCountRef.current();
+      }
+
+      const toastType: 'success' | 'warning' | 'info' =
+        newNotif.type === 'QuotaLocked' || newNotif.type === 'QuotaDecreased'
+          ? 'warning'
+          : newNotif.type === 'QuotaUnlocked' || newNotif.type === 'QuotaIncreased'
+            ? 'success'
+            : 'info';
+
+      const canQuickNavigate =
+        isQuotaEvent ||
+        newNotif.type === 'StorageProviderAlert' ||
+        newNotif.type === 'HandoverReceived';
+
+      addToast(
+        toastType,
+        `${newNotif.title}: ${newNotif.content}`,
+        canQuickNavigate
+          ? {
+              actionLabel: newNotif.type === 'QuotaRequest' ? 'Duyệt ngay' : 'Xem chi tiết',
+              onAction: () => {
+                navigateFromNotificationRef.current(newNotif);
+              },
+              durationMs: 6500,
+            }
+          : undefined
+      );
     });
 
     return () => {
@@ -732,6 +880,11 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         toasts,
         addToast,
         handleDismissToast,
+        pendingQuotaCount,
+        refreshPendingQuotaCount,
+        quotaRefreshVersion,
+        bumpQuotaRefreshVersion,
+        navigateFromNotification,
         handleSuspendToggle,
         handleDownloadBackup,
         handleConfirmImpersonate,
@@ -756,3 +909,5 @@ export const useTenantContext = () => {
   }
   return context;
 };
+
+export const useOptionalTenantContext = () => useContext(TenantContext);

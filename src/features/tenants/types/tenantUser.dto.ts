@@ -22,9 +22,11 @@ export interface CreateDepartmentAdminPayload {
   firstName: string;
   lastName: string;
   phoneNumber?: string;
-  departmentId?: string; // Optional: Có thể gán hoặc để trống
+  departmentId?: string;
   storageQuotaBytes?: number;
   storageProviderId?: string;
+  /** Các kho bổ sung (ngoài provider chính). Được xử lý riêng sau khi tạo tài khoản. */
+  additionalAllocations?: Array<{ storageProviderId: string; quotaBytes: number }>;
 }
 
 export interface Department {

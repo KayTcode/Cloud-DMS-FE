@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, HardDrive, Calendar, AlertCircle, Info, Sparkles } from 'lucide-react';
+import { X, HardDrive, AlertCircle, Info, Sparkles } from 'lucide-react';
 import { quotaApi } from '../api/quotaApi';
 import { QuotaRequestDto } from '../types/quota.types';
 import { GB_IN_BYTES, bytesToGB, checkAvailability } from '../utils/quotaAvailability';
@@ -15,7 +15,6 @@ interface RequestQuotaModalProps {
 }
 
 const MAX_GB = 500;
-const MAX_TEMPORARY_DAYS = 90;
 
 export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
   isOpen,
@@ -26,12 +25,6 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
 }) => {
   const [requestedAmount, setRequestedAmount] = useState<number>(5);
   const [requestedUnit, setRequestedUnit] = useState<QuotaUnit>('GB');
-  const [isTemporary, setIsTemporary] = useState<boolean>(false);
-  const [expiresDate, setExpiresDate] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    return d.toISOString().split('T')[0];
-  });
   const [reason, setReason] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -49,14 +42,6 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
       }
     }
   }, [isOpen, initialRequestedBytes]);
-
-  if (!isOpen) return null;
-
-  // Giới hạn ngày cho tạm thời
-  const today = new Date().toISOString().split('T')[0];
-  const maxDateObj = new Date();
-  maxDateObj.setDate(maxDateObj.getDate() + MAX_TEMPORARY_DAYS);
-  const maxDate = maxDateObj.toISOString().split('T')[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,23 +70,12 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
       return;
     }
 
-    let formattedExpiresAt: string | null = null;
-    if (isTemporary) {
-      if (!expiresDate) {
-        setErrorMessage('Vui lòng chọn ngày hết hạn cho gói tạm thời.');
-        return;
-      }
-      const expDate = new Date(expiresDate);
-      expDate.setHours(23, 59, 59, 999);
-      formattedExpiresAt = expDate.toISOString();
-    }
-
     try {
       setIsLoading(true);
       const newRequest = await quotaApi.createRequest({
         requestedAdditionalBytes: Math.round(unitToBytes(requestedAmount, requestedUnit)),
-        isTemporary,
-        expiresAt: formattedExpiresAt,
+        isTemporary: false,
+        expiresAt: null,
         reason: reason.trim(),
       });
 
@@ -133,7 +107,7 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
       : [2, 5, 10, 20, 50].map((amount) => ({ amount, unit: 'GB' as QuotaUnit }));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs ${!isOpen ? 'hidden' : ''}`}>
       <div
         role="dialog"
         aria-modal="true"
@@ -237,66 +211,6 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
                 <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <span>
                   Yêu cầu của bạn sẽ được chuyển đến người quản lý trực tiếp để xem xét dựa trên quỹ dung lượng hiện có.
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Loại yêu cầu: Vĩnh viễn hay Tạm thời */}
-          <div className="border border-slate-200/90 rounded-2xl p-3.5 bg-slate-50/50 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <label className="text-xs font-semibold text-slate-800 block">
-                  Thời hạn dung lượng
-                </label>
-                <span className="text-[11px] text-slate-500">
-                  {isTemporary ? 'Cấp tạm thời có ngày hết hạn' : 'Cấp vĩnh viễn không hết hạn'}
-                </span>
-              </div>
-              <div className="flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={() => setIsTemporary(false)}
-                  className={`px-3.5 py-1 text-xs font-medium rounded-full transition-all cursor-pointer ${
-                    !isTemporary
-                      ? 'bg-white text-slate-900 shadow-2xs font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Vĩnh viễn
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsTemporary(true)}
-                  className={`px-3.5 py-1 text-xs font-medium rounded-full transition-all cursor-pointer ${
-                    isTemporary
-                      ? 'bg-blue-600 text-white shadow-2xs font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Tạm thời
-                </button>
-              </div>
-            </div>
-
-            {/* Chọn ngày hết hạn nếu là tạm thời */}
-            {isTemporary && (
-              <div className="pt-2.5 border-t border-slate-200/60 animate-in fade-in slide-in-from-top-1 duration-150">
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                  Ngày hết hạn (tối đa 90 ngày)
-                </label>
-                <input
-                  type="date"
-                  min={today}
-                  max={maxDate}
-                  required={isTemporary}
-                  value={expiresDate}
-                  onChange={(e) => setExpiresDate(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 bg-white"
-                />
-                <span className="text-[11px] text-amber-700 mt-1.5 block font-medium">
-                  * Sau ngày này, phần dung lượng được cấp tạm thời sẽ tự động thu hồi.
                 </span>
               </div>
             )}

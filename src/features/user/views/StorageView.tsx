@@ -16,9 +16,12 @@ import { PersonalStorageQuotaDto } from '../types';
 import {
   RequestQuotaModal,
   QuotaHistoryTable,
+  MyQuotaRequestsPanel,
   quotaApi,
   QuotaRequestDto,
 } from '@/features/quota';
+import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
+import { useOptionalTenantContext } from '@/context/TenantContext';
 import {
   ExpiringFileItemDto,
   getMyExpiringFilesApi,
@@ -52,7 +55,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
   const [historyRefreshKey, setHistoryRefreshKey] = useState<number>(0);
 
   // Expiring files state for Employee / User
-  const [activeBottomTab, setActiveBottomTab] = useState<'expiring_files' | 'quota_history'>('expiring_files');
+  const [activeBottomTab, setActiveBottomTab] = useState<'expiring_files' | 'quota_history' | 'my_requests'>('expiring_files');
   const [myExpiringFiles, setMyExpiringFiles] = useState<ExpiringFileItemDto[]>([]);
   const [isLoadingMyExpiring, setIsLoadingMyExpiring] = useState<boolean>(false);
   const [myExpiringDays, setMyExpiringDays] = useState<number>(7);
@@ -125,14 +128,15 @@ export const StorageView: React.FC<StorageViewProps> = ({
     }
   };
 
+  const tenantCtx = useOptionalTenantContext();
+
   // Kiểm tra xem có yêu cầu nào của mình đang ở trạng thái Pending không
   const checkMyPendingRequest = useCallback(async () => {
     try {
-      const history = await quotaApi.getHistory({ page: 1, pageSize: 10 });
-      // Tìm xem có request nào pending không
-      // Hoặc nếu backend có thể trả về trong lịch sử
-    } catch (e) {
-      // Bỏ qua nếu lỗi
+      const pending = await quotaApi.getMyPending('Storage');
+      setPendingRequest(pending);
+    } catch {
+      // Bỏ qua nếu feature bị tắt hoặc lỗi tạm thời
     }
   }, []);
 
@@ -144,8 +148,20 @@ export const StorageView: React.FC<StorageViewProps> = ({
     }
   }, [initialQuota]);
 
+  useEffect(() => {
+    checkMyPendingRequest();
+  }, [checkMyPendingRequest, tenantCtx?.quotaRefreshVersion]);
+
+  useEffect(() => {
+    if ((tenantCtx?.quotaRefreshVersion ?? 0) > 0) {
+      fetchQuota();
+      if (onRefresh) onRefresh();
+    }
+  }, [tenantCtx?.quotaRefreshVersion]);
+
   const handleManualRefresh = () => {
     fetchQuota();
+    checkMyPendingRequest();
     setHistoryRefreshKey((k) => k + 1);
     if (onRefresh) onRefresh();
   };
@@ -241,7 +257,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
             </div>
             <div>
               <p className="text-xs font-bold text-amber-900">
-                Bạn đang có 1 yêu cầu tăng dung lượng chờ duyệt: +{(pendingRequest.requestedAdditionalBytes / GB_IN_BYTES).toFixed(1)} GB
+                Bạn đang có 1 yêu cầu tăng dung lượng chờ duyệt: +{formatQuotaAuto(pendingRequest.requestedAdditionalBytes)}
               </p>
               <p className="text-[11px] text-amber-700 mt-0.5">
                 Đang chờ người quản lý ({pendingRequest.approverName || 'Cấp trên'}) phê duyệt. Lý do: "{pendingRequest.reason}"
@@ -410,6 +426,16 @@ export const StorageView: React.FC<StorageViewProps> = ({
           >
             <span>Lịch sử biến động Quota</span>
           </button>
+          <button
+            onClick={() => setActiveBottomTab('my_requests')}
+            className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${
+              activeBottomTab === 'my_requests'
+                ? 'text-indigo-600 border-b-2 border-indigo-600'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <span>Yêu cầu của tôi</span>
+          </button>
         </div>
 
         {activeBottomTab === 'expiring_files' ? (
@@ -519,10 +545,18 @@ export const StorageView: React.FC<StorageViewProps> = ({
               </div>
             )}
           </div>
-        ) : (
+        ) : activeBottomTab === 'quota_history' ? (
           <QuotaHistoryTable
             key={historyRefreshKey}
             onShowToast={onShowToast}
+          />
+        ) : (
+          <MyQuotaRequestsPanel
+            onShowToast={onShowToast}
+            onMutateSuccess={() => {
+              checkMyPendingRequest();
+              setHistoryRefreshKey((k) => k + 1);
+            }}
           />
         )}
       </div>

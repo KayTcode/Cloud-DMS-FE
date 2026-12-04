@@ -9,6 +9,8 @@ import {
   QuotaFeatureMetricsDto,
   QuotaHistoryDto,
   QuotaRequestDto,
+  QuotaRequestStatus,
+  UpdateQuotaRequestPayload,
 } from '../types/quota.types';
 
 export const quotaApi = {
@@ -18,10 +20,42 @@ export const quotaApi = {
     return res?.value ?? res?.data ?? res;
   },
 
+  // Lấy toàn bộ lịch sử yêu cầu quota của bản thân (mọi status, phân trang)
+  getMyRequests: async (status?: QuotaRequestStatus | '', page = 1, pageSize = 10): Promise<PagedResult<QuotaRequestDto>> => {
+    const params: Record<string, any> = { page, pageSize };
+    if (status) params.status = status;
+    const res: any = await apiClient.get(API_ENDPOINTS.QUOTA.MY_REQUESTS, { params });
+    const data = res?.value ?? res?.data ?? res;
+    return {
+      items: data?.items ?? [],
+      totalCount: data?.totalCount ?? 0,
+      page: data?.pageNumber ?? page,
+      pageSize: data?.pageSize ?? pageSize,
+      totalPages: data?.totalPages ?? 1,
+      hasPreviousPage: Boolean(data?.hasPreviousPage),
+      hasNextPage: Boolean(data?.hasNextPage),
+    };
+  },
+
+  // Chỉnh sửa yêu cầu Pending của chính mình (đổi số lượng + lý do)
+  updateRequest: async (requestId: string, payload: UpdateQuotaRequestPayload): Promise<QuotaRequestDto> => {
+    const res: any = await apiClient.put(API_ENDPOINTS.QUOTA.UPDATE(requestId), payload);
+    return res?.value ?? res?.data ?? res;
+  },
+
   // Hủy yêu cầu đang chờ duyệt (Pending) của chính mình
   cancelRequest: async (requestId: string): Promise<void> => {
     const res: any = await apiClient.post(API_ENDPOINTS.QUOTA.CANCEL(requestId));
     return res?.value ?? res?.data ?? res;
+  },
+
+  // Lấy yêu cầu xin tăng quota đang Pending của chính mình (nếu có)
+  getMyPending: async (quotaType = 'Storage'): Promise<QuotaRequestDto | null> => {
+    const res: any = await apiClient.get(API_ENDPOINTS.QUOTA.MY_PENDING, {
+      params: { quotaType },
+    });
+    const data = res?.value ?? res?.data ?? res;
+    return data && typeof data === 'object' && 'id' in data ? data : null;
   },
 
   // Lấy danh sách yêu cầu đang chờ chính người dùng hiện tại duyệt (DeptAdmin / TenantAdmin)

@@ -56,6 +56,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     tenant,                // Dữ liệu thông tin Tenant hiện hành
     toasts,                // Danh sách thông báo nổi (Toast notifications)
     handleDismissToast,    // Hàm đóng thông báo nổi
+    pendingQuotaCount,     // Số lượng yêu cầu quota đang chờ duyệt
+    navigateFromNotification,
   } = useTenantContext();
 
   // ---------------------------------------------------------------------------------------
@@ -69,6 +71,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           return 'Trung tâm điều khiển';
         case 'tenants':
           return 'Phòng ban & Nhân viên';
+        case 'quota-requests':
+          return 'Hạn mức & Duyệt Quota';
         case 'audit-logs':
           return 'Nhật ký hoạt động';
         case 'dashboard':
@@ -167,6 +171,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         onSelectNav={handleSelectNav}
         isMobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
+        pendingQuotaCount={pendingQuotaCount}
       />
 
       {/* 4.3. Khối nội dung chính (Header trên cùng + Ruột trang ở giữa) */}
@@ -196,6 +201,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         hasMore={notificationsHasMore}
         onLoadMore={loadMoreNotifications}
         onItemClick={markNotificationRead}
+        onNavigate={(notif) => {
+          if (navigateFromNotification(notif)) {
+            setIsNotificationOpen(false);
+          }
+        }}
         onMarkAllRead={markAllNotificationsRead}
       />
 
