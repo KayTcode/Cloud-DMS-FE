@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 import {
   SystemTenant,
   SystemActivityItem,
@@ -48,18 +48,18 @@ import { ArrowLeft } from 'lucide-react';
 
 export const SystemAdminPortal: React.FC = () => {
   // ---------------------------------------------------------------------------------------
-  // 1. GLOBAL STATE (Tương đương Dependency Injection / Session Context trong BE)
-  // - activeNav: Tab hiện tại đang chọn trên Sidebar (ví dụ: 'dashboard', 'tenants', ...)
-  // - setActiveNav: Hàm chuyển tab
-  // - searchQuery: Từ khóa tìm kiếm nhập từ thanh TopHeader
-  // - addToast: Notification Service để hiện thông báo Pop-up (Success/Error)
+  // 1. GLOBAL STATE — Layout shell từ AppContext
+  // - activeNav: Tab Sidebar đang chọn (ví dụ: 'dashboard', 'tenants', ...)
+  // - setActiveNav: Chuyển tab khi click menu hoặc điều hướng programmatic
+  // - searchQuery: Từ khóa tìm kiếm từ ô tìm kiếm trong TopHeader
+  // - addToast: Hiện Pop-up thông báo (Success/Error) qua ToastContainer trong MainLayout
   // ---------------------------------------------------------------------------------------
   const {
     activeNav,
     setActiveNav,
     searchQuery,
     addToast,
-  } = useTenantContext();
+  } = useAppContext();
 
   // ---------------------------------------------------------------------------------------
   // 2. LOCAL STATE / VIEWMODEL CACHE

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { NavItem } from '@/features/tenants/types';
 import { PendingQuotaBanner } from '@/features/quota';
-import { useOptionalTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 
 interface AdminHubViewProps {
   onNavigate: (nav: NavItem) => void;
@@ -37,8 +37,8 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
   onOpenCreateTenantModal,
   pendingQuotaCount,
 }) => {
-  const tenantCtx = useOptionalTenantContext();
-  const effectivePendingCount = pendingQuotaCount ?? tenantCtx?.pendingQuotaCount ?? 0;
+  const appCtx = useAppContext();
+  const effectivePendingCount = pendingQuotaCount ?? appCtx?.pendingQuotaCount ?? 0;
   const featureCards: FeatureCardConfig[] = [
     {
       id: 'tenants',

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { ActiveTab, TenantInfo } from '@/features/tenants/types';
 import { PendingQuotaBanner } from '@/features/quota';
-import { useOptionalTenantContext } from '@/context/TenantContext';
+import { useOptionalAppContext } from '@/context/AppContext';
 
 interface TenantHubViewProps {
   tenant: TenantInfo;
@@ -38,8 +38,8 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
   onDownloadBackup,
   pendingQuotaCount,
 }) => {
-  const tenantCtx = useOptionalTenantContext();
-  const effectivePendingCount = pendingQuotaCount ?? tenantCtx?.pendingQuotaCount ?? 0;
+  const appCtx = useOptionalAppContext();
+  const effectivePendingCount = pendingQuotaCount ?? appCtx?.pendingQuotaCount ?? 0;
   const cards: TenantCardConfig[] = [
     {
       id: 'departments',

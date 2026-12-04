@@ -9,7 +9,7 @@ import {
   History,
   Hourglass,
 } from 'lucide-react';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 import { 
   PendingQuotaTable, 
   QuotaHistoryTable, 
@@ -18,7 +18,7 @@ import {
 } from '@/features/quota';
 
 export const QuotaRequestsView: React.FC = () => {
-  const { addToast } = useTenantContext();
+  const { addToast } = useAppContext();
   const [activeTab, setActiveTab] = useState<'pending' | 'history'>('pending');
   const [metrics, setMetrics] = useState<QuotaFeatureMetricsDto | null>(null);
   const [isLoadingMetrics, setIsLoadingMetrics] = useState<boolean>(true);

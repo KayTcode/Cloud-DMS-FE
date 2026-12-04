@@ -24,7 +24,7 @@ import {
 } from './types';
 import { DepartmentProvider, useDepartment } from './context/DepartmentContext';
 import { useAuth } from '@/context/AuthContext';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 import { bytesToGB, gbToBytes } from './utils/quotaUtils';
 import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
 import { PendingQuotaBanner } from '@/features/quota';
@@ -32,16 +32,18 @@ import { DepartmentSharedFilesView } from './views/DepartmentSharedFilesView';
 
 const DepartmentAdminPortalContent: React.FC = () => {
   const { user } = useAuth();
+  // AppContext: layout shell dùng chung (Sidebar nav, Toast, quota badge, quota refresh trigger)
   const {
     activeNav,
     setActiveNav,
     searchQuery,
     setSearchQuery,
-    tenant,
     addToast,
-    pendingQuotaCount = 0,
-    quotaRefreshVersion = 0,
-  } = useTenantContext();
+    pendingQuotaCount,
+    quotaRefreshVersion,
+  } = useAppContext();
+  // Tên Tenant lấy từ AuthContext — DepartmentAdmin không cần TenantAdminContext
+  const tenantName = user?.tenantName ?? '';
   const {
     hasDepartment,
     summary,
@@ -130,7 +132,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
   const departmentInfo: DepartmentInfo = {
     id: user?.departmentId || summary?.departmentId || '',
     name: summary?.departmentName || 'Phòng ban',
-    tenantName: tenant?.name || (summary as any)?.tenantName || 'Doanh nghiệp',
+    tenantName: tenantName || (summary as any)?.tenantName || 'Doanh nghiệp',
     adminId: user?.id || '',
     adminName: user?.fullName || 'Trưởng phòng',
     adminRole: 'Department Admin',

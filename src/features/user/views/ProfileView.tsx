@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useTenantContext } from '@/context/TenantContext';
+import { useOptionalTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { updateMeApi } from '@/features/auth/api/authApi';
 import {
   User,
@@ -36,7 +36,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onGoToDrive,
   initialTab = 'info',
 }) => {
-  const { departments } = useTenantContext();
+  // departments chỉ có khi component chạy bên trong TenantAdminProvider (TenantAdmin/SysAdmin portal)
+  // Với User/Employee role: trả về undefined → fallback hiển thị department hiện tại của user
+  const departments = useOptionalTenantAdminContext()?.departments ?? [];
   const [activeTab, setActiveTab] = useState<'info' | 'storage' | 'security' | 'activity'>(initialTab);
 
   React.useEffect(() => {

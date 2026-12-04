@@ -177,7 +177,7 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
 
           <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
             <button
-              onClick={loadDetail}
+              onClick={() => loadDetail()}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-200/80 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shadow-2xs"
             >
               <RefreshCw className="w-3.5 h-3.5" />

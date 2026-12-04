@@ -21,7 +21,7 @@ import {
   QuotaRequestDto,
 } from '@/features/quota';
 import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
-import { useOptionalTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 import {
   ExpiringFileItemDto,
   getMyExpiringFilesApi,
@@ -128,7 +128,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
     }
   };
 
-  const tenantCtx = useOptionalTenantContext();
+  const appCtx = useAppContext();
 
   // Kiểm tra xem có yêu cầu nào của mình đang ở trạng thái Pending không
   const checkMyPendingRequest = useCallback(async () => {
@@ -150,14 +150,14 @@ export const StorageView: React.FC<StorageViewProps> = ({
 
   useEffect(() => {
     checkMyPendingRequest();
-  }, [checkMyPendingRequest, tenantCtx?.quotaRefreshVersion]);
+  }, [checkMyPendingRequest, appCtx?.quotaRefreshVersion]);
 
   useEffect(() => {
-    if ((tenantCtx?.quotaRefreshVersion ?? 0) > 0) {
+    if ((appCtx?.quotaRefreshVersion ?? 0) > 0) {
       fetchQuota();
       if (onRefresh) onRefresh();
     }
-  }, [tenantCtx?.quotaRefreshVersion]);
+  }, [appCtx?.quotaRefreshVersion]);
 
   const handleManualRefresh = () => {
     fetchQuota();

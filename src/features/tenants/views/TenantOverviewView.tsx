@@ -15,7 +15,8 @@ import {
 import { TenantInfo, TenantEvent } from '@/features/tenants/types';
 import { StorageStatsCard } from '../components/StorageStatsCard';
 import { RequestQuotaModal } from '@/features/quota';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 
 interface TenantOverviewViewProps {
   tenant: TenantInfo;
@@ -34,7 +35,8 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
   onNavigateTab,
   onCreateDepartmentUser,
 }) => {
-  const { addToast, refreshTenantData, departments } = useTenantContext();
+  const { addToast } = useAppContext();
+  const { refreshTenantData, departments } = useTenantAdminContext();
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
 
   const handleRequestCreated = () => {

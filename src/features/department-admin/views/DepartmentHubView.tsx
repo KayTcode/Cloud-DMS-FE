@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { DepartmentInfo, DepartmentNavTab } from '../types';
 import { PendingQuotaBanner } from '@/features/quota';
-import { useOptionalTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 
 interface DepartmentHubViewProps {
   department: DepartmentInfo;
@@ -39,8 +39,8 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
   isLoading = false,
   pendingQuotaCount,
 }) => {
-  const tenantCtx = useOptionalTenantContext();
-  const effectivePendingCount = pendingQuotaCount ?? tenantCtx?.pendingQuotaCount ?? 0;
+  const appCtx = useAppContext();
+  const effectivePendingCount = pendingQuotaCount ?? appCtx?.pendingQuotaCount ?? 0;
   const percentUsed = department.totalAllocatedGB > 0
     ? Math.min(100, Math.round((department.usedSpaceGB / department.totalAllocatedGB) * 100))
     : 0;

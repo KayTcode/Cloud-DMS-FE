@@ -15,7 +15,7 @@ import {
 import { quotaApi } from '../api/quotaApi';
 import { QuotaHistoryDto, QuotaHistoryEventType } from '../types/quota.types';
 import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
-import { useOptionalTenantContext } from '@/context/TenantContext';
+import { useOptionalAppContext } from '@/context/AppContext';
 
 interface QuotaHistoryTableProps {
   accountId?: string;
@@ -61,11 +61,11 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
     }
   }, [accountId, fromDate, toDate, page, pageSize, onShowToast]);
 
-  const tenantCtx = useOptionalTenantContext();
+  const appCtx = useOptionalAppContext();
 
   useEffect(() => {
     fetchHistory();
-  }, [fetchHistory, tenantCtx?.quotaRefreshVersion]);
+  }, [fetchHistory, appCtx?.quotaRefreshVersion]);
 
   const getEventBadge = (eventType: QuotaHistoryEventType | number) => {
     switch (eventType) {

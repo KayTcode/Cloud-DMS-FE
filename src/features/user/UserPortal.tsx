@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 import { driveApi, userApi } from './api/driveApi';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { PendingUploadsSection } from '@/components/upload/PendingUploadsSection';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
@@ -94,7 +94,7 @@ const saveUserActivities = (userId: string | undefined, list: UserActivity[]) =>
 export const UserPortal: React.FC = () => {
   const { user: authUser } = useAuth();
   const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
-  const { activeNav, setActiveNav, searchQuery, setSearchQuery } = useTenantContext();
+  const { activeNav, setActiveNav, searchQuery, setSearchQuery } = useAppContext();
   const [activeTab, setActiveTab] = useState<UserNavTab>('documents');
   const [profileActiveTab, setProfileActiveTab] = useState<'info' | 'storage' | 'security' | 'activity'>('info');
   const [activeFilter, setActiveFilter] = useState<DriveFilter>('all');

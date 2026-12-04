@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, HardDrive, AlertCircle, Loader2, Check, Sparkles, Layers } from 'lucide-react';
 import { Department } from '@/features/tenants/types';
-import { useTenantContext } from '@/context/TenantContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { QuotaUnitInput } from '@/components/common';
 import { QuotaUnit, unitToBytes, formatQuotaAuto, formatQuotaWithUnit } from '@/utils/quotaUnitUtils';
 
@@ -16,7 +16,7 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
   onClose,
   department,
 }) => {
-  const { tenant, handleAllocateDepartmentQuota } = useTenantContext();
+  const { tenant, handleAllocateDepartmentQuota } = useTenantAdminContext();
   const [quotaValue, setQuotaValue] = useState<number>(50);
   const [quotaUnit, setQuotaUnit] = useState<QuotaUnit>('GB');
   const [isSubmitting, setIsSubmitting] = useState(false);

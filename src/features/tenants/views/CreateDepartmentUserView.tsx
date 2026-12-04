@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, UserPlus, Shield, Check, Info, Loader2, HardDrive, CheckSquare, Square, Trash2 } from 'lucide-react';
-import { useTenantContext } from '@/context/TenantContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { TenantUser } from '@/features/tenants/types';
 import { QuotaUnitInput } from '@/components/common';
 import { QuotaUnit, unitToBytes, formatQuotaAuto } from '@/utils/quotaUnitUtils';
@@ -13,7 +13,7 @@ interface CreateDepartmentUserViewProps {
 export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> = ({
   onBack,
 }) => {
-  const { tenant, handleCreateDepartmentAdmin } = useTenantContext();
+  const { tenant, handleCreateDepartmentAdmin } = useTenantAdminContext();
 
   interface ProviderAllocation {
     providerId: string;

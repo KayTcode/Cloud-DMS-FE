@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Database, HardDrive, PlusCircle, ShieldCheck, Building2, CheckCircle2, Sparkles, Info, Layers } from 'lucide-react';
 import { TenantInfo } from '../types';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { PendingQuotaTable, MyQuotaRequestsPanel, RequestQuotaModal } from '@/features/quota';
 import { DepartmentQuotaHistoryTable, DepartmentExpiringFilesTable } from '../components';
 
@@ -11,7 +12,8 @@ interface TenantQuotaViewProps {
 }
 
 export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBackToOverview }) => {
-  const { addToast, refreshTenantData, departments } = useTenantContext();
+  const { addToast } = useAppContext();
+  const { refreshTenantData, departments } = useTenantAdminContext();
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [topUpBytes, setTopUpBytes] = useState<number | undefined>(undefined);
   const [activeSubTab, setActiveSubTab] = useState<'pending' | 'history' | 'expiring' | 'my_requests'>('pending');
