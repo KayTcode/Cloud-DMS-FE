@@ -7,8 +7,16 @@ import type { PendingInvitationDto } from '../types/invitation.types';
 
 const addToast = vi.fn();
 
-vi.mock('@/context/TenantContext', () => ({
-  useTenantContext: () => ({ departments: [], isLoadingData: false, addToast, toasts: [], handleDismissToast: vi.fn() }),
+vi.mock('@/context/AppContext', () => ({
+  useAppContext: () => ({ addToast, toasts: [], handleDismissToast: vi.fn() }),
+}));
+vi.mock('@/features/tenants/context/TenantAdminContext', () => ({
+  useTenantAdminContext: () => ({
+    departments: [],
+    isLoadingData: false,
+    refreshDepartments: vi.fn(),
+    refreshTenantData: vi.fn(),
+  }),
 }));
 
 vi.mock('../api/invitationsApi', () => ({

@@ -1,6 +1,7 @@
 export type NotificationType =
   | 'General'
   | 'QuotaRequest'
+  | 'QuotaRequestUpdated'
   | 'QuotaLocked'
   | 'QuotaUnlocked'
   | 'StorageProviderAlert'

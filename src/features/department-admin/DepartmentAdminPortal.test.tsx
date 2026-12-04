@@ -6,7 +6,9 @@ const navigation = vi.hoisted(() => ({ activeNav: 'hub', setActiveNav: vi.fn() }
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'manager', departmentId: 'dept', role: 'DepartmentAdmin' } }),
 }));
-vi.mock('@/context/TenantContext', () => ({ useTenantContext: () => ({ ...navigation }) }));
+vi.mock('@/context/AppContext', () => ({
+  useAppContext: () => ({ ...navigation, addToast: vi.fn(), pendingQuotaCount: 0, quotaRefreshVersion: 0 }),
+}));
 vi.mock('./context/DepartmentContext', () => ({
   DepartmentProvider: ({ children }: React.PropsWithChildren) => children,
   useDepartment: () => ({ hasDepartment: true, summary: { users: [] }, employees: [] }),
