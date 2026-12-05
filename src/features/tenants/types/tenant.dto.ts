@@ -60,12 +60,6 @@ export interface TenantEvent {
   type: 'user' | 'document' | 'storage' | 'system';
 }
 
-export interface TenantSettingsUpdateDto {
-  name?: string;
-  contactEmail?: string;
-  plan?: TenantPlan;
-}
-
 export interface SubscriptionDto {
   plan: TenantPlan;
   status: 'Active' | 'Past Due' | 'Cancelled';

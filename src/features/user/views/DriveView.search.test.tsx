@@ -26,7 +26,6 @@ const user: UserProfile = {
   phone: '',
   location: '',
   timezone: '',
-  language: 'vi',
   avatarUrl: '',
   storageQuotaGB: 10,
   storageUsedGB: 1,

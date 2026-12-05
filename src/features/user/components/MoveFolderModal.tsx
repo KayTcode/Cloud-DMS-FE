@@ -10,7 +10,7 @@ interface MoveFolderModalProps {
   driveKind: 'Personal' | 'DepartmentShared';
   driveOwnerId: string;
   onClose: () => void;
-  onMove: (targetFolderId: string | null) => void;
+  onMove: (targetFolderId: string | null) => void | Promise<void>;
 }
 
 export const MoveFolderModal: React.FC<MoveFolderModalProps> = ({
@@ -26,6 +26,7 @@ export const MoveFolderModal: React.FC<MoveFolderModalProps> = ({
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
 
   const loadFolders = async (folderId: string | null) => {
     setIsLoading(true);
@@ -69,16 +70,17 @@ export const MoveFolderModal: React.FC<MoveFolderModalProps> = ({
             <h3 className="text-sm font-bold text-slate-900">Di chuyển "{item.name}"</h3>
             <p className="text-xs text-slate-500 mt-0.5">Chọn thư mục đích</p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <button disabled={isMoving} onClick={onClose} className="text-slate-400 hover:text-slate-600 cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Breadcrumb */}
         <div className="px-5 py-2 border-b border-slate-100 shrink-0">
-          <FolderBreadcrumb breadcrumb={breadcrumb} onNavigate={loadFolders} />
+          <FolderBreadcrumb breadcrumb={breadcrumb} onNavigate={(id) => { if (!isMoving) void loadFolders(id); }} />
         </div>
 
+        {isMoving && <p role="status" className="px-5 py-2 text-xs text-blue-700">Đang di chuyển dữ liệu trên kho lưu trữ. Vui lòng chờ xác nhận hoàn tất.</p>}
         {/* Folder List */}
         <div className="flex-1 overflow-y-auto px-5 py-3 min-h-[200px]">
           {isLoading ? (
@@ -99,7 +101,7 @@ export const MoveFolderModal: React.FC<MoveFolderModalProps> = ({
                 return (
                   <button
                     key={folder.id}
-                    disabled={isDisabled}
+                    disabled={isDisabled || isMoving}
                     onClick={() => loadFolders(folder.id)}
                     title={isDisabled ? 'Không thể di chuyển vào chính nó' : folder.name}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors text-xs ${
@@ -124,16 +126,24 @@ export const MoveFolderModal: React.FC<MoveFolderModalProps> = ({
           </span>
           <div className="flex items-center gap-2">
             <button
+              disabled={isMoving}
               onClick={onClose}
               className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             >
               Hủy bỏ
             </button>
             <button
-              onClick={() => onMove(currentFolderId)}
+              disabled={isMoving || isLoading || !!error}
+              onClick={async () => {
+                if (isMoving) return;
+                setIsMoving(true);
+                try { await onMove(currentFolderId); }
+                catch { setError('Di chuyển chưa hoàn tất. Vui lòng tải lại danh sách và kiểm tra trạng thái trước khi thử lại.'); }
+                finally { setIsMoving(false); }
+              }}
               className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-xs transition-colors cursor-pointer"
             >
-              Di chuyển đến đây
+              {isMoving ? 'Đang di chuyển…' : 'Di chuyển đến đây'}
             </button>
           </div>
         </div>

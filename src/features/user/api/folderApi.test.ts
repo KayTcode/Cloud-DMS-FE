@@ -72,7 +72,7 @@ describe('folderApi.moveFolder', () => {
 
     expect(mockPost).toHaveBeenCalledWith('/folders/f1/move', {
       targetParentFolderId: 'parent-2',
-    });
+    }, { timeout: 180000 });
   });
 
   it('gửi targetParentFolderId = null khi chuyển về gốc ổ đĩa', async () => {
@@ -82,7 +82,7 @@ describe('folderApi.moveFolder', () => {
 
     expect(mockPost).toHaveBeenCalledWith('/folders/f1/move', {
       targetParentFolderId: null,
-    });
+    }, { timeout: 180000 });
   });
 
   it('không dùng PUT (backend không có PUT /folders/{id}/move)', async () => {

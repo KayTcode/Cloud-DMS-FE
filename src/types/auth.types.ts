@@ -30,5 +30,4 @@ export interface MeResponse {
   jobTitle?: string | null;
   location?: string | null;
   timezone?: string | null;
-  language?: string | null;
 }

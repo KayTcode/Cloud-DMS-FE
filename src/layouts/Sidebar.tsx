@@ -111,7 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'tenants', label: 'Phòng ban & Nhân viên', icon: Building2 },
         { id: 'quota-requests', label: 'Hạn mức & Duyệt Quota', icon: ClipboardCheck },
         { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: FileText },
-        { id: 'settings', label: 'Cài đặt Tenant', icon: Settings },
+        { id: 'settings', label: 'Hồ sơ & Doanh nghiệp', icon: Settings },
       ];
     }
     // Menu cho Trưởng phòng ban (Department Admin)
@@ -125,6 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'tenants', label: 'Quản lý nhân viên', icon: Users },
         { id: 'storage-providers', label: 'Hạn mức & Quota', icon: HardDrive },
         { id: 'audit-logs', label: 'Nhật ký nhân viên', icon: FileText },
+        { id: 'settings', label: 'Hồ sơ & Phòng ban', icon: Settings },
       ];
     }
     // Menu cho Nhân viên thông thường (End User / Employee)
