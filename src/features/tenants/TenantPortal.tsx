@@ -73,7 +73,6 @@ const TenantPortalContent: React.FC<TenantPortalProps> = ({ tenantId: propTenant
     handleConfirmImpersonate,   // ImpersonateModal → xác nhận (gọi AppContext.setIsImpersonating)
     handleOpenCreateDepartmentUser,
     handleUserCreated,
-    handleUpdateTenant,
     setCurrentTenantId,
     refreshTenantData,
   } = useTenantAdminContext();
@@ -225,7 +224,7 @@ const TenantPortalContent: React.FC<TenantPortalProps> = ({ tenantId: propTenant
 
           {/* Tab 6: Cài đặt cấu hình riêng của Tenant (Tên, logo, liên hệ) */}
           {activeTab === 'settings' && (
-            <TenantSettingsView tenant={tenant} onUpdateTenant={handleUpdateTenant} onBackToOverview={() => setActiveTab('overview')} />
+            <TenantSettingsView tenant={tenant} onInformationSaved={async () => { if (effectiveTenantId) await refreshTenantData(effectiveTenantId); }} onBackToOverview={() => setActiveTab('overview')} />
           )}
         </div>
       )}

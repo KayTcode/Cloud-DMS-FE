@@ -6,6 +6,8 @@ const navigation = vi.hoisted(() => ({ activeNav: 'hub', setActiveNav: vi.fn() }
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'manager', departmentId: 'dept', role: 'DepartmentAdmin' } }),
 }));
+vi.mock('@/features/profile/OwnProfileForm', () => ({ OwnProfileForm: () => <div>Own profile editor</div> }));
+vi.mock('@/features/profile/OrganizationInformationForm', () => ({ OrganizationInformationForm: () => <div>Own department editor</div> }));
 vi.mock('@/context/AppContext', () => ({
   useAppContext: () => ({ ...navigation, addToast: vi.fn(), pendingQuotaCount: 0, quotaRefreshVersion: 0 }),
 }));
@@ -65,4 +67,10 @@ describe('Department Manager received-share navigation', () => {
     expect(navigation.setActiveNav).toHaveBeenCalledWith('shared');
     expect(screen.getByText('Received files and folders')).toBeInTheDocument();
   });
+});
+
+it('opens both own-profile and department information from settings navigation', () => {
+  navigation.activeNav = 'settings'; render(<DepartmentAdminPortal />);
+  expect(screen.getByText('Own profile editor')).toBeInTheDocument();
+  expect(screen.getByText('Own department editor')).toBeInTheDocument();
 });

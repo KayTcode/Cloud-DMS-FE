@@ -4,7 +4,6 @@ import {
   TenantStatus,
   CreateTenantUserRequest,
   TenantUser,
-  TenantSettingsUpdateDto,
 } from '@/features/tenants/types';
 
 /**
@@ -83,15 +82,6 @@ export async function updateTenantSubscription(tenantId: string, plan: string): 
   // Khối catch cũ trả về true kể cả khi gọi API thất bại, nên giao diện báo đã đổi gói
   // thuê bao trong khi server giữ nguyên gói cũ.
   await apiClient.put(API_ENDPOINTS.TENANTS.SUBSCRIPTION(tenantId), { plan });
-  return true;
-}
-
-/**
- * Command: Cập nhật cấu hình thông tin Tenant
- * Khớp BE: UpdateTenantSettingsCommand
- */
-export async function updateTenantSettings(tenantId: string, settings: TenantSettingsUpdateDto): Promise<boolean> {
-  await apiClient.put(API_ENDPOINTS.TENANTS.SETTINGS(tenantId), settings);
   return true;
 }
 

@@ -20,7 +20,6 @@ import {
   getTenantAuditLogs,
   TenantQuotaData,
   exportTenantBackup,
-  updateTenantSettings,
 } from '@/features/tenants/api';
 import { CreateDepartmentAdminPayload, Department } from '@/features/tenants/types';
 import { departmentApi } from '@/features/department-admin/api/departmentApi';
@@ -131,8 +130,6 @@ export interface TenantAdminContextType {
   // DecideQuotaModal / TenantDepartmentsView → cấp quota cho phòng ban
   handleAllocateDepartmentQuota: (departmentId: string, quotaGBOrBytes: number, isBytes?: boolean) => Promise<boolean>;
 
-  // TenantSettingsView → lưu cài đặt Tenant
-  handleUpdateTenant: (updated: Partial<TenantInfo>) => Promise<void>;
 }
 
 const TenantAdminContext = createContext<TenantAdminContextType | undefined>(undefined);
@@ -530,12 +527,6 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
   };
 
-  const handleUpdateTenant = async (updated: Partial<TenantInfo>) => {
-    await updateTenantSettings(tenant.id, updated);
-    setTenant((prev) => ({ ...prev, ...updated }));
-    addToast('success', 'Đã lưu cấu hình Tenant thành công!');
-  };
-
   return (
     <TenantAdminContext.Provider
       value={{
@@ -567,7 +558,6 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
         handleUserCreated,
         handleCreateDepartmentAdmin,
         handleAllocateDepartmentQuota,
-        handleUpdateTenant,
       }}
     >
       {children}

@@ -82,7 +82,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         case 'dashboard':
           return 'Báo cáo & Thống kê';
         case 'settings':
-          return 'Cài đặt Tenant';
+          return 'Hồ sơ & Doanh nghiệp';
         default:
           return 'Tenant Portal';
       }
@@ -90,6 +90,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
     if (role === 'DepartmentAdmin') {
       switch (activeNav) {
+        case 'settings':
+          return 'Hồ sơ & Phòng ban';
         case 'hub':
           return 'Trung tâm điều khiển';
         case 'dashboard':

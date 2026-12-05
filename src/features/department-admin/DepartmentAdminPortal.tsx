@@ -1,3 +1,5 @@
+import { OwnProfileForm } from '@/features/profile/OwnProfileForm';
+import { OrganizationInformationForm } from '@/features/profile/OrganizationInformationForm';
 import React, { useState, useEffect } from 'react';
 import { apiErrorMessage } from './utils/apiErrorMessage';
 import {
@@ -97,6 +99,8 @@ const DepartmentAdminPortalContent: React.FC = () => {
       setActiveTab('quota');
     } else if (activeNav === 'shared-store') {
       setActiveTab('shared-store');
+    } else if (activeNav === 'settings') {
+      setActiveTab('settings');
     } else if (activeNav === 'shared') {
       setActiveTab('shared');
     }
@@ -122,6 +126,12 @@ const DepartmentAdminPortalContent: React.FC = () => {
       setActiveNav('shared');
     }
   };
+
+  if (activeTab === 'settings') {
+    return <div className="space-y-6"><OwnProfileForm />
+      {hasDepartment && <OrganizationInformationForm kind="department" onSaved={refreshData} />}
+    </div>;
+  }
 
   // If department not yet set up -> render Self-Setup View
   if (!hasDepartment) {

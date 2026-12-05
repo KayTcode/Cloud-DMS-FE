@@ -30,7 +30,6 @@ export interface UserProfile {
   phone: string;
   location: string;
   timezone: string;
-  language: string;
   avatarUrl: string;
   storageQuotaGB: number;
   storageUsedGB: number;

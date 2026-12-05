@@ -65,7 +65,6 @@ const DEFAULT_USER_PROFILE: UserProfile = {
   phone: '',
   location: 'Việt Nam',
   timezone: 'GMT+7',
-  language: 'Tiếng Việt',
   avatarUrl: '',
   storageQuotaGB: 10,
   storageUsedGB: 0,
@@ -225,7 +224,6 @@ export const UserPortal: React.FC = () => {
           jobTitle: me.jobTitle ?? prev.jobTitle,
           location: me.location ?? prev.location,
           timezone: me.timezone ?? prev.timezone,
-          language: me.language ?? prev.language,
         }));
       }
     } catch (error) {
@@ -310,7 +308,7 @@ export const UserPortal: React.FC = () => {
       await fetchFolders(currentFolderId);
       showNotification(`Đã di chuyển thư mục "${movingFolder.name}" thành công!`, 'success');
     } catch (error: any) {
-      const msg = error?.response?.data?.message || 'Di chuyển thư mục thất bại.';
+      const msg = error?.response?.data?.message || error?.message || 'Di chuyển thư mục thất bại.';
       showNotification(msg, 'error');
     } finally {
       setMovingFolder(null);
