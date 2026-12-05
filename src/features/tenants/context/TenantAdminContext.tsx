@@ -13,6 +13,8 @@ import {
   createTenantUser,
   createDepartmentAdminApi,
   allocateDepartmentQuotaApi,
+  adjustDepartmentQuotaByProviderApi,
+  ProviderQuotaTargetPayload,
   getTenantDepartments,
   getTenantUsers,
   getTenantStorageQuota,
@@ -129,6 +131,9 @@ export interface TenantAdminContextType {
 
   // DecideQuotaModal / TenantDepartmentsView → cấp quota cho phòng ban
   handleAllocateDepartmentQuota: (departmentId: string, quotaGBOrBytes: number, isBytes?: boolean) => Promise<boolean>;
+
+  // AllocateDepartmentQuotaModal (tab Theo nguồn) → điều chỉnh quota từng provider
+  handleAdjustDepartmentQuotaByProvider: (departmentId: string, items: ProviderQuotaTargetPayload[]) => Promise<boolean>;
 
 }
 
@@ -527,6 +532,40 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
   };
 
+  const handleAdjustDepartmentQuotaByProvider = async (
+    departmentId: string,
+    items: ProviderQuotaTargetPayload[]
+  ): Promise<boolean> => {
+    try {
+      await adjustDepartmentQuotaByProviderApi(tenant.id, departmentId, items);
+
+      const targetDept = departments.find((d) => d.id === departmentId);
+      const deptName = targetDept?.name || 'Phòng ban';
+
+      addToast('success', `Đã cập nhật hạn mức theo nguồn lưu trữ cho phòng ban ${deptName}!`);
+      await refreshDepartments();
+      await refreshTenantData(tenant.id);
+      bumpQuotaRefreshVersion();
+
+      setEvents((prev) => [
+        {
+          id: `evt-${Date.now()}`,
+          text: `Điều chỉnh hạn mức theo nguồn lưu trữ cho phòng ban ${deptName}`,
+          timeAgo: 'Just now',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'storage',
+        },
+        ...prev,
+      ]);
+      return true;
+    } catch (err: any) {
+      console.error('[TenantAdminContext] Lỗi khi điều chỉnh quota theo provider:', err);
+      const errMsg = err?.response?.data?.message || err?.message || 'Không thể cập nhật hạn mức theo nguồn lưu trữ.';
+      addToast('error', errMsg);
+      return false;
+    }
+  };
+
   return (
     <TenantAdminContext.Provider
       value={{
@@ -558,6 +597,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
         handleUserCreated,
         handleCreateDepartmentAdmin,
         handleAllocateDepartmentQuota,
+        handleAdjustDepartmentQuotaByProvider,
       }}
     >
       {children}

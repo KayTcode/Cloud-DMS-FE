@@ -133,6 +133,28 @@ export async function allocateDepartmentQuotaApi(
   return response?.value || response?.data || response;
 }
 
+export interface ProviderQuotaTargetPayload {
+  storageProviderId: string;
+  expectedGrantedBytes: number;
+  targetBytes: number;
+}
+
+/**
+ * Command: Điều chỉnh hạn mức phòng ban theo từng nguồn lưu trữ (đặt giá trị đích)
+ * Khớp BE: AdjustDepartmentQuotaByProviderCommand -> PUT /api/tenant/{tenantId}/departments/{departmentId}/quota-allocations
+ */
+export async function adjustDepartmentQuotaByProviderApi(
+  tenantId: string,
+  departmentId: string,
+  items: ProviderQuotaTargetPayload[]
+): Promise<import('@/features/tenants/api/tenantQueries').DepartmentQuotaAllocationsDto> {
+  const response = await apiClient.put<any, any>(
+    API_ENDPOINTS.TENANTS.DEPARTMENT_QUOTA_ALLOCATIONS(tenantId, departmentId),
+    { items }
+  );
+  return response?.value || response?.data || response;
+}
+
 export interface OffboardDepartmentAdminPayload {
   departmentAdminId: string;
   targetUserId?: string | null;

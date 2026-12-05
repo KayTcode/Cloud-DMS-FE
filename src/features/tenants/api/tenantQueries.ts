@@ -335,6 +335,67 @@ export async function getTenantEvents(tenantId: string): Promise<TenantEvent[]> 
   }
 }
 
+export interface DepartmentQuotaAllocationItem {
+  storageProviderId: string;
+  storageProviderName: string;
+  providerType: string;
+  grantedBytes: number;
+  allocatedToChildrenBytes: number;
+  usedBytes: number;
+  reducibleBytes: number;
+  tenantFreeBytes: number;
+  minTargetBytes: number;
+  maxTargetBytes: number;
+}
+
+export interface DepartmentQuotaAllocationsDto {
+  departmentId: string;
+  departmentName: string;
+  totalGrantedBytes: number;
+  items: DepartmentQuotaAllocationItem[];
+}
+
+/**
+ * Query: Xem hạn mức phòng ban theo từng nguồn lưu trữ
+ * Khớp BE: GetDepartmentQuotaAllocationsQuery -> GET /api/tenant/{tenantId}/departments/{departmentId}/quota-allocations
+ */
+export async function getDepartmentQuotaAllocationsApi(
+  tenantId: string,
+  departmentId: string
+): Promise<DepartmentQuotaAllocationsDto | null> {
+  try {
+    const res: any = await apiClient.get(
+      API_ENDPOINTS.TENANTS.DEPARTMENT_QUOTA_ALLOCATIONS(tenantId, departmentId)
+    );
+    const data = res?.value || res?.data || res;
+    if (data && data.departmentId) {
+      return {
+        departmentId: data.departmentId,
+        departmentName: data.departmentName ?? '',
+        totalGrantedBytes: Number(data.totalGrantedBytes || 0),
+        items: Array.isArray(data.items)
+          ? data.items.map((item: any) => ({
+              storageProviderId: item.storageProviderId,
+              storageProviderName: item.storageProviderName ?? '',
+              providerType: item.providerType ?? '',
+              grantedBytes: Number(item.grantedBytes || 0),
+              allocatedToChildrenBytes: Number(item.allocatedToChildrenBytes || 0),
+              usedBytes: Number(item.usedBytes || 0),
+              reducibleBytes: Number(item.reducibleBytes || 0),
+              tenantFreeBytes: Number(item.tenantFreeBytes || 0),
+              minTargetBytes: Number(item.minTargetBytes || 0),
+              maxTargetBytes: Number(item.maxTargetBytes || 0),
+            }))
+          : [],
+      };
+    }
+    return null;
+  } catch (error) {
+    console.warn('[Tenant] Lỗi khi lấy quota phòng ban theo provider:', error);
+    return null;
+  }
+}
+
 /**
  * Query: Lấy chi tiết phòng ban của Tenant (kèm thông tin Trưởng phòng và danh sách nhân sự)
  * Khớp BE: GetDepartmentDetailQuery -> GET /api/tenant/{tenantId}/departments/{departmentId}
