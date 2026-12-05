@@ -273,7 +273,7 @@ export interface CreateSystemTenantPayload {
   adminLastName?: string;
   adminPhoneNumber?: string;
   region?: string;
-  /** Các kho lưu trữ bổ sung (ngoài provider chính). Được gọi riêng qua addTenantQuotaApi sau khi tạo tenant. */
+  /** Các kho lưu trữ bổ sung (ngoài provider chính). Được gửi cùng payload tạo tenant, backend xử lý trong CreateTenantAdminCommand. */
   additionalAllocations?: Array<{ storageProviderId: string; quotaBytes: number }>;
 }
 
