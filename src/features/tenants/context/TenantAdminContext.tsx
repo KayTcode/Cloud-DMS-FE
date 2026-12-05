@@ -449,17 +449,8 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   const handleCreateDepartmentAdmin = async (payload: CreateDepartmentAdminPayload): Promise<boolean> => {
     try {
-      const { additionalAllocations, ...createPayload } = payload;
-      const createdAdmin = await createDepartmentAdminApi(tenant.id, createPayload);
-
-      if (additionalAllocations?.length && payload.departmentId && createdAdmin.id) {
-        const totalAdditionalBytes = additionalAllocations.reduce((sum, a) => sum + a.quotaBytes, 0);
-        if (totalAdditionalBytes > 0) {
-          await Promise.allSettled([
-            departmentApi.allocateUserQuota(payload.departmentId, createdAdmin.id, totalAdditionalBytes),
-          ]);
-        }
-      }
+      // additionalAllocations được xử lý trong backend (CreateDepartmentAdminCommand).
+      const createdAdmin = await createDepartmentAdminApi(tenant.id, payload);
 
       setUsers((prev) => [createdAdmin, ...prev]);
 

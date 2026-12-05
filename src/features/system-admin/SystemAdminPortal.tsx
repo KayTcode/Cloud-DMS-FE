@@ -19,7 +19,6 @@ import {
   createSystemTenantApi,
   toggleTenantStatusApi,
   changeTenantPlanApi,
-  addTenantQuotaApi,
 } from './api/systemAdminCommands';
 import {
   DashboardView,
@@ -197,21 +196,10 @@ export const SystemAdminPortal: React.FC = () => {
   // ---------------------------------------------------------------------------------------
 
   // [POST API] Tạo Doanh nghiệp (Tenant) mới -> POST /api/admin/tenants
+  // additionalAllocations được gửi cùng payload chính, backend xử lý toàn bộ trong CreateTenantAdminCommand.
   const handleCreateTenant = async (payload: CreateSystemTenantPayload) => {
     try {
-      const { additionalAllocations, ...createPayload } = payload;
-      const newTenant = await createSystemTenantApi(createPayload);
-
-      if (additionalAllocations?.length && newTenant.id) {
-        await Promise.allSettled(
-          additionalAllocations.map((alloc) =>
-            addTenantQuotaApi(newTenant.id, {
-              storageProviderId: alloc.storageProviderId,
-              bytes: alloc.quotaBytes,
-            })
-          )
-        );
-      }
+      const newTenant = await createSystemTenantApi(payload);
 
       addToast('success', `Đã tạo thành công tổ chức ${newTenant.name || payload.name}!`);
 

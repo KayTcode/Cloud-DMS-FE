@@ -25,7 +25,7 @@ export interface CreateDepartmentAdminPayload {
   departmentId?: string;
   storageQuotaBytes?: number;
   storageProviderId?: string;
-  /** Các kho bổ sung (ngoài provider chính). Được xử lý riêng sau khi tạo tài khoản. */
+  /** Các kho bổ sung (ngoài provider chính). Được gửi cùng payload, backend xử lý trong CreateDepartmentAdminCommand. */
   additionalAllocations?: Array<{ storageProviderId: string; quotaBytes: number }>;
 }
 
