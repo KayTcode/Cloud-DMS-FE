@@ -30,15 +30,12 @@ export function attachAuthAndIdempotency(config: InternalAxiosRequestConfig): In
 
   const method = config.method?.toLowerCase();
   if (config.headers && ['post', 'put', 'patch', 'delete'].includes(method || '')) {
-    const existingKey = typeof (config.headers as any).get === 'function'
-      ? (config.headers as any).get('Idempotency-Key')
-      : config.headers['Idempotency-Key'];
+    const existingKey =
+      typeof (config.headers as any).get === 'function' ? (config.headers as any).get('Idempotency-Key') : config.headers['Idempotency-Key'];
 
     if (!existingKey) {
       const generatedKey =
-        typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+        typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
       if (typeof (config.headers as any).set === 'function') {
         (config.headers as any).set('Idempotency-Key', generatedKey);
@@ -61,7 +58,7 @@ export function attachAuthAndIdempotency(config: InternalAxiosRequestConfig): In
 // Request Interceptor: Thêm JWT Bearer Token vào header của request & tự động bổ sung Idempotency-Key
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => attachAuthAndIdempotency(config),
-  (error: AxiosError) => Promise.reject(error)
+  (error: AxiosError) => Promise.reject(error),
 );
 
 // Handler hết phiên: AuthContext đăng ký để redirect về /login và xoá user state
@@ -101,13 +98,10 @@ apiClient.interceptors.response.use(
     // Xử lý 202 Accepted với operationId (tác vụ bất đồng bộ)
     if (response.status === 202 && (response.data as any)?.operationId) {
       const operationId = (response.data as any).operationId as string;
-      await waitForOperation(
-        operationId,
-        {
-          get: (path: string) => apiClient.get(path) as Promise<any>,
-          sleep: (ms: number) => new Promise(resolve => setTimeout(resolve, ms)),
-        }
-      );
+      await waitForOperation(operationId, {
+        get: (path: string) => apiClient.get(path) as Promise<any>,
+        sleep: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+      });
       return response.data;
     }
     return response.data;
@@ -157,6 +151,17 @@ apiClient.interceptors.response.use(
         return Promise.reject(new Error('Hệ thống bảo mật chưa sẵn sàng. Vui lòng thử lại sau.'));
       }
 
+      // Xử lý 409: Conflict — ưu tiên detail từ backend, fallback sang thông báo tiếng Việt
+      if (status === 409) {
+        const conflictMsg =
+          (data as any)?.detail ||
+          (data as any)?.message ||
+          (data as any)?.error ||
+          (typeof data === 'string' ? data : null) ||
+          data?.title;
+        return Promise.reject(new Error(conflictMsg || 'Yêu cầu xung đột với trạng thái hiện tại của tài nguyên.'));
+      }
+
       if (status === 400 && data?.errors) {
         if (Array.isArray(data.errors)) {
           const combined = data.errors.filter(Boolean).join('\n');
@@ -176,12 +181,19 @@ apiClient.interceptors.response.use(
       }
 
       const errorData = data as any;
-      const errorMessage = errorData?.detail || errorData?.message || errorData?.error || (typeof data === 'string' ? data : null) || data?.title || error.message || 'Lỗi kết nối máy chủ';
+      const errorMessage =
+        errorData?.detail ||
+        errorData?.message ||
+        errorData?.error ||
+        (typeof data === 'string' ? data : null) ||
+        data?.title ||
+        error.message ||
+        'Lỗi kết nối máy chủ';
       return Promise.reject(new Error(errorMessage));
     }
 
     return Promise.reject(new Error('Không thể kết nối đến máy chủ API'));
-  }
+  },
 );
 
 export default apiClient;
