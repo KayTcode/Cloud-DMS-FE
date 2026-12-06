@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Building2,
   RefreshCw,
@@ -31,6 +31,10 @@ export const DepartmentQuotaHistoryTable: React.FC<DepartmentQuotaHistoryTablePr
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  // Giu callback trong ref de no khong lot vao deps cua fetch (tranh vong lap fetch).
+  const toastRef = useRef(onShowToast);
+  toastRef.current = onShowToast;
+
   const fetchDepartmentQuotaLogs = useCallback(async () => {
     if (!tenantId) return;
     try {
@@ -59,11 +63,11 @@ export const DepartmentQuotaHistoryTable: React.FC<DepartmentQuotaHistoryTablePr
       setHasNext(res?.hasNextPage ?? page < (res?.totalPages ?? 1));
     } catch (err: any) {
       console.error('Lỗi nạp lịch sử quota phòng ban:', err);
-      onShowToast?.('Không thể tải lịch sử hạn mức phòng ban.', 'error');
+      toastRef.current?.('Không thể tải lịch sử hạn mức phòng ban.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [tenantId, page, pageSize, searchTerm, onShowToast]);
+  }, [tenantId, page, pageSize, searchTerm]);
 
   useEffect(() => {
     fetchDepartmentQuotaLogs();

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Share2,
   Folder,
@@ -81,6 +81,10 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
   }, [searchQuery]);
 
   // Fetch shared files from API
+  // Giu callback trong ref de no khong lot vao deps cua fetch (tranh vong lap fetch).
+  const toastRef = useRef(onShowToast);
+  toastRef.current = onShowToast;
+
   const fetchSharedFiles = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -104,13 +108,11 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
         || error?.response?.data?.message
         || 'Không thể tải danh sách tệp tin chia sẻ từ máy chủ.';
       setErrorMessage(msg);
-      if (onShowToast) {
-        onShowToast(msg, 'error');
-      }
+      toastRef.current?.(msg, 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [pageNumber, pageSize, debouncedSearch, selectedFileType, sharedByFilter, sortField, sortAsc, onShowToast]);
+  }, [pageNumber, pageSize, debouncedSearch, selectedFileType, sharedByFilter, sortField, sortAsc]);
 
   useEffect(() => {
     fetchSharedFiles();

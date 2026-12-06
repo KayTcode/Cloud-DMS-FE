@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Clock,
   RefreshCw,
@@ -34,19 +34,26 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
   const [selectedRequest, setSelectedRequest] = useState<PendingQuotaRequestDto | null>(null);
   const [isDecideModalOpen, setIsDecideModalOpen] = useState<boolean>(false);
 
+  // Giu callback trong ref: parent truyen ham inline nen identity doi moi lan render.
+  // Neu de trong deps, toast loi -> parent re-render -> fetch lai -> lap vo han.
+  const toastRef = useRef(onShowToast);
+  toastRef.current = onShowToast;
+  const countRef = useRef(onCountChange);
+  countRef.current = onCountChange;
+
   const fetchPending = useCallback(async () => {
     try {
       setIsLoading(true);
       const data = await quotaApi.getPendingForMe();
       setRequests(data);
-      onCountChange?.(data.length);
+      countRef.current?.(data.length);
     } catch (err: any) {
       console.error('Lỗi nạp danh sách yêu cầu chờ duyệt:', err);
-      onShowToast?.('Không thể nạp danh sách yêu cầu chờ duyệt.', 'error');
+      toastRef.current?.('Không thể nạp danh sách yêu cầu chờ duyệt.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [onShowToast, onCountChange]);
+  }, []);
 
   useEffect(() => {
     fetchPending();
