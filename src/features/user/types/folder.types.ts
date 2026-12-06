@@ -7,8 +7,6 @@ export interface DriveFileDto {
   createdAt: string;
   updatedAt?: string;
   authorName?: string;
-  isSharedLink?: boolean;
-  isSharedToDepartment?: boolean;
 }
 
 export interface FolderDto {

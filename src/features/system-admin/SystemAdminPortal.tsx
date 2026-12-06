@@ -89,20 +89,21 @@ export const SystemAdminPortal: React.FC = () => {
 
   // [Query API] Lấy danh sách Tổ chức (Tenants) với Phân trang, Tìm kiếm & Lọc trạng thái
   // URL Backend: GET /api/admin/tenants?pageNumber=...&pageSize=10&searchTerm=...
-  const fetchTenants = useCallback(async (page: number, search: string) => {
+  const fetchTenants = useCallback(async (page: number, search: string, throwOnError = false) => {
     setIsLoadingTenants(true);
     try {
       const result = await getSystemTenantsApi({
         pageNumber: page,
         pageSize: 10,
         searchTerm: search,
-      });
+      }, throwOnError);
       setTenants(result.items);
       setCurrentPage(result.pageNumber);
       setTotalPages(result.totalPages);
       setTotalCount(result.totalCount);
     } catch (err: any) {
       console.error('Error fetching system tenants:', err);
+      if (throwOnError) throw err;
     } finally {
       setIsLoadingTenants(false);
     }
@@ -130,12 +131,12 @@ export const SystemAdminPortal: React.FC = () => {
   }, []);
 
   // [Query API] Tải toàn bộ dữ liệu thống kê cho Dashboard View (Gộp 4 API bằng Promise.all)
-  const loadDashboardData = useCallback(async () => {
+  const loadDashboardData = useCallback(async (throwOnError = false) => {
     try {
       const [tList, aList, pList, lList] = await Promise.all([
-        getSystemTenantsListApi(),
+        getSystemTenantsListApi(undefined, throwOnError),
         getSystemActivitiesApi(),
-        getStorageProvidersApi(),
+        getStorageProvidersApi(throwOnError),
         getAuditLogsApi().catch(() => []),
       ]);
       setTenants(tList);
@@ -144,6 +145,7 @@ export const SystemAdminPortal: React.FC = () => {
       setAuditLogs(lList);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
+      if (throwOnError) throw err;
     }
   }, []);
 
@@ -366,9 +368,11 @@ export const SystemAdminPortal: React.FC = () => {
         onToggleStatus={(tenantId) => toggleTenantStatusApi(tenantId, selectedQuickTenant?.status || 'Active')}
         onChangePlan={(tenantId, plan) => changeTenantPlanApi(tenantId, plan)}
         onOpenPortal={handleOpenDeepPortal}
-        onQuotaUpdated={() => {
-          loadDashboardData();
-          getStorageProvidersApi().then(setProviders).catch(() => { });
+        onQuotaUpdated={async () => {
+          // Dashboard also writes tenants; restore the filtered page after it completes.
+          const results = await Promise.allSettled([loadDashboardData(true)]);
+          results.push(...await Promise.allSettled([fetchTenants(currentPage, searchQuery, true)]));
+          if (results.some(result => result.status === 'rejected')) throw new Error('Không thể làm mới đầy đủ dữ liệu quota.');
           addToast('success', 'Hạn mức Quota của Tenant đã được cập nhật!');
         }}
       />

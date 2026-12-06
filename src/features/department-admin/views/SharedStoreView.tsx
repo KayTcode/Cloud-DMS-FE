@@ -373,15 +373,6 @@ export const SharedStoreView: React.FC = () => {
           driveOwnerId={deptId}
           isReadOnly={isReadOnly}
           onRefreshItems={() => fetchFolders(currentFolderId)}
-          onUnshareFromDepartment={async (item) => {
-            try {
-              await driveApi.unshareFromDepartment(item.id);
-              await fetchFolders(currentFolderId);
-              showNotification('Đã gỡ khỏi Kho chung.', 'success');
-            } catch (err: any) {
-              showNotification(err?.response?.data?.message || err?.message || 'Không thể gỡ khỏi Kho chung.', 'error');
-            }
-          }}
         />
       )}
 

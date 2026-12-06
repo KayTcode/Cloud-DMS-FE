@@ -16,7 +16,6 @@ import {
   NewFolderModal,
   ShareModal,
 } from './components';
-import { SelectSharedFolderModal } from './components/SelectSharedFolderModal';
 import { FolderDto, BreadcrumbItem } from './types/folder.types';
 import { folderApi } from './api/folderApi';
 import {
@@ -159,7 +158,6 @@ export const UserPortal: React.FC = () => {
   // Modals state
   const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
   const [shareItem, setShareItem] = useState<ShareTarget | null>(null);
-  const [shareTarget, setShareTarget] = useState<DriveItem | null>(null);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [isAdjustQuotaOpen, setIsAdjustQuotaOpen] = useState(false);
   const [selectedDeptForQuota, setSelectedDeptForQuota] = useState<DepartmentQuota | null>(null);
@@ -602,36 +600,6 @@ export const UserPortal: React.FC = () => {
     }
   };
 
-  // Share to department shared store
-  const handleShareToDepartment = (item: DriveItem) => {
-    setShareTarget(item);
-  };
-
-  const handleUnshareFromDepartment = async (item: DriveItem) => {
-    try {
-      await driveApi.unshareFromDepartment(item.id);
-      showNotification('Đã gỡ khỏi Kho chung.', 'success');
-      await fetchDriveItems(currentFolderId, searchQuery);
-    } catch (error: any) {
-      const errMsg = error?.response?.data?.message || error?.message || 'Không thể gỡ khỏi Kho chung.';
-      showNotification(errMsg, 'error');
-    }
-  };
-
-  const handleSelectSharedFolder = async (folderId: string | null) => {
-    if (!shareTarget) return;
-    try {
-      await driveApi.shareToDepartment(shareTarget.id, folderId);
-      showNotification('Đã chia sẻ vào Kho chung.', 'success');
-      await fetchDriveItems(currentFolderId, searchQuery);
-    } catch (error: any) {
-      const errMsg = error?.response?.data?.message || error?.message || 'Không thể chia sẻ vào Kho chung.';
-      showNotification(errMsg, 'error');
-    } finally {
-      setShareTarget(null);
-    }
-  };
-
   const handleSaveDepartmentQuota = (deptId: string, newQuotaGB: number) => {
     setDepartmentQuotas((prev) =>
       prev.map((q) => {
@@ -720,8 +688,6 @@ export const UserPortal: React.FC = () => {
             isReadOnly={isReadOnly}
             onConfirmHandover={handleConfirmHandover}
             onRenameFile={handleRenameFile}
-            onShareToDepartment={handleShareToDepartment}
-            onUnshareFromDepartment={handleUnshareFromDepartment}
             onRefreshItems={() => fetchDriveItems(currentFolderId)}
           />
         )}
@@ -798,13 +764,6 @@ export const UserPortal: React.FC = () => {
         onSaveQuota={handleSaveDepartmentQuota}
       />
 
-      {shareTarget && authUser?.departmentId && (
-        <SelectSharedFolderModal
-          departmentId={authUser.departmentId}
-          onSelect={handleSelectSharedFolder}
-          onClose={() => setShareTarget(null)}
-        />
-      )}
 
       {/* Hộp thoại xử lý xung đột tệp trùng tên */}
       <FileConflictModal {...conflictModalProps} />

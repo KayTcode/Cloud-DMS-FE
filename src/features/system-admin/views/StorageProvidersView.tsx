@@ -10,12 +10,10 @@ import {
   Layers,
   Activity,
   Key,
-  ArrowRightLeft
 } from 'lucide-react';
 import { StorageProviderItem } from '../types';
 import { ConnectProviderModal } from '../components/ConnectProviderModal';
 import { EditProviderModal } from '../components/EditProviderModal';
-import { StorageMigrationPanel } from '../components/StorageMigrationPanel';
 import {
   getStorageProvidersApi,
   getPendingCloudDeletesApi,
@@ -40,7 +38,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState<StorageProviderItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [migrationOpen, setMigrationOpen] = useState(false);
   // Tệp đã yêu cầu xoá vĩnh viễn nhưng cloud chưa xoá xong: vẫn chiếm dung lượng thật. Không
   // hiện ra thì một tệp kẹt có thể nằm im hàng chục giờ mà không ai biết.
   const [pendingDeletes, setPendingDeletes] = useState<PendingCloudDelete[]>([]);
@@ -97,7 +94,7 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
       const detail = err?.response?.data?.detail;
       const msg =
         detail === 'PROVIDER_STILL_REFERENCED'
-          ? 'Kho lưu trữ vẫn đang được tham chiếu (còn hạn mức đã cấp, tệp tin hoặc job di chuyển dữ liệu).'
+          ? 'Kho lưu trữ vẫn đang được tham chiếu (còn hạn mức đã cấp, tệp tin hoặc thư mục).'
           : err?.response?.data?.message || detail || err?.message || 'Không thể xóa kho lưu trữ.';
       if (onAddToast) {
         onAddToast('error', `Lỗi: ${msg}`);
@@ -129,15 +126,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
             <span>Làm mới</span>
           </button>
 
-          {/* Nút Di chuyển dữ liệu */}
-          <button
-            onClick={() => setMigrationOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200/80 hover:bg-slate-50 text-slate-700 rounded-full text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-          >
-            <ArrowRightLeft className="w-3.5 h-3.5 text-slate-500" />
-            <span>Di chuyển dữ liệu</span>
-          </button>
-
           {/* Nút Kết nối Cloud Provider mới */}
           <button
             onClick={() => setIsConnectModalOpen(true)}
@@ -148,17 +136,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Migration Panel hiển thị khi mở */}
-      {migrationOpen && (
-        <StorageMigrationPanel
-          providers={providers}
-          onClose={() => {
-            setMigrationOpen(false);
-            void fetchProviders();
-          }}
-        />
-      )}
 
       {/* Tệp chưa xoá được trên cloud — vẫn chiếm dung lượng thật */}
       {pendingDeletes.length > 0 && (
@@ -285,17 +262,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
                       />
                     </div>
                   </div>
-                )}
-
-                {(p.migrationReservedBytes || p.migrationRetainedBytes) ? (
-                  <p className="mt-3 text-xs text-amber-700 bg-amber-50/60 p-2 rounded-lg">
-                    Dành chỗ di chuyển: {formatBytes(p.migrationReservedBytes || 0)} · Nguồn chờ dọn: {formatBytes(p.migrationRetainedBytes || 0)}
-                  </p>
-                ) : null}
-                {p.migrationReadOnly && (
-                  <p className="text-xs text-amber-700 bg-amber-50/60 p-2 rounded-lg mt-2">
-                    Kho nguồn đang ở chế độ chỉ đọc.
-                  </p>
                 )}
 
                 {/* Bảng phân tích chi tiết dung lượng */}

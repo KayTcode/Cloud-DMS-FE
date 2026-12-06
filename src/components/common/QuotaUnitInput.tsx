@@ -11,9 +11,11 @@ import {
 } from '@/utils/quotaUnitUtils';
 
 export interface QuotaUnitInputProps {
-  value: number;
+  value: number | null;
   unit: QuotaUnit;
   onChange: (value: number, unit: QuotaUnit, bytes: number) => void;
+  onEmpty?: (unit: QuotaUnit) => void;
+  preservePrecision?: boolean;
   maxBytes?: number;
   minBytes?: number;
   label?: string;
@@ -30,6 +32,8 @@ export const QuotaUnitInput: React.FC<QuotaUnitInputProps> = ({
   value,
   unit,
   onChange,
+  onEmpty,
+  preservePrecision = false,
   maxBytes,
   minBytes = 0,
   label,
@@ -41,15 +45,16 @@ export const QuotaUnitInput: React.FC<QuotaUnitInputProps> = ({
   placeholder = 'Nhập dung lượng...',
   autoConvertOnUnitChange = true,
 }) => {
-  const currentBytes = unitToBytes(value, unit);
-  const isOverMax = maxBytes !== undefined && maxBytes > 0 && currentBytes > maxBytes;
-  const isUnderMin = minBytes > 0 && currentBytes < minBytes;
+  const currentBytes = unitToBytes(value ?? 0, unit);
+  const isOverMax = maxBytes !== undefined && maxBytes >= 0 && value !== null && currentBytes > maxBytes;
+  const isUnderMin = minBytes > 0 && value !== null && currentBytes < minBytes;
   const hasError = !!error || isOverMax || isUnderMin;
 
   const handleValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
-    const num = parseFloat(raw);
-    const safeNum = isNaN(num) ? 0 : num;
+    const num = raw.trim() === '' ? NaN : Number(raw);
+    if (!Number.isFinite(num) && onEmpty) { onEmpty(unit); return; }
+    const safeNum = Number.isFinite(num) ? num : 0;
     const bytes = unitToBytes(safeNum, unit);
     onChange(safeNum, unit, bytes);
   };
@@ -58,8 +63,10 @@ export const QuotaUnitInput: React.FC<QuotaUnitInputProps> = ({
     const newUnit = e.target.value as QuotaUnit;
     if (newUnit === unit) return;
 
+    if (value === null) { onEmpty?.(newUnit); return; }
     if (autoConvertOnUnitChange && value > 0) {
-      const converted = convertBetweenUnits(value, unit, newUnit, newUnit === 'MB' ? 0 : 2);
+      const converted = preservePrecision ? value * UNIT_BYTES[unit] / UNIT_BYTES[newUnit]
+        : convertBetweenUnits(value, unit, newUnit, newUnit === 'MB' ? 0 : 2);
       const bytes = unitToBytes(converted, newUnit);
       onChange(converted, newUnit, bytes);
     } else {
@@ -70,7 +77,7 @@ export const QuotaUnitInput: React.FC<QuotaUnitInputProps> = ({
 
   // Quy đổi tương đương để hiển thị phụ
   let equivalentText = '';
-  if (value > 0) {
+  if (value !== null && value > 0) {
     if (unit === 'MB' && value >= 100) {
       equivalentText = `≈ ${(value / 1024).toFixed(2)} GB`;
     } else if (unit === 'TB') {
@@ -102,7 +109,8 @@ export const QuotaUnitInput: React.FC<QuotaUnitInputProps> = ({
             type="number"
             min={0}
             step="any"
-            value={value || ''}
+            value={value !== null && Number.isFinite(value) ? value : ''}
+            required={required}
             onChange={handleValueChange}
             disabled={disabled}
             placeholder={placeholder}

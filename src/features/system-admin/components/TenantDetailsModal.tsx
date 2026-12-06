@@ -1,3 +1,4 @@
+import { useTenantQuotaEditor } from './useTenantQuotaEditor';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -26,23 +27,15 @@ import {
 } from 'lucide-react';
 import { OffboardTenantAdminModal } from './OffboardTenantAdminModal';
 import { AssignTenantAdminModal } from './AssignTenantAdminModal';
-import { SystemTenant, PlanType, StorageProviderItem } from '../types';
+import { SystemTenant, PlanType } from '../types';
 import {
-  getTenantStorageQuota,
   getTenantUsers,
   getTenantDepartments,
-  TenantQuotaData
 } from '@/features/tenants/api';
-import { QuotaFeatureToggle } from '@/features/quota';
 import {
-  allocateTenantStorageQuotaApi,
   resendVacantTenantAdminInvitationApi,
   cancelVacantTenantAdminInvitationApi
 } from '../api/systemAdminCommands';
-import {
-  getStorageProviderAvailableQuotaApi,
-  getStorageProvidersApi
-} from '../api/systemAdminQueries';
 import { QuotaUnitInput } from '@/components/common/QuotaUnitInput';
 import {
   QuotaUnit,
@@ -59,7 +52,7 @@ interface TenantDetailsModalProps {
   onToggleStatus: (id: string) => void;
   onChangePlan: (id: string, newPlan: PlanType) => void;
   onOpenPortal?: (tenant: SystemTenant, targetTab?: string) => void;
-  onQuotaUpdated?: (tenantId: string, newQuotaBytes: number) => void;
+  onQuotaUpdated?: (tenantId: string, newQuotaBytes: number) => void | Promise<void>;
 }
 
 const formatBytes = (bytes: number): string => {
@@ -83,7 +76,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
 
   // Loading & Base Data
   const [isLoading, setIsLoading] = useState(false);
-  const [realQuota, setRealQuota] = useState<TenantQuotaData | null>(null);
   const [realUsersCount, setRealUsersCount] = useState<number | null>(null);
   const [tenantUsers, setTenantUsers] = useState<any[]>([]);
   const [realDepartmentsCount, setRealDepartmentsCount] = useState<number | null>(null);
@@ -97,127 +89,28 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
     text: string;
   } | null>(null);
 
-  // Quota Adjustment States
-  const [quotaValue, setQuotaValue] = useState<number>(10);
-  const [quotaUnit, setQuotaUnit] = useState<QuotaUnit>('GB');
-  const [isSavingQuota, setIsSavingQuota] = useState(false);
-  const [quotaSuccessMessage, setQuotaSuccessMessage] = useState<string | null>(null);
-  const [quotaErrorMessage, setQuotaErrorMessage] = useState<string | null>(null);
-  const [providers, setProviders] = useState<StorageProviderItem[]>([]);
-  const [selectedProviderId, setSelectedProviderId] = useState<string>('');
-  const [providerAvailable, setProviderAvailable] = useState<{
-    totalGB: number;
-    cloudFreeGB: number;
-    alreadyAllocatedGB: number;
-    availableToAllocateGB: number;
-  } | null>(null);
+  const {
+    realQuota, providers, selectedProviderId, selectProvider, quotaValue, quotaUnit, setQuotaValueAndUnit,
+    quotaErrorMessage, quotaSuccessMessage, isSavingQuota, isTenantSuspended, providerAvailable,
+    availabilityError, availabilityLoading, quotaLoading, validInput, targetQuotaBytes, deltaBytes,
+    isChanged, isAboveMax, canSave, maxAllowedBytes, providerRemainingBytes,
+    handleResetQuota, handleSaveQuota, refreshAvailability, retry, clearQuotaSuccessMessage, clearQuotaErrorMessage,
+  } = useTenantQuotaEditor(tenant, onQuotaUpdated);
 
-  // Load tenant stats & providers
   useEffect(() => {
+    let active = true;
+    setActiveTab('overview'); setTenantUsers([]); setTenantDepartments([]);
+    setRealUsersCount(null); setRealDepartmentsCount(null);
     if (!tenant?.id) return;
-
-    let isMounted = true;
     setIsLoading(true);
-    setQuotaSuccessMessage(null);
-    setQuotaErrorMessage(null);
-    setActiveTab('overview');
-
-    Promise.allSettled([
-      getTenantStorageQuota(tenant.id),
-      getTenantUsers(tenant.id),
-      getTenantDepartments(tenant.id),
-      getStorageProvidersApi(),
-    ]).then(([quotaRes, usersRes, deptsRes, providersRes]) => {
-      if (!isMounted) return;
-
-      let initialQuotaBytes = 0;
-      let initialProviderId = '';
-
-      if (quotaRes.status === 'fulfilled' && quotaRes.value) {
-        setRealQuota(quotaRes.value);
-        initialQuotaBytes = quotaRes.value.storageQuotaBytes || 0;
-        initialProviderId = quotaRes.value.storageProviderId || '';
-      } else {
-        setRealQuota(null);
-      }
-
-      if (usersRes.status === 'fulfilled' && usersRes.value) {
-        setRealUsersCount(usersRes.value.length);
-        setTenantUsers(usersRes.value);
-      } else {
-        setRealUsersCount(null);
-        setTenantUsers([]);
-      }
-
-      if (deptsRes.status === 'fulfilled' && deptsRes.value) {
-        setRealDepartmentsCount(deptsRes.value.length);
-        setTenantDepartments(deptsRes.value);
-      } else {
-        setRealDepartmentsCount(null);
-        setTenantDepartments([]);
-      }
-
-      let validProviders: StorageProviderItem[] = [];
-      if (providersRes.status === 'fulfilled' && Array.isArray(providersRes.value)) {
-        validProviders = providersRes.value;
-        setProviders(validProviders);
-      }
-
-      // Initialize quotaValue and quotaUnit
-      const currentBytes = initialQuotaBytes > 0 ? initialQuotaBytes : 10 * UNIT_BYTES.GB;
-      if (currentBytes >= UNIT_BYTES.TB) {
-        setQuotaUnit('TB');
-        setQuotaValue(bytesToUnit(currentBytes, 'TB'));
-      } else if (currentBytes < UNIT_BYTES.GB) {
-        setQuotaUnit('MB');
-        setQuotaValue(bytesToUnit(currentBytes, 'MB'));
-      } else {
-        setQuotaUnit('GB');
-        setQuotaValue(bytesToUnit(currentBytes, 'GB'));
-      }
-
-      // Determine selected provider
-      if (initialProviderId && validProviders.some(p => p.id === initialProviderId)) {
-        setSelectedProviderId(initialProviderId);
-      } else if (validProviders.length > 0) {
-        setSelectedProviderId(validProviders[0].id);
-      }
-
+    void Promise.allSettled([getTenantUsers(tenant.id), getTenantDepartments(tenant.id)]).then(([users, depts]) => {
+      if (!active) return;
+      if (users.status === 'fulfilled' && users.value) { setTenantUsers(users.value); setRealUsersCount(users.value.length); }
+      if (depts.status === 'fulfilled' && depts.value) { setTenantDepartments(depts.value); setRealDepartmentsCount(depts.value.length); }
       setIsLoading(false);
     });
-
-    return () => {
-      isMounted = false;
-    };
+    return () => { active = false; };
   }, [tenant?.id]);
-
-  // Load available quota of selected provider
-  useEffect(() => {
-    if (!selectedProviderId) {
-      setProviderAvailable(null);
-      return;
-    }
-
-    let isMounted = true;
-    getStorageProviderAvailableQuotaApi(selectedProviderId)
-      .then((res) => {
-        if (!isMounted || !res) return;
-        setProviderAvailable({
-          totalGB: Math.round(res.totalCapacityBytes / (1024 * 1024 * 1024)),
-          cloudFreeGB: Math.round(res.cloudFreeBytes / (1024 * 1024 * 1024)),
-          alreadyAllocatedGB: Math.round(res.alreadyAllocatedBytes / (1024 * 1024 * 1024)),
-          availableToAllocateGB: Math.round(res.availableToAllocateBytes / (1024 * 1024 * 1024)),
-        });
-      })
-      .catch((err) => {
-        console.error('Failed to get provider available quota:', err);
-        if (isMounted) setProviderAvailable(null);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedProviderId]);
 
   if (!tenant) return null;
 
@@ -241,116 +134,13 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
   const remainingQuotaDisplay = formatBytes(unallocatedBytes);
   const allocatedToDeptsDisplay = formatBytes(allocatedToDeptsBytes);
 
-  // Boundaries for Quota Adjustment
-  // Min: Không được nhỏ hơn mức Quota đã cấp cho các phòng ban hoặc dữ liệu file thực tế
+  // Advisory only: the backend permits reductions below committed/used bytes and applies quota locks.
   const minRequiredBytes = Math.max(allocatedToDeptsBytes, actualPhysicalUsedBytes);
+  const isBelowCommitments = validInput && targetQuotaBytes !== null && targetQuotaBytes < minRequiredBytes;
+  const selectedProvider = providers.find(p => p.id === selectedProviderId);
+  const providerRemainingGB = providerRemainingBytes / UNIT_BYTES.GB;
 
-  // Selected provider details & Available pool
-  const selectedProvider = providers.find((p) => p.id === selectedProviderId);
-  const providerRemainingGB = providerAvailable?.availableToAllocateGB ?? 1000;
-  const providerRemainingBytes = providerRemainingGB * UNIT_BYTES.GB;
-
-  // If tenant is on this provider, they can increase by providerRemainingBytes
-  const maxAllowedBytes = providerAvailable
-    ? Math.max(minRequiredBytes, quotaBytes + providerRemainingBytes)
-    : Math.max(minRequiredBytes + 50 * UNIT_BYTES.GB, quotaBytes + 50 * UNIT_BYTES.GB);
-
-  // Delta calculations
-  const isTenantSuspended = realQuota?.isActive === false || tenant.status === 'Suspended';
-  const targetQuotaBytes = unitToBytes(quotaValue, quotaUnit);
-  const deltaBytes = targetQuotaBytes - quotaBytes;
-  const isChanged = targetQuotaBytes !== quotaBytes;
-  const isBelowMin = targetQuotaBytes < minRequiredBytes;
-  const isAboveMax = deltaBytes > providerRemainingBytes;
-  const canSave = isChanged && !isBelowMin && !isAboveMax && !isSavingQuota && !isTenantSuspended && Boolean(selectedProviderId);
-
-  const handleResetQuota = () => {
-    if (isTenantSuspended) return;
-    const currentBytes = quotaBytes || 10 * UNIT_BYTES.GB;
-    if (currentBytes >= UNIT_BYTES.TB) {
-      setQuotaUnit('TB');
-      setQuotaValue(bytesToUnit(currentBytes, 'TB'));
-    } else if (currentBytes < UNIT_BYTES.GB) {
-      setQuotaUnit('MB');
-      setQuotaValue(bytesToUnit(currentBytes, 'MB'));
-    } else {
-      setQuotaUnit('GB');
-      setQuotaValue(bytesToUnit(currentBytes, 'GB'));
-    }
-    setQuotaSuccessMessage(null);
-    setQuotaErrorMessage(null);
-  };
-
-  // Submit quota change to backend
-  const handleSaveQuota = async () => {
-    if (!tenant?.id) return;
-    if (isTenantSuspended) {
-      setQuotaErrorMessage(`Tenant '${tenant.name}' hiện đang bị vô hiệu hóa (${tenant.status}). Vui lòng kích hoạt lại Tenant trước khi điều chỉnh Quota.`);
-      return;
-    }
-    const providerId = selectedProviderId || realQuota?.storageProviderId;
-    if (!providerId) {
-      setQuotaErrorMessage('Chưa xác định Cloud Storage Provider để cấp Quota.');
-      return;
-    }
-
-    if (isBelowMin) {
-      setQuotaErrorMessage(`Hạn mức không thể nhỏ hơn dung lượng đã phân bổ cho các phòng ban (${allocatedToDeptsDisplay}).`);
-      return;
-    }
-
-    if (isAboveMax) {
-      setQuotaErrorMessage(`Vượt quá dung lượng khả dụng của Cloud Provider (${providerRemainingGB} GB).`);
-      return;
-    }
-
-    setIsSavingQuota(true);
-    setQuotaErrorMessage(null);
-    setQuotaSuccessMessage(null);
-
-    try {
-      const targetBytes = targetQuotaBytes;
-      await allocateTenantStorageQuotaApi(tenant.id, {
-        storageProviderId: providerId,
-        quotaBytes: targetBytes,
-      });
-
-      // Refetch updated quota
-      const updated = await getTenantStorageQuota(tenant.id);
-      if (updated) {
-        setRealQuota(updated);
-        const newBytes = updated.storageQuotaBytes;
-        setQuotaValue(bytesToUnit(newBytes, quotaUnit));
-      }
-
-      // Refetch provider availability
-      if (providerId) {
-        getStorageProviderAvailableQuotaApi(providerId)
-          .then((res) => {
-            if (res) {
-              setProviderAvailable({
-                totalGB: Math.round(res.totalCapacityBytes / (1024 * 1024 * 1024)),
-                cloudFreeGB: Math.round(res.cloudFreeBytes / (1024 * 1024 * 1024)),
-                alreadyAllocatedGB: Math.round(res.alreadyAllocatedBytes / (1024 * 1024 * 1024)),
-                availableToAllocateGB: Math.round(res.availableToAllocateBytes / (1024 * 1024 * 1024)),
-              });
-            }
-          })
-          .catch(() => { });
-      }
-
-      setQuotaSuccessMessage(`Đã cập nhật hạn mức Quota thành công: ${formatQuotaAuto(targetBytes)}!`);
-      if (onQuotaUpdated) {
-        onQuotaUpdated(tenant.id, targetBytes);
-      }
-    } catch (err: any) {
-      setQuotaErrorMessage(err?.response?.data?.message || err.message || 'Lỗi khi cập nhật Quota.');
-    } finally {
-      setIsSavingQuota(false);
-    }
-  };
-
-  // Tra cứu tài khoản Quản trị viên đang chờ kích hoạt (Pending) nếu có
+  // Tài khoản Quản trị viên đang chờ kích hoạt (Pending) nếu có
   const pendingAdminUser = tenantUsers.find(
     (u: any) =>
       (u.role?.includes('TenantAdmin') || (Array.isArray(u.roles) && u.roles.includes('TenantAdmin'))) &&
@@ -792,7 +582,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setQuotaSuccessMessage(null)}
+                    onClick={() => clearQuotaSuccessMessage()}
                     className="text-emerald-600 hover:text-emerald-800 p-0.5"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -808,7 +598,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setQuotaErrorMessage(null)}
+                    onClick={() => clearQuotaErrorMessage()}
                     className="text-rose-600 hover:text-rose-800 p-0.5"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -871,8 +661,8 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                           key={alloc.allocationId}
                           onClick={() => {
                             if (!isTenantSuspended && !isSavingQuota) {
-                              setSelectedProviderId(alloc.storageProviderId);
-                              setQuotaErrorMessage(null);
+                              selectProvider(alloc.storageProviderId);
+                              clearQuotaErrorMessage();
                             }
                           }}
                           className={`p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${isSelected
@@ -929,19 +719,15 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                     </label>
                     {providerAvailable && (
                       <span className="text-[11px] font-medium text-slate-500 font-mono">
-                        Cloud trống: <strong className="text-blue-600 font-bold">{providerAvailable.availableToAllocateGB} GB</strong> / {providerAvailable.totalGB} GB
+                        Cloud trống: <strong className="text-blue-600 font-bold">{formatQuotaAuto(providerAvailable.availableToAllocateBytes, 3)}</strong> / {formatQuotaAuto(providerAvailable.totalCapacityBytes, 3)}
                       </span>
                     )}
                   </div>
 
                   <select
                     value={selectedProviderId}
-                    onChange={(e) => {
-                      setSelectedProviderId(e.target.value);
-                      setQuotaErrorMessage(null);
-                      setQuotaSuccessMessage(null);
-                    }}
-                    disabled={isTenantSuspended || isSavingQuota || providers.length === 0}
+                    onChange={(e) => selectProvider(e.target.value)}
+                    disabled={isTenantSuspended || isSavingQuota || quotaLoading || providers.length === 0}
                     className="w-full px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all cursor-pointer disabled:bg-slate-100 disabled:cursor-not-allowed shadow-2xs"
                   >
                     {providers.length === 0 ? (
@@ -961,11 +747,17 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
 
                   {providerAvailable && (
                     <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono pt-0.5 px-0.5">
-                      <span>Đã cấp cho các Tenant khác: {providerAvailable.alreadyAllocatedGB} GB</span>
-                      <span>Tổng dung lượng Cloud: {providerAvailable.totalGB} GB</span>
+                      <span>Đã cấp cho các Tenant: {formatQuotaAuto(providerAvailable.alreadyAllocatedBytes, 3)}</span>
+                      <span>Tổng dung lượng Cloud: {formatQuotaAuto(providerAvailable.totalCapacityBytes, 3)}</span>
                     </div>
                   )}
                 </div>
+
+                {availabilityLoading && <p role="status" className="text-xs text-slate-500">Đang tải dung lượng khả dụng...</p>}
+                {availabilityError && <div role="alert" className="text-xs text-amber-700">
+                  {availabilityError} <button type="button" disabled={isSavingQuota || availabilityLoading} onClick={() => void refreshAvailability()}>Thử tải lại dung lượng</button>
+                </div>}
+                <button type="button" className="text-xs text-blue-600" disabled={isSavingQuota} onClick={retry}>Tải lại dữ liệu quota</button>
 
                 {/* Quota Unit Input (MB / GB / TB) */}
                 <div className="pt-1">
@@ -973,24 +765,23 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                     label="Hạn mức Quota điều chỉnh"
                     value={quotaValue}
                     unit={quotaUnit}
-                    onChange={(val, u) => {
-                      setQuotaValue(val);
-                      setQuotaUnit(u);
-                      setQuotaSuccessMessage(null);
-                      setQuotaErrorMessage(null);
-                    }}
+                    onChange={setQuotaValueAndUnit}
+                    onEmpty={u => setQuotaValueAndUnit(null, u)}
+                    preservePrecision
+                    required
+                    error={!quotaLoading && !validInput ? 'Vui lòng nhập quota hợp lệ; nhập 0 để thu hồi hạn mức.' : null}
                     maxBytes={maxAllowedBytes}
-                    minBytes={minRequiredBytes}
-                    disabled={isTenantSuspended || isSavingQuota}
-                    helperText={`Tối thiểu: ${formatQuotaAuto(minRequiredBytes)} (Đã cấp PB / Tệp tin). Tối đa khả dụng: ${formatQuotaAuto(maxAllowedBytes)}.`}
+                    minBytes={0}
+                    disabled={isTenantSuspended || isSavingQuota || quotaLoading}
+                    helperText={`Có thể nhập 0. Giảm dưới mức đã dùng/đã phân bổ sẽ áp dụng cơ chế khóa quota. Tối đa hiện tại: ${formatQuotaAuto(maxAllowedBytes)}.`}
                   />
                 </div>
 
                 {/* Validation warnings */}
-                {isBelowMin && (
-                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                    <span>Không thể hạ Quota nhỏ hơn dung lượng đã phân bổ cho các phòng ban ({allocatedToDeptsDisplay}).</span>
+                {isBelowCommitments && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>Hạn mức thấp hơn phần đã phân bổ/đã dùng. Hệ thống sẽ áp dụng khóa quota theo quy tắc hiện tại; dữ liệu được giữ nguyên.</span>
                   </div>
                 )}
 
@@ -1033,16 +824,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                 </div>
               </div>
 
-              {/* Policy Toggle: Request Quota Feature Flag */}
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
-                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-2">
-                  Chính sách yêu cầu Quota của Tenant
-                </span>
-                <QuotaFeatureToggle
-                  tenantId={tenant.id}
-                  tenantName={tenant.name}
-                />
-              </div>
 
             </div>
           )}

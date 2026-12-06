@@ -81,9 +81,6 @@ interface DriveViewProps {
   onConfirmHandover?: (folderId: string) => Promise<void>;
   // File rename (F2b)
   onRenameFile?: (fileId: string, newName: string) => Promise<void>;
-  // Share to department shared store (S2)
-  onShareToDepartment?: (item: DriveItem) => void;
-  onUnshareFromDepartment?: (item: DriveItem) => Promise<void>;
   onRefreshItems?: () => void;
   // F7: learned reactively from the first 403 the org-level download policy
   // returns (not fetched proactively) — disables the download buttons with
@@ -126,8 +123,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
   readOnlyBannerText,
   onConfirmHandover,
   onRenameFile,
-  onShareToDepartment,
-  onUnshareFromDepartment,
   onRefreshItems,
 }) => {
   // F7 fix round 1: real UnscannedDownloadDialog owned here (instead of a
@@ -1002,36 +997,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
 
                             {/* Actions Menu */}
                             <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                              {!isReadOnly && driveKind !== 'DepartmentShared' && !file.isSharedToDepartment && onShareToDepartment && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); onShareToDepartment(file); }}
-                                  className="p-1 rounded-lg text-slate-400 hover:text-green-600 hover:bg-green-50 transition-colors cursor-pointer"
-                                  title="Chia sẻ vào Kho chung"
-                                >
-                                  <Share2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              {!isReadOnly && driveKind !== 'DepartmentShared' && file.isSharedToDepartment && onUnshareFromDepartment && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); void onUnshareFromDepartment(file); }}
-                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                  title="Gỡ khỏi Kho chung"
-                                >
-                                  <Share2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              {!isReadOnly && driveKind === 'DepartmentShared' && file.isSharedLink && onUnshareFromDepartment && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); void onUnshareFromDepartment(file); }}
-                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                  title="Gỡ khỏi Kho chung"
-                                >
-                                  <Share2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
 
                               <DocumentContextMenu
                                 file={file}
@@ -1098,16 +1063,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 title="Tệp có kích thước quá lớn để quét virus"
                               >
                                 <ShieldAlert className="w-2.5 h-2.5 text-amber-500" /> Quá lớn
-                              </span>
-                            )}
-                            {driveKind !== 'DepartmentShared' && file.isSharedToDepartment && (
-                              <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded text-[9px] font-medium">
-                                Kho chung
-                              </span>
-                            )}
-                            {driveKind === 'DepartmentShared' && file.isSharedLink && (
-                              <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200/60 rounded text-[9px] font-medium">
-                                Liên kết
                               </span>
                             )}
                             {driveKind === 'DepartmentShared' && file.authorName && (
@@ -1225,16 +1180,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                       {file.tags.join(' · ')}
                                     </div>
                                   )}
-                                  {driveKind !== 'DepartmentShared' && file.isSharedToDepartment && (
-                                    <span className="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] rounded font-medium mt-0.5">
-                                      Đã chia sẻ vào Kho chung
-                                    </span>
-                                  )}
-                                  {driveKind === 'DepartmentShared' && file.isSharedLink && (
-                                    <span className="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] rounded font-medium mt-0.5">
-                                      Liên kết
-                                    </span>
-                                  )}
                                   {driveKind === 'DepartmentShared' && file.authorName && (
                                     <div className="text-[10px] text-slate-500 mt-0.5">{file.authorName}</div>
                                   )}
@@ -1264,7 +1209,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 onClick={(e) => e.stopPropagation()}
                                 className="flex items-center justify-end gap-1"
                               >
-                                {!isReadOnly && !(driveKind === 'DepartmentShared' && file.isSharedLink) && (
+                                {!isReadOnly && (
                                   <button
                                     onClick={() => {
                                       setRenameFileValue(file.name);
@@ -1276,38 +1221,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                     <Pencil className="w-4 h-4" />
                                   </button>
                                 )}
-                                {!isReadOnly && !(driveKind === 'DepartmentShared' && file.isSharedLink) && (
+                                {!isReadOnly && (
                                   <button
                                     onClick={() => onShareItem(file)}
                                     className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
                                     title="Chia sẻ"
-                                  >
-                                    <Share2 className="w-4 h-4" />
-                                  </button>
-                                )}
-                                {!isReadOnly && driveKind !== 'DepartmentShared' && !file.isSharedToDepartment && onShareToDepartment && (
-                                  <button
-                                    onClick={() => onShareToDepartment(file)}
-                                    className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-green-600 transition-colors cursor-pointer"
-                                    title="Chia sẻ vào Kho chung"
-                                  >
-                                    <Share2 className="w-4 h-4" />
-                                  </button>
-                                )}
-                                {!isReadOnly && driveKind !== 'DepartmentShared' && file.isSharedToDepartment && onUnshareFromDepartment && (
-                                  <button
-                                    onClick={() => onUnshareFromDepartment(file)}
-                                    className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
-                                    title="Gỡ khỏi Kho chung"
-                                  >
-                                    <Share2 className="w-4 h-4" />
-                                  </button>
-                                )}
-                                {!isReadOnly && driveKind === 'DepartmentShared' && file.isSharedLink && onUnshareFromDepartment && (
-                                  <button
-                                    onClick={() => onUnshareFromDepartment(file)}
-                                    className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
-                                    title="Gỡ khỏi Kho chung"
                                   >
                                     <Share2 className="w-4 h-4" />
                                   </button>
@@ -1330,7 +1248,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 >
                                   <Download className="w-4 h-4" />
                                 </button>
-                                {!isReadOnly && !(driveKind === 'DepartmentShared' && file.isSharedLink) && (
+                                {!isReadOnly && (
                                   <button
                                     onClick={() => onDeleteFile(file.id)}
                                     className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"

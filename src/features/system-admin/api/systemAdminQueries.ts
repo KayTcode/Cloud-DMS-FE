@@ -119,7 +119,8 @@ export const getAdminUserByIdApi = async (id: string): Promise<AdminUserDto | nu
  * Backend Endpoint: GET /api/admin/tenants
  */
 export const getSystemTenantsApi = async (
-  query?: GetTenantsQueryFilter
+  query?: GetTenantsQueryFilter,
+  throwOnError = false
 ): Promise<PaginatedResult<SystemTenant>> => {
   try {
     const params = new URLSearchParams();
@@ -132,6 +133,9 @@ export const getSystemTenantsApi = async (
     const response: any = await axiosClient.get(`/admin/tenants${queryString}`);
 
     const rawData = response?.value ?? response?.data ?? response;
+    if (throwOnError && !Array.isArray(rawData?.items) && !Array.isArray(rawData)) {
+      throw new Error("Dữ liệu danh sách Tenant không hợp lệ.");
+    }
     const items = rawData?.items ?? (Array.isArray(rawData) ? rawData : []);
 
     const mappedItems: SystemTenant[] = items.map((t: any) => {
@@ -172,6 +176,7 @@ export const getSystemTenantsApi = async (
     };
   } catch (error) {
     console.error('Lỗi tải danh sách Tenants:', error);
+    if (throwOnError) throw error;
     return {
       items: [],
       pageNumber: 1,
@@ -187,9 +192,10 @@ export const getSystemTenantsApi = async (
  * Lấy danh sách tenants dạng phẳng (array) cho các widget Dashboard
  */
 export const getSystemTenantsListApi = async (
-  query?: GetTenantsQueryFilter
+  query?: GetTenantsQueryFilter,
+  throwOnError = false
 ): Promise<SystemTenant[]> => {
-  const result = await getSystemTenantsApi(query);
+  const result = await getSystemTenantsApi(query, throwOnError);
   return result.items;
 };
 
@@ -231,7 +237,7 @@ export const getSystemActivitiesApi = async (): Promise<SystemActivityItem[]> =>
 /**
  * Get storage providers from database and format capacities
  */
-export const getStorageProvidersApi = async (): Promise<StorageProviderItem[]> => {
+export const getStorageProvidersApi = async (throwOnError = false): Promise<StorageProviderItem[]> => {
   try {
     const response: any = await axiosClient.get('/admin/storage-providers');
     const items = response?.value || response?.data || response;
@@ -252,10 +258,7 @@ export const getStorageProvidersApi = async (): Promise<StorageProviderItem[]> =
         unallocatedCapacityBytes: p.unallocatedCapacityBytes,
         externalUsedBytes: p.externalUsedBytes,
         systemUsedBytes: p.systemUsedBytes,
-        migrationReservedBytes: p.migrationReservedBytes,
         isActive: p.isActive,
-        migrationReadOnly: p.migrationReadOnly,
-        migrationRetainedBytes: p.migrationRetainedBytes,
         availableToGrantBytes: p.availableToGrantBytes,
         rootFolderId: p.rootFolderId,
         accountEmail: p.accountEmail ?? null,
@@ -264,8 +267,9 @@ export const getStorageProvidersApi = async (): Promise<StorageProviderItem[]> =
         lastSyncAt: p.lastSyncAt,
       }));
     }
-  } catch {
-    // Fallback
+    if (throwOnError) throw new Error("Dữ liệu danh sách kho lưu trữ không hợp lệ.");
+  } catch (error) {
+    if (throwOnError) throw error;
   }
   return [];
 };
