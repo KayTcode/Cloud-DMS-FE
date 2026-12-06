@@ -252,7 +252,6 @@ export const SharedStoreView: React.FC = () => {
     phone: '',
     location: '',
     timezone: 'Asia/Ho_Chi_Minh',
-    language: 'vi',
     avatarUrl: '',
     storageQuotaGB: 0,
     storageUsedGB: 0,

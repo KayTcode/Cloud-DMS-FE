@@ -4,7 +4,8 @@ import { Sidebar } from './Sidebar';
 import { TopHeader } from './TopHeader';
 import { NotificationDrawer } from './NotificationDrawer';
 import { ToastContainer } from '@/components/common/Toast';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
+import { useOptionalTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { useAuth } from '@/context/AuthContext';
 
 // =========================================================================================
@@ -32,18 +33,19 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const role = user?.role || 'Employee';
 
   // ---------------------------------------------------------------------------------------
-  // 2. LẤY TRẠNG THÁI TOÀN CỤC TỪ TENANT CONTEXT (Tương tự Global App State / Session Manager)
+  // 2. LẤY TRẠNG THÁI TOÀN CỤC TỪ APP CONTEXT (Tương tự Global App State / Session Manager)
+  // AppContext cung cấp toàn bộ state của layout shell dùng chung cho mọi role.
   // ---------------------------------------------------------------------------------------
   const {
-    activeNav,             // Tab menu hiện đang được chọn
-    handleSelectNav,       // Hàm kích hoạt khi click chọn tab trên menu
-    isMobileMenuOpen,      // Trạng thái menu trên màn hình di động (Mở/Đóng)
+    activeNav,             // Tab menu hiện đang được chọn — Sidebar highlight item
+    handleSelectNav,       // Kích hoạt khi click tab trên Sidebar
+    isMobileMenuOpen,      // Nút hamburger ☰ — menu mobile Mở/Đóng
     setIsMobileMenuOpen,
-    searchQuery,           // Text tìm kiếm người dùng đang gõ trên Header
+    searchQuery,           // Ô tìm kiếm trong TopHeader
     setSearchQuery,
-    isNotificationOpen,    // Trạng thái mở khay thông báo bên phải
+    isNotificationOpen,    // Trạng thái mở ngăn kéo thông báo (NotificationDrawer)
     setIsNotificationOpen,
-    notificationCount,     // Số lượng thông báo chưa đọc (hiển thị chấm đỏ)
+    notificationCount,     // Badge số đỏ trên icon 🔔
     notifications,
     notificationsLoading,
     notificationsHasMore,
@@ -51,12 +53,16 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     loadMoreNotifications,
     markNotificationRead,
     markAllNotificationsRead,
-    isImpersonating,       // Cờ hiệu xem SysAdmin có đang "đăng nhập ẩn danh" vào Tenant hay không
-    handleExitImpersonate, // Hàm thoát chế độ đăng nhập ẩn danh
-    tenant,                // Dữ liệu thông tin Tenant hiện hành
-    toasts,                // Danh sách thông báo nổi (Toast notifications)
-    handleDismissToast,    // Hàm đóng thông báo nổi
-  } = useTenantContext();
+    isImpersonating,       // Cờ hiển thị banner vàng "Đang đăng nhập ẩn danh"
+    handleExitImpersonate, // Nút Thoát trong banner vàng
+    toasts,                // ToastContainer — danh sách pop-up nổi
+    handleDismissToast,
+    pendingQuotaCount,     // Badge số đỏ trên mục "Hạn mức & Duyệt Quota" trong Sidebar
+    navigateFromNotification,
+  } = useAppContext();
+
+  // Banner impersonation cần tên/email tenant — chỉ có khi TenantAdminProvider đang hoạt động
+  const tenantAdminCtx = useOptionalTenantAdminContext();
 
   // ---------------------------------------------------------------------------------------
   // 3. RESOLVER TIÊU ĐỀ THEO VAI TRÒ & TAB (Tương tự Switch-case ViewBag.Title trong MVC)
@@ -69,12 +75,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           return 'Trung tâm điều khiển';
         case 'tenants':
           return 'Phòng ban & Nhân viên';
+        case 'quota-requests':
+          return 'Hạn mức & Duyệt Quota';
         case 'audit-logs':
           return 'Nhật ký hoạt động';
         case 'dashboard':
           return 'Báo cáo & Thống kê';
         case 'settings':
-          return 'Cài đặt Tenant';
+          return 'Hồ sơ & Doanh nghiệp';
         default:
           return 'Tenant Portal';
       }
@@ -82,6 +90,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
     if (role === 'DepartmentAdmin') {
       switch (activeNav) {
+        case 'settings':
+          return 'Hồ sơ & Phòng ban';
         case 'hub':
           return 'Trung tâm điều khiển';
         case 'dashboard':
@@ -153,7 +163,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             <UserCheck className="w-4 h-4 shrink-0" />
             <span>
               IMPERSONATION ACTIVE: You are operating as{' '}
-              <strong className="font-bold underline">{tenant.contactEmail}</strong> ({tenant.name}).
+              <strong className="font-bold underline">{tenantAdminCtx?.tenant?.contactEmail}</strong>{' '}
+              ({tenantAdminCtx?.tenant?.name}).
             </span>
             <button
               onClick={handleExitImpersonate}
@@ -171,6 +182,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         onSelectNav={handleSelectNav}
         isMobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
+        pendingQuotaCount={pendingQuotaCount}
       />
 
       {/* 4.3. Khối nội dung chính (Header trên cùng + Ruột trang ở giữa) */}
@@ -200,6 +212,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         hasMore={notificationsHasMore}
         onLoadMore={loadMoreNotifications}
         onItemClick={markNotificationRead}
+        onNavigate={(notif) => {
+          if (navigateFromNotification(notif)) {
+            setIsNotificationOpen(false);
+          }
+        }}
         onMarkAllRead={markAllNotificationsRead}
       />
 

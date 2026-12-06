@@ -35,7 +35,8 @@ import {
   AlertOctagon,
 } from 'lucide-react';
 import { TenantInfo } from '@/features/tenants/types';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import {
   FileItemDto,
   TenantStorageSummaryDto,
@@ -66,7 +67,8 @@ export const TenantStorageView: React.FC<TenantStorageViewProps> = ({
   onBackToOverview,
   onOpenExpandQuota,
 }) => {
-  const { departments, users, addToast } = useTenantContext();
+  const { addToast } = useAppContext();
+  const { departments, users } = useTenantAdminContext();
 
   // ---------------------------------------------------------------------------------------
   // 1. STATE DỮ LIỆU & BỘ LỌC BÁO CÁO TỆP TIN

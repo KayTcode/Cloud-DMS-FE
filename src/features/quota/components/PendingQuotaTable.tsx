@@ -13,6 +13,8 @@ import {
 import { quotaApi } from '../api/quotaApi';
 import { PendingQuotaRequestDto, QuotaRequestDto } from '../types/quota.types';
 import { DecideQuotaModal } from './DecideQuotaModal';
+import { useAppContext } from '@/context/AppContext';
+import { useOptionalTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 
 interface PendingQuotaTableProps {
   onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
@@ -29,10 +31,26 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
   onDecisionSuccess,
   onRequestTopUp,
 }) => {
+  // AppContext: addToast fallback + quotaRefreshVersion trigger
+  const appCtx = useAppContext();
+  // TenantAdminContext (optional): tenant.allocations dùng trong DecideQuotaModal
+  // Chỉ có giá trị khi component chạy bên trong TenantAdminProvider (TenantAdmin portal)
+  const tenantAdminCtx = useOptionalTenantAdminContext();
   const [requests, setRequests] = useState<PendingQuotaRequestDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedRequest, setSelectedRequest] = useState<PendingQuotaRequestDto | null>(null);
   const [isDecideModalOpen, setIsDecideModalOpen] = useState<boolean>(false);
+
+  const onShowToastRef = React.useRef(onShowToast);
+  useEffect(() => { onShowToastRef.current = onShowToast; });
+
+  const notify = useCallback((message: string, type: 'success' | 'error' | 'info') => {
+    if (onShowToastRef.current) {
+      onShowToastRef.current(message, type);
+    } else {
+      appCtx.addToast(type, message);
+    }
+  }, [appCtx]);
 
   const fetchPending = useCallback(async () => {
     try {
@@ -42,15 +60,15 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
       onCountChange?.(data.length);
     } catch (err: any) {
       console.error('Lỗi nạp danh sách yêu cầu chờ duyệt:', err);
-      onShowToast?.('Không thể nạp danh sách yêu cầu chờ duyệt.', 'error');
+      notify('Không thể nạp danh sách yêu cầu chờ duyệt.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [onShowToast, onCountChange]);
+  }, [notify, onCountChange]);
 
   useEffect(() => {
     fetchPending();
-  }, [fetchPending]);
+  }, [fetchPending, appCtx.quotaRefreshVersion]);
 
   const handleOpenDecide = (req: PendingQuotaRequestDto) => {
     setSelectedRequest(req);
@@ -58,10 +76,11 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
   };
 
   const handleDecideSuccess = (_updated: QuotaRequestDto, message: string) => {
-    onShowToast?.(message, 'success');
+    notify(message, 'success');
     onDecisionSuccess?.();
     fetchPending();
-    onDecisionSuccess?.();
+    appCtx.refreshPendingQuotaCount();
+    appCtx.bumpQuotaRefreshVersion();
   };
 
   return (
@@ -228,6 +247,7 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
         }}
         onSuccess={handleDecideSuccess}
         onRequestTopUp={onRequestTopUp}
+        tenantAllocations={tenantAdminCtx?.tenant?.allocations}
       />
     </div>
   );

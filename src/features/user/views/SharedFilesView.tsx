@@ -56,6 +56,9 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const onShowToastRef = React.useRef(onShowToast);
+  React.useEffect(() => { onShowToastRef.current = onShowToast; });
+
   // Filters and search
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
@@ -104,13 +107,13 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
         || error?.response?.data?.message
         || 'Không thể tải danh sách tệp tin chia sẻ từ máy chủ.';
       setErrorMessage(msg);
-      if (onShowToast) {
-        onShowToast(msg, 'error');
+      if (onShowToastRef.current) {
+        onShowToastRef.current(msg, 'error');
       }
     } finally {
       setIsLoading(false);
     }
-  }, [pageNumber, pageSize, debouncedSearch, selectedFileType, sharedByFilter, sortField, sortAsc, onShowToast]);
+  }, [pageNumber, pageSize, debouncedSearch, selectedFileType, sharedByFilter, sortField, sortAsc]);
 
   useEffect(() => {
     fetchSharedFiles();

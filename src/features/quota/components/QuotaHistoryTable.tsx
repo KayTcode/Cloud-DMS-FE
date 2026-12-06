@@ -14,13 +14,13 @@ import {
 } from 'lucide-react';
 import { quotaApi } from '../api/quotaApi';
 import { QuotaHistoryDto, QuotaHistoryEventType } from '../types/quota.types';
+import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
+import { useOptionalAppContext } from '@/context/AppContext';
 
 interface QuotaHistoryTableProps {
   accountId?: string;
   onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
 }
-
-const GB_IN_BYTES = 1024 * 1024 * 1024;
 
 export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
   accountId,
@@ -61,11 +61,13 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
     }
   }, [accountId, fromDate, toDate, page, pageSize, onShowToast]);
 
+  const appCtx = useOptionalAppContext();
+
   useEffect(() => {
     fetchHistory();
-  }, [fetchHistory]);
+  }, [fetchHistory, appCtx?.quotaRefreshVersion]);
 
-  const getEventBadge = (eventType: QuotaHistoryEventType) => {
+  const getEventBadge = (eventType: QuotaHistoryEventType | number) => {
     switch (eventType) {
       case 'InitialGrant':
         return (
@@ -74,11 +76,43 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
             Cấp ban đầu
           </span>
         );
+      case 'Created':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+            Gửi yêu cầu
+          </span>
+        );
+      case 'Approved':
       case 'RequestApproved':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <TrendingUp className="w-3 h-3 text-emerald-600" />
-            Yêu cầu được duyệt
+            Đã phê duyệt
+          </span>
+        );
+      case 'PartiallyApproved':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+            <TrendingUp className="w-3 h-3 text-teal-600" />
+            Duyệt một phần
+          </span>
+        );
+      case 'Rejected':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+            Từ chối
+          </span>
+        );
+      case 'Cancelled':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+            Đã hủy
+          </span>
+        );
+      case 'Escalated':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-700 border border-orange-200">
+            Chuyển cấp trên
           </span>
         );
       case 'TemporaryExpired':
@@ -88,6 +122,7 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
             Hết hạn tạm thời
           </span>
         );
+      case 'ManualAdjusted':
       case 'ManualAdjust':
       default:
         return (
@@ -202,13 +237,11 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((row) => {
-                const oldGB = parseFloat((row.oldQuotaBytes / GB_IN_BYTES).toFixed(2));
-                const newGB = parseFloat((row.newQuotaBytes / GB_IN_BYTES).toFixed(2));
                 const rawDelta = row.deltaBytes !== undefined && !isNaN(row.deltaBytes)
                   ? row.deltaBytes
                   : ((row.newQuotaBytes || 0) - (row.oldQuotaBytes || 0));
-                const deltaGB = parseFloat((rawDelta / GB_IN_BYTES).toFixed(2));
                 const isPositive = rawDelta >= 0;
+                const displayName = row.accountFullName || row.accountName || row.accountEmail || 'Tài khoản';
 
                 const formattedTime = new Date(row.occurredAt).toLocaleDateString('vi-VN', {
                   day: '2-digit',
@@ -226,7 +259,7 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
 
                     <td className="py-3 px-4">
                       <span className="font-semibold text-slate-800 block">
-                        {row.accountName || 'Tài khoản'}
+                        {displayName}
                       </span>
                       <span className="text-slate-400 text-[11px] block">
                         {row.accountEmail}
@@ -237,23 +270,29 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
                       {getEventBadge(row.eventType)}
                     </td>
 
-                    <td className="py-3 px-4 text-slate-600 font-medium">
-                      {oldGB} GB
+                    <td className="py-3 px-4 text-slate-600 font-medium whitespace-nowrap">
+                      {formatQuotaAuto(row.oldQuotaBytes || 0)}
                     </td>
 
-                    <td className="py-3 px-4 text-slate-900 font-bold">
-                      {newGB} GB
+                    <td className="py-3 px-4 text-slate-900 font-bold whitespace-nowrap">
+                      {formatQuotaAuto(row.newQuotaBytes || 0)}
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span
                         className={`font-bold inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full text-xs ${
-                          isPositive
-                            ? 'text-emerald-700 bg-emerald-50 border border-emerald-100'
-                            : 'text-rose-700 bg-rose-50 border border-rose-100'
+                          rawDelta === 0
+                            ? 'text-slate-600 bg-slate-100 border border-slate-200'
+                            : isPositive
+                              ? 'text-emerald-700 bg-emerald-50 border border-emerald-100'
+                              : 'text-rose-700 bg-rose-50 border border-rose-100'
                         }`}
                       >
-                        {isPositive ? `+${deltaGB}` : `${deltaGB}`} GB
+                        {rawDelta > 0
+                          ? `+${formatQuotaAuto(rawDelta)}`
+                          : rawDelta < 0
+                            ? `-${formatQuotaAuto(Math.abs(rawDelta))}`
+                            : '0 B'}
                       </span>
                     </td>
 

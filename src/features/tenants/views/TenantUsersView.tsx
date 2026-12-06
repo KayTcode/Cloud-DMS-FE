@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Search, UserPlus, Filter, Users, Loader2 } from 'lucide-react';
 import { Department, TenantUser } from '@/features/tenants/types';
-import { useTenantContext } from '@/context/TenantContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { useToast } from '@/hooks/useToast';
 import {
   PendingInvitationsTable,
@@ -21,7 +21,7 @@ export const TenantUsersView: React.FC<TenantUsersViewProps> = ({
   onBackToOverview,
   onCreateDepartmentUser,
 }) => {
-  const { tenant, departments, isLoadingData, refreshDepartments, refreshTenantData } = useTenantContext();
+  const { tenant, departments, isLoadingData, refreshDepartments, refreshTenantData } = useTenantAdminContext();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');

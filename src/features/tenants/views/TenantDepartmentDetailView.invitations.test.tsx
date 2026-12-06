@@ -11,6 +11,10 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ user: { tenantId: 't1' } }),
 }));
 
+vi.mock('@/context/AppContext', () => ({
+  useAppContext: () => ({ addToast: vi.fn(), toasts: [], handleDismissToast: vi.fn() }),
+}));
+
 vi.mock('@/features/tenants/api/tenantQueries', () => ({
   getDepartmentDetail: vi.fn(),
 }));

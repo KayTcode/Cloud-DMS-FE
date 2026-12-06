@@ -4,6 +4,8 @@ export * from './components/QuotaStatusBadge';
 export * from './components/RequestQuotaModal';
 export * from './components/DecideQuotaModal';
 export * from './components/PendingQuotaTable';
+export * from './components/PendingQuotaBanner';
 export * from './components/QuotaHistoryTable';
 export * from './components/QuotaFeatureToggle';
 export * from './components/QuotaMetricsCard';
+export * from './components/MyQuotaRequestsPanel';

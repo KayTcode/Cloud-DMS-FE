@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, HardDrive, AlertCircle, Loader2, Check, Layers, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { X, HardDrive, AlertCircle, Loader2, Check, Layers, ArrowUpRight, ArrowDownLeft, Server } from 'lucide-react';
 import { Department } from '@/features/tenants/types';
-import { useTenantContext } from '@/context/TenantContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { QuotaUnitInput } from '@/components/common';
 import {
   QuotaUnit,
@@ -10,6 +10,9 @@ import {
   bytesToUnit,
   formatQuotaAuto,
 } from '@/utils/quotaUnitUtils';
+import { DepartmentQuotaByProviderPanel } from './DepartmentQuotaByProviderPanel';
+
+type TabId = 'fifo' | 'by-provider';
 
 interface AllocateDepartmentQuotaModalProps {
   isOpen: boolean;
@@ -22,12 +25,25 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
   onClose,
   department,
 }) => {
-  const { tenant, handleAllocateDepartmentQuota } = useTenantContext();
+  const { tenant, handleAllocateDepartmentQuota } = useTenantAdminContext();
+  const [activeTab, setActiveTab] = useState<TabId>('fifo');
   const [quotaValue, setQuotaValue] = useState<number>(50);
   const [quotaUnit, setQuotaUnit] = useState<QuotaUnit>('GB');
   const [selectedStorageProviderId, setSelectedStorageProviderId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (department) {
+      setQuotaValue(department.allocatedStorageGB || 50);
+      setQuotaUnit('GB');
+      setErrorMsg(null);
+      setActiveTab('fifo');
+    }
+  }, [department]);
+
+  if (!isOpen || !department) return null;
+
 
   // Quota còn trống (chưa phân bổ cho các phòng ban) của Tenant
   const unallocatedBytes = tenant.unallocatedBytes !== undefined
@@ -198,7 +214,43 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
           </button>
         </div>
 
-        {/* Form Body */}
+        {/* Tab switcher */}
+        <div className="flex border-b border-slate-100 bg-slate-50/50">
+          <button
+            type="button"
+            onClick={() => setActiveTab('fifo')}
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold transition-colors border-b-2 cursor-pointer ${
+              activeTab === 'fifo'
+                ? 'border-blue-600 text-blue-700 bg-white'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-white/60'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            Tổng hạn mức (FIFO)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('by-provider')}
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold transition-colors border-b-2 cursor-pointer ${
+              activeTab === 'by-provider'
+                ? 'border-blue-600 text-blue-700 bg-white'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-white/60'
+            }`}
+          >
+            <Server className="w-3.5 h-3.5" />
+            Theo nguồn lưu trữ
+          </button>
+        </div>
+
+        {/* Tab: Theo nguồn lưu trữ */}
+        {activeTab === 'by-provider' && (
+          <div className="p-5">
+            <DepartmentQuotaByProviderPanel department={department} onClose={onClose} />
+          </div>
+        )}
+
+        {/* Form Body — Tab FIFO */}
+        {activeTab === 'fifo' && (
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {errorMsg && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2 text-rose-700 text-xs">
@@ -456,6 +508,7 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

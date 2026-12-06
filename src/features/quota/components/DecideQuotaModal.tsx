@@ -5,6 +5,7 @@ import { PendingQuotaRequestDto, QuotaRequestDto } from '../types/quota.types';
 import { GB_IN_BYTES, bytesToGB } from '../utils/quotaAvailability';
 import { StorageProviderItem } from '../../system-admin/types/systemAdmin.dto';
 import { getStorageProvidersApi } from '../../system-admin/api/systemAdminQueries';
+import type { TenantQuotaAllocationItem } from '../../tenants/api/tenantQueries';
 
 interface DecideQuotaModalProps {
   isOpen: boolean;
@@ -12,6 +13,8 @@ interface DecideQuotaModalProps {
   onClose: () => void;
   onSuccess: (updated: QuotaRequestDto, message: string) => void;
   onRequestTopUp?: (shortfallBytes: number) => void;
+  /** Các pool quota mà tenant đang được cấp — chỉ cần truyền khi người duyệt là TenantAdmin */
+  tenantAllocations?: TenantQuotaAllocationItem[];
 }
 
 export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
@@ -20,6 +23,7 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
   onClose,
   onSuccess,
   onRequestTopUp,
+  tenantAllocations,
 }) => {
   const [mode, setMode] = useState<'approve' | 'reject'>('approve');
   const [approvalType, setApprovalType] = useState<'full' | 'partial'>('full');
@@ -41,7 +45,14 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
   const showProviderSelector =
     !!request &&
     (request.requesterRole === 'TenantAdmin' ||
-      (request.requesterRole === 'DepartmentAdmin' && !request.viewerOwnsSource && isShort));
+      request.requesterRole === 'DepartmentAdmin');
+
+  // TenantAdmin duyệt DeptAdmin → dùng allocations của tenant (có remaining) thay vì system providers
+  const useTenantPools =
+    !!request &&
+    request.requesterRole === 'DepartmentAdmin' &&
+    Array.isArray(tenantAllocations) &&
+    tenantAllocations.length > 0;
 
   useEffect(() => {
     if (request) {
@@ -57,7 +68,7 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
   }, [request]);
 
   useEffect(() => {
-    if (!showProviderSelector) return;
+    if (!showProviderSelector || useTenantPools) return; // tenant pools dùng prop trực tiếp, không fetch
     let cancelled = false;
     setIsLoadingProviders(true);
     getStorageProvidersApi()
@@ -68,7 +79,7 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
       .catch((err) => console.error('Failed to load providers:', err))
       .finally(() => { if (!cancelled) setIsLoadingProviders(false); });
     return () => { cancelled = true; };
-  }, [showProviderSelector, request]);
+  }, [showProviderSelector, useTenantPools, request]);
 
   if (!isOpen || !request) return null;
 
@@ -304,8 +315,8 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                 )}
               </div>
             )}
-            {/* Provider selector — TenantAdmin requests, hoặc System admin bù quota cho Tổ chức */}
-            {showProviderSelector && (
+            {/* Provider selector — System admin duyệt TenantAdmin: chọn từ toàn bộ system providers */}
+            {showProviderSelector && !useTenantPools && (
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-slate-700">
                   Tài khoản lưu trữ <span className="text-rose-500">*</span>
@@ -329,34 +340,137 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                           ? 'Lưu trữ Cục bộ (MinIO)'
                           : p.type || 'Lưu trữ Đám mây';
 
+                      const availBytes = p.availableToGrantBytes ?? p.unallocatedCapacityBytes;
+                      const totalBytes = p.totalCapacityBytes;
+                      const availGB = availBytes != null ? bytesToGB(availBytes) : null;
+                      const totalBytes2 = totalBytes ?? 0;
+                      const usedPct = availBytes != null && totalBytes2 > 0
+                        ? Math.round(((totalBytes2 - availBytes) / totalBytes2) * 100)
+                        : null;
+                      const isInsufficient = availBytes != null && availBytes < bytesToApprove;
+
                       return (
                         <div
                           key={p.id}
                           onClick={() => { setStorageProviderId(p.id); setErrorMessage(null); }}
-                          className={`flex items-center justify-between p-3 rounded-2xl border-2 cursor-pointer transition-all ${
+                          className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${
                             isSelected
                               ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
                               : 'border-slate-200 hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5">
-                            <div className={`p-2 rounded-xl ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                              <HardDrive className="w-4 h-4" />
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className={`p-2 rounded-xl ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                                <HardDrive className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <div className="text-xs font-bold text-slate-800">{p.name}</div>
+                                <div className="text-[11px] text-slate-500 font-medium">{providerLabel}</div>
+                              </div>
                             </div>
-                            <div>
-                              <div className="text-xs font-bold text-slate-800">{p.name}</div>
-                              <div className="text-[11px] text-slate-500 font-medium">{providerLabel}</div>
+                            <div className="text-right text-xs">
+                              {availGB != null ? (
+                                <>
+                                  <span className={`font-bold ${isInsufficient ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                    Còn {availGB} GB
+                                  </span>
+                                  <span className="text-slate-400 text-[11px] block">/ Tổng {p.capacity}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="text-slate-400 text-[11px] block">Tổng</span>
+                                  <span className="font-semibold text-slate-700">{p.capacity}</span>
+                                </>
+                              )}
                             </div>
                           </div>
-                          <div className="text-right text-xs">
-                            <span className="text-slate-400 text-[11px] block">Tổng</span>
-                            <span className="font-semibold text-slate-700">{p.capacity}</span>
-                          </div>
+                          {usedPct != null && (
+                            <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${usedPct >= 90 ? 'bg-rose-500' : usedPct >= 70 ? 'bg-amber-500' : 'bg-indigo-500'}`}
+                                style={{ width: `${Math.min(usedPct, 100)}%` }}
+                              />
+                            </div>
+                          )}
+                          {isInsufficient && (
+                            <p className="mt-1.5 text-[11px] text-rose-600 font-medium">
+                              Kho này chỉ còn {availGB} GB khả dụng, không đủ cho mức duyệt {bytesToGB(bytesToApprove)} GB.
+                            </p>
+                          )}
                         </div>
                       );
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Pool selector — TenantAdmin duyệt DeptAdmin: chọn từ quota pool được cấp cho tenant */}
+            {showProviderSelector && useTenantPools && (
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Nguồn quota cấp <span className="text-rose-500">*</span>
+                  <span className="ml-1.5 text-[11px] font-normal text-slate-400">(chọn pool để lấy dung lượng)</span>
+                </label>
+                <div className="space-y-1.5">
+                  {tenantAllocations!.map((alloc) => {
+                    const isSelected = alloc.storageProviderId === storageProviderId;
+                    const remainingBytes = alloc.grantedBytes - alloc.allocatedToChildrenBytes;
+                    const remainingGB = bytesToGB(remainingBytes);
+                    const totalGB = bytesToGB(alloc.grantedBytes);
+                    const usedPct = alloc.grantedBytes > 0
+                      ? Math.round((alloc.allocatedToChildrenBytes / alloc.grantedBytes) * 100)
+                      : 0;
+                    const isInsufficient = remainingBytes < bytesToApprove;
+                    const providerLabel =
+                      alloc.storageProviderType === 1 ? 'Google Drive'
+                      : alloc.storageProviderType === 2 ? 'OneDrive'
+                      : 'Lưu trữ cục bộ';
+
+                    return (
+                      <div
+                        key={alloc.storageProviderId}
+                        onClick={() => { setStorageProviderId(alloc.storageProviderId); setErrorMessage(null); }}
+                        className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${
+                          isSelected
+                            ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <div className={`p-2 rounded-xl ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                              <HardDrive className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-slate-800">{alloc.storageProviderName}</div>
+                              <div className="text-[11px] text-slate-500 font-medium">{providerLabel}</div>
+                            </div>
+                          </div>
+                          <div className="text-right text-xs">
+                            <span className={`font-bold ${isInsufficient ? 'text-rose-600' : 'text-emerald-600'}`}>
+                              Còn {remainingGB} GB
+                            </span>
+                            <span className="text-slate-400 text-[11px] block">/ {totalGB} GB được cấp</span>
+                          </div>
+                        </div>
+                        {/* Progress bar */}
+                        <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${usedPct >= 90 ? 'bg-rose-500' : usedPct >= 70 ? 'bg-amber-500' : 'bg-indigo-500'}`}
+                            style={{ width: `${Math.min(usedPct, 100)}%` }}
+                          />
+                        </div>
+                        {isInsufficient && (
+                          <p className="mt-1.5 text-[11px] text-rose-600 font-medium">
+                            Pool này chỉ còn {remainingGB} GB, không đủ cho mức duyệt {bytesToGB(bytesToApprove)} GB.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
             <div className="space-y-2">

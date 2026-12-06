@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, FolderPlus } from 'lucide-react';
-import { useTenantContext } from '@/context/TenantContext';
+import { useOptionalTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 
 interface NewFolderModalProps {
   isOpen: boolean;
@@ -17,7 +17,7 @@ export const NewFolderModal: React.FC<NewFolderModalProps> = ({
   userDepartment,
   parentFolderId,
 }) => {
-  const { departments } = useTenantContext();
+  const departments = useOptionalTenantAdminContext()?.departments ?? [];
   const [folderName, setFolderName] = useState('');
   const [dept, setDept] = useState(userDepartment || (departments[0]?.name ?? ''));
   const [isSubmitting, setIsSubmitting] = useState(false);

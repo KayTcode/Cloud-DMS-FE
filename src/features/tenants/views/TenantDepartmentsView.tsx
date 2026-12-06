@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { UserPlus, Building2, Crown, Mail, ShieldAlert, RefreshCw, Loader2, HardDrive, UserX, ArrowRight } from 'lucide-react';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { Department } from '@/features/tenants/types';
 import { AllocateDepartmentQuotaModal, OffboardDepartmentAdminModal, ReplacePendingDepartmentLeadModal } from '@/features/tenants/components';
 import {
@@ -20,7 +21,8 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
   onCreateDepartmentUser,
   onOpenDepartment,
 }) => {
-  const { tenant, departments, users, isLoadingDepartments, refreshDepartments, refreshTenantData, addToast } = useTenantContext();
+  const { addToast } = useAppContext();
+  const { tenant, departments, users, isLoadingDepartments, refreshDepartments, refreshTenantData } = useTenantAdminContext();
   const [selectedDeptForQuota, setSelectedDeptForQuota] = useState<Department | null>(null);
   const [selectedDeptForOffboard, setSelectedDeptForOffboard] = useState<Department | null>(null);
   const [selectedDeptForReplaceLead, setSelectedDeptForReplaceLead] = useState<Department | null>(null);

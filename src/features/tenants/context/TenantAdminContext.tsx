@@ -1,19 +1,20 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import {
   ActiveTab,
-  NavItem,
   TenantInfo,
   TenantEvent,
   TenantUser,
 } from '@/features/tenants/types';
 import { emptyTenantInfo } from '@/features/tenants/api/tenantQueries';
-import { ToastMessage } from '@/types/common.types';
 import { useAuth } from '@/context/AuthContext';
+import { useAppContext } from '@/context/AppContext';
 import {
   toggleSuspendTenant,
   createTenantUser,
   createDepartmentAdminApi,
   allocateDepartmentQuotaApi,
+  adjustDepartmentQuotaByProviderApi,
+  ProviderQuotaTargetPayload,
   getTenantDepartments,
   getTenantUsers,
   getTenantStorageQuota,
@@ -21,12 +22,27 @@ import {
   getTenantAuditLogs,
   TenantQuotaData,
   exportTenantBackup,
-  updateTenantSettings,
 } from '@/features/tenants/api';
 import { CreateDepartmentAdminPayload, Department } from '@/features/tenants/types';
 import { notificationApi, NotificationDto } from '@/features/notifications';
 import { signalRService } from '@/services/signalrService';
 import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
+import { departmentApi } from '@/features/department-admin/api/departmentApi';
+
+// =========================================================================================
+// TENANT ADMIN CONTEXT — DỮ LIỆU NGHIỆP VỤ CỦA TENANT ADMIN PORTAL
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// Chứa toàn bộ dữ liệu và hành động riêng của TenantAdmin portal:
+//   · Thông tin Tenant (quota, phòng ban, nhân viên, events)
+//   · Điều hướng tab nội bộ (activeTab)
+//   · Modal nội bộ (ImpersonateModal, SubscriptionModal)
+//   · Actions nghiệp vụ (tạo DeptAdmin, cấp quota, cập nhật cài đặt...)
+//
+// Chỉ dùng bên trong TenantPortal và SystemAdminPortal (khi SysAdmin impersonate tenant).
+// Các role khác (DepartmentAdmin, User) KHÔNG dùng context này.
+//
+// Phụ thuộc: AppContext (để gọi addToast, setIsImpersonating, bumpQuotaRefreshVersion)
+// =========================================================================================
 
 interface TenantContextType {
   // Navigation & Tabs
@@ -114,39 +130,94 @@ function formatTimeAgoVi(dateStr?: string): string {
   }
 }
 
-export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+export interface TenantAdminContextType {
+  // ─────────────────────────────────────────────────────────────
+  // [HUB VIEW] Trung tâm điều khiển TenantAdmin
+  // Tiêu thụ: TenantHubView.tsx — thẻ tổng quan, recent events
+  // ─────────────────────────────────────────────────────────────
+  tenant: TenantInfo;
+  events: TenantEvent[];
+  isLoadingData: boolean;
+
+  // ─────────────────────────────────────────────────────────────
+  // [DEPARTMENTS VIEW] Phòng ban & Nhân viên
+  // Tiêu thụ: TenantDepartmentsView.tsx, DepartmentCard.tsx
+  // ─────────────────────────────────────────────────────────────
+  departments: Department[];
+  users: TenantUser[];
+  isLoadingDepartments: boolean;
+  refreshDepartments: () => Promise<void>;
+
+  // ─────────────────────────────────────────────────────────────
+  // [QUOTA VIEW] Hạn mức & Duyệt Quota
+  // Tiêu thụ: TenantQuotaView.tsx, PendingQuotaTable.tsx, DecideQuotaModal.tsx
+  // tenant.allocations — danh sách storage pool: chọn nguồn khi TenantAdmin duyệt request DeptAdmin
+  // ─────────────────────────────────────────────────────────────
+  quotaData: TenantQuotaData | null;
+
+  // ─────────────────────────────────────────────────────────────
+  // [DATA LOADING] Load & refresh toàn bộ dữ liệu Tenant từ API
+  // Tiêu thụ: TenantPortal.tsx (gọi khi chuyển tab), SystemAdminPortal.tsx (gọi khi chọn tenant)
+  // ─────────────────────────────────────────────────────────────
+  refreshTenantData: (targetIdOverride?: string) => Promise<void>;
+  setCurrentTenantId: (id: string, initialMeta?: Partial<TenantInfo>) => void;
+
+  // ─────────────────────────────────────────────────────────────
+  // [TABS] Điều hướng tab nội bộ bên trong TenantAdmin portal
+  // Tiêu thụ: TenantPortal.tsx — activeTab điều khiển Sub-View nào được render
+  // ─────────────────────────────────────────────────────────────
+  activeTab: ActiveTab;
+  setActiveTab: (tab: ActiveTab) => void;
+  targetDeptForCreate: string | undefined;
+  setTargetDeptForCreate: (dept?: string) => void;
+
+  // ─────────────────────────────────────────────────────────────
+  // [MODALS] Modal nội bộ của TenantAdmin portal
+  // isSubscriptionModalOpen → SubscriptionModal (quản lý gói cước)
+  // isImpersonateModalOpen  → ImpersonateModal (SysAdmin xác nhận đăng nhập ẩn danh)
+  // ─────────────────────────────────────────────────────────────
+  isSubscriptionModalOpen: boolean;
+  setIsSubscriptionModalOpen: (open: boolean) => void;
+  isImpersonateModalOpen: boolean;
+  setIsImpersonateModalOpen: (open: boolean) => void;
+
+  // ─────────────────────────────────────────────────────────────
+  // [ACTIONS] Hành động nghiệp vụ của TenantAdmin
+  // ─────────────────────────────────────────────────────────────
+
+  // TenantBanner → nút Khóa/Mở khóa Tenant (chỉ SysAdmin thấy)
+  handleSuspendToggle: () => Promise<void>;
+
+  // TenantBanner / TenantHubView → nút Tải xuống bản sao lưu
+  handleDownloadBackup: () => Promise<void>;
+
+  // ImpersonateModal → nút Xác nhận đăng nhập ẩn danh (gọi AppContext.setIsImpersonating)
+  handleConfirmImpersonate: () => void;
+
+  // TenantDepartmentsView / DepartmentCard → nút "Thêm nhân viên vào phòng này"
+  handleOpenCreateDepartmentUser: (deptName?: string) => void;
+
+  // CreateDepartmentUserView → callback sau khi tạo nhân viên thành công
+  handleUserCreated: (newUser: TenantUser) => Promise<void>;
+
+  // TenantDepartmentsView → tạo tài khoản Department Admin
+  handleCreateDepartmentAdmin: (payload: CreateDepartmentAdminPayload) => Promise<boolean>;
+
+  // DecideQuotaModal / TenantDepartmentsView → cấp quota cho phòng ban
+  handleAllocateDepartmentQuota: (departmentId: string, quotaGBOrBytes: number, isBytes?: boolean) => Promise<boolean>;
+
+  // AllocateDepartmentQuotaModal (tab Theo nguồn) → điều chỉnh quota từng provider
+  handleAdjustDepartmentQuotaByProvider: (departmentId: string, items: ProviderQuotaTargetPayload[]) => Promise<boolean>;
+
+}
+
+const TenantAdminContext = createContext<TenantAdminContextType | undefined>(undefined);
+
+export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user: authUser } = useAuth();
+  const { addToast, setIsImpersonating, bumpQuotaRefreshVersion } = useAppContext();
 
-  const getInitialNav = useCallback((role?: string): NavItem => {
-    switch (role) {
-      case 'SystemAdmin':
-        return 'hub'; // SysAdmin: Trung tâm điều khiển / Chọn chức năng (0 API load ban đầu)
-      case 'TenantAdmin':
-        return 'hub'; // TenantAdmin: Màn hình chọn chức năng (0 API load ban đầu)
-      case 'DepartmentAdmin':
-        return 'hub'; // DeptAdmin: Trung tâm điều khiển (0 API load ban đầu)
-      case 'User':
-      case 'Employee':
-      default:
-        return 'dashboard'; // User: Tài liệu & My Drive
-    }
-  }, []);
-
-  const [activeNav, setActiveNav] = useState<NavItem>(() => getInitialNav(authUser?.role));
-
-  useEffect(() => {
-    if (authUser?.role) {
-      const initial = getInitialNav(authUser.role);
-      setActiveNav(initial);
-      if (authUser.role === 'TenantAdmin' || authUser.role === 'DepartmentAdmin') {
-        setActiveTab('hub');
-      }
-    }
-  }, [authUser?.role, getInitialNav]);
-
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
-    authUser?.role === 'TenantAdmin' ? 'hub' : 'overview'
-  );
+  // ── TENANT DATA ──────────────────────────────────────────────
   const [tenant, setTenant] = useState<TenantInfo>(() => ({
     ...emptyTenantInfo,
     id: authUser?.tenantId || '',
@@ -168,84 +239,44 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [events, setEvents] = useState<TenantEvent[]>([]);
   const [users, setUsers] = useState<TenantUser[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [quotaData, setQuotaData] = useState<TenantQuotaData | null>(null);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [isLoadingDepartments, setIsLoadingDepartments] = useState(false);
 
+  // Auto-fetch departments nhẹ lúc mount (không block UI)
   useEffect(() => {
     const tid = authUser?.tenantId || tenant.id;
     if (tid && departments.length === 0) {
       getTenantDepartments(tid)
         .then((depts) => {
-          if (Array.isArray(depts) && depts.length > 0) {
-            setDepartments(depts);
-          }
+          if (Array.isArray(depts) && depts.length > 0) setDepartments(depts);
         })
         .catch((err) => {
-          console.warn('[TenantContext] Auto-fetch departments error:', err);
+          console.warn('[TenantAdminContext] Auto-fetch departments error:', err);
         });
     }
   }, [authUser?.tenantId, tenant.id, departments.length]);
-  const [quotaData, setQuotaData] = useState<TenantQuotaData | null>(null);
-  const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
-  const [isLoadingDepartments, setIsLoadingDepartments] = useState<boolean>(false);
+
+  // ── TABS & MODALS ────────────────────────────────────────────
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    authUser?.role === 'TenantAdmin' ? 'hub' : 'overview'
+  );
   const [targetDeptForCreate, setTargetDeptForCreate] = useState<string | undefined>(undefined);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [notificationCount, setNotificationCount] = useState(0);
-  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [notificationsHasMore, setNotificationsHasMore] = useState(false);
-  const notificationsPageRef = useRef(1);
   const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
   const [isImpersonateModalOpen, setIsImpersonateModalOpen] = useState(false);
-  const [isImpersonating, setIsImpersonating] = useState(false);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const addToast = useCallback((type: 'success' | 'warning' | 'info' | 'error', message: string) => {
-    const id = `${Date.now()}-${Math.random()}`;
-    setToasts((prev) => [...prev, { id, type, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
-  }, []);
-
-  const handleDismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const handleSuspendToggle = async () => {
-    const newStatus = await toggleSuspendTenant(tenant.id, tenant.status);
-    setTenant((prev) => ({ ...prev, status: newStatus }));
-
-    addToast(
-      newStatus === 'ACTIVE' ? 'success' : 'warning',
-      `Tenant ${tenant.name} has been ${newStatus.toLowerCase()}.`
-    );
-
-    const newEvent: TenantEvent = {
-      id: `evt-${Date.now()}`,
-      text: `Tenant status changed to ${newStatus}`,
-      timeAgo: 'Just now',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      type: 'system',
-    };
-    setEvents((prev) => [newEvent, ...prev]);
-  };
-
-  /**
-   * Fetches real Quota, Departments, and Users for a Tenant from Database.
-   * Leverages the single composite BFF Overview Summary API if available.
-   */
+  // ── REFRESH TENANT DATA ──────────────────────────────────────
   const refreshTenantData = useCallback(async (targetIdOverride?: string) => {
     const targetId = targetIdOverride || authUser?.tenantId || tenant.id;
-    if (!targetId) {
-      return;
-    }
+    if (!targetId) return;
 
     setIsLoadingData(true);
     setIsLoadingDepartments(true);
 
     try {
       // 1. Fetch single composite Overview Summary BFF API
+      // Tiêu thụ: TenantHubView (tổng quan), TenantQuotaView (quota + allocations),
+      //           TenantDepartmentsView (phòng ban), DecideQuotaModal (tenant.allocations)
       const summary = await getTenantOverviewSummary(targetId);
 
       if (summary) {
@@ -277,7 +308,7 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
           ...prev,
           id: targetId,
           name: summary.tenantName || prev.name,
-          licenseUsed: summary.usersCount,
+          usersCount: summary.usersCount,
           departmentsCount: summary.departmentsCount,
           totalFilesCount: summary.totalFilesCount,
           fileCategories: summary.fileCategories,
@@ -294,7 +325,8 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         }));
       }
 
-      // 2. Concurrently fetch Departments, Users lists, and Recent Audit Logs for real activity trail
+      // 2. Fetch Departments, Users, Audit Logs song song
+      // Tiêu thụ: TenantDepartmentsView, StaffManagementView, TenantActivityView
       const [quotaFallbackRes, deptsRes, usersRes, logsRes] = await Promise.allSettled([
         summary ? Promise.resolve(null) : getTenantStorageQuota(targetId),
         getTenantDepartments(targetId),
@@ -318,6 +350,7 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         setUsers(loadedUsers);
       }
 
+      // Events cho TenantHubView — activity trail gần đây
       if (logsRes.status === 'fulfilled' && logsRes.value) {
         const rawLogs = (logsRes.value as any)?.items || (Array.isArray(logsRes.value) ? logsRes.value : []);
         const filteredLogs = Array.isArray(rawLogs)
@@ -332,7 +365,9 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             id: log.id || `evt-${Date.now()}-${Math.random()}`,
             text: log.details || `${log.actor || 'Hệ thống'}: ${log.action}`,
             timeAgo: formatTimeAgoVi(log.timestamp),
-            timestamp: log.timestamp ? new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
+            timestamp: log.timestamp
+              ? new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : '',
             type: (log.action || '').toLowerCase().includes('user')
               ? 'user'
               : (log.action || '').toLowerCase().includes('quota')
@@ -347,30 +382,30 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         setEvents([]);
       }
 
-      // Sync headcount in departments from real users list
+      // Sync headcount từ danh sách users thực
       if (loadedDepts.length > 0 && loadedUsers.length > 0) {
         const syncedDepts = loadedDepts.map((d) => {
           const matchCount = loadedUsers.filter((u) => u.department === d.name).length;
-          return {
-            ...d,
-            headCount: matchCount > 0 ? matchCount : d.headCount,
-          };
+          return { ...d, headCount: matchCount > 0 ? matchCount : d.headCount };
         });
         setDepartments(syncedDepts);
       }
 
-      // Fallback: If overview summary was null, calculate tenant metrics from individual endpoints
+      // Fallback khi overview summary null: tính toán từ các endpoint riêng lẻ
       if (!summary) {
         const loadedQuota = quotaFallbackRes.status === 'fulfilled' ? quotaFallbackRes.value : null;
         setTenant((prev) => {
           const qBytes = loadedQuota?.storageQuotaBytes ?? prev.storageQuotaBytes ?? 0;
           const uBytes = loadedQuota?.storageUsedBytes ?? prev.storageUsedBytes ?? 0;
-          const allocDeptsBytes = loadedQuota?.allocatedToDepartmentsBytes
-            ?? loadedDepts.reduce((acc, d) => acc + (d.storageQuotaBytes ?? ((d.allocatedStorageGB || 0) * (1024 ** 3))), 0);
+          const allocDeptsBytes =
+            loadedQuota?.allocatedToDepartmentsBytes ??
+            loadedDepts.reduce(
+              (acc, d) => acc + (d.storageQuotaBytes ?? (d.allocatedStorageGB || 0) * (1024 ** 3)),
+              0
+            );
           const effectiveAllocatedBytes = Math.max(allocDeptsBytes, uBytes);
           const availBytes = Math.max(0, qBytes - effectiveAllocatedBytes);
           const usagePct = qBytes > 0 ? Math.round((effectiveAllocatedBytes / qBytes) * 100) : 0;
-
           const allocatedTB = Number((qBytes / (1024 ** 4)).toFixed(3));
           const usedTB = Number((effectiveAllocatedBytes / (1024 ** 4)).toFixed(3));
 
@@ -378,7 +413,7 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             ...prev,
             id: targetId,
             name: loadedQuota?.tenantName || prev.name,
-            licenseUsed: loadedUsers.length,
+            usersCount: loadedUsers.length,
             departmentsCount: loadedDepts.length,
             diskAllocatedTB: allocatedTB > 0 ? allocatedTB : prev.diskAllocatedTB,
             diskUsedTB: usedTB > 0 ? usedTB : prev.diskUsedTB,
@@ -394,7 +429,7 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         });
       }
     } catch (err) {
-      console.error('[TenantContext] Error refreshing real tenant data:', err);
+      console.error('[TenantAdminContext] Error refreshing tenant data:', err);
     } finally {
       setIsLoadingData(false);
       setIsLoadingDepartments(false);
@@ -412,19 +447,11 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   };
 
   const setCurrentTenantId = useCallback((id: string, initialMeta?: Partial<TenantInfo>) => {
-    if (initialMeta) {
-      setTenant((prev) => ({
-        ...prev,
-        ...initialMeta,
-        id,
-      }));
-    } else {
-      setTenant((prev) => ({ ...prev, id }));
-    }
+    setTenant((prev) => ({ ...prev, ...(initialMeta ?? {}), id }));
     refreshTenantData(id);
   }, [refreshTenantData]);
 
-  // Initial load when tenantId is available from Auth user (e.g. Tenant Admin)
+  // Initial load khi tenantId có từ AuthUser (TenantAdmin tự đăng nhập)
   useEffect(() => {
     const isRegularUser = authUser?.role === 'User' || authUser?.role === 'Employee';
     if (!isRegularUser) {
@@ -436,6 +463,27 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }
   }, [authUser?.tenantId, authUser?.role, setCurrentTenantId, refreshTenantData]);
 
+  // ── ACTIONS ──────────────────────────────────────────────────
+
+  const handleSuspendToggle = async () => {
+    const newStatus = await toggleSuspendTenant(tenant.id, tenant.status);
+    setTenant((prev) => ({ ...prev, status: newStatus }));
+    addToast(
+      newStatus === 'ACTIVE' ? 'success' : 'warning',
+      `Tenant ${tenant.name} has been ${newStatus.toLowerCase()}.`
+    );
+    setEvents((prev) => [
+      {
+        id: `evt-${Date.now()}`,
+        text: `Tenant status changed to ${newStatus}`,
+        timeAgo: 'Just now',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: 'system',
+      },
+      ...prev,
+    ]);
+  };
+
   const handleDownloadBackup = async () => {
     addToast('info', `Preparing database backup export for ${tenant.name}...`);
     const result = await exportTenantBackup(tenant.id);
@@ -444,14 +492,10 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }, 1200);
   };
 
+  // Gọi AppContext.setIsImpersonating để banner vàng hiện ra trong MainLayout
   const handleConfirmImpersonate = () => {
     setIsImpersonating(true);
     addToast('success', `Active session switched: Impersonating ${tenant.contactEmail}`);
-  };
-
-  const handleExitImpersonate = () => {
-    setIsImpersonating(false);
-    addToast('info', 'Exited impersonation mode. Returned to System Admin session.');
   };
 
   const handleOpenCreateDepartmentUser = (deptName?: string) => {
@@ -466,67 +510,53 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       department: newUser.department,
       role: newUser.role,
     });
-
     setUsers((prev) => [created, ...prev]);
-    setTenant((prev) => ({
+    setTenant((prev) => ({ ...prev, usersCount: prev.usersCount + 1 }));
+    setEvents((prev) => [
+      {
+        id: `evt-${Date.now()}`,
+        text: `User ${created.name} added to ${created.department} department`,
+        timeAgo: 'Just now',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: 'user',
+      },
       ...prev,
-      licenseUsed: prev.licenseUsed + 1,
-    }));
-
-    const newEvent: TenantEvent = {
-      id: `evt-${Date.now()}`,
-      text: `User ${created.name} added to ${created.department} department`,
-      timeAgo: 'Just now',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      type: 'user',
-    };
-    setEvents((prev) => [newEvent, ...prev]);
-
-    addToast(
-      'success',
-      `Đã tạo tài khoản thành công cho ${created.name} thuộc phòng ban ${created.department}!`
-    );
+    ]);
+    addToast('success', `Đã tạo tài khoản thành công cho ${created.name} thuộc phòng ban ${created.department}!`);
     setActiveTab('departments');
   };
 
   const handleCreateDepartmentAdmin = async (payload: CreateDepartmentAdminPayload): Promise<boolean> => {
     try {
+      // additionalAllocations được xử lý trong backend (CreateDepartmentAdminCommand).
       const createdAdmin = await createDepartmentAdminApi(tenant.id, payload);
 
-      // Update Users list
       setUsers((prev) => [createdAdmin, ...prev]);
 
-      // If assigned to a department, update the department lead/admin info
       if (payload.departmentId) {
         setDepartments((prev) =>
           prev.map((dept) => {
             if (dept.id === payload.departmentId || dept.name === payload.departmentId) {
-              return {
-                ...dept,
-                lead: createdAdmin.name,
-                adminEmail: createdAdmin.email,
-                headCount: dept.headCount + 1,
-              };
+              return { ...dept, lead: createdAdmin.name, adminEmail: createdAdmin.email, headCount: dept.headCount + 1 };
             }
             return dept;
           })
         );
       }
 
-      setTenant((prev) => ({
-        ...prev,
-        licenseUsed: prev.licenseUsed + 1,
-      }));
+      setTenant((prev) => ({ ...prev, usersCount: prev.usersCount + 1 }));
 
       const deptLabel = payload.departmentId ? `phòng ban ${createdAdmin.department}` : 'Tenant (Chưa gán phòng ban)';
-      const newEvent: TenantEvent = {
-        id: `evt-${Date.now()}`,
-        text: `Department Admin ${createdAdmin.name} (${createdAdmin.email}) được tạo cho ${deptLabel}`,
-        timeAgo: 'Just now',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: 'user',
-      };
-      setEvents((prev) => [newEvent, ...prev]);
+      setEvents((prev) => [
+        {
+          id: `evt-${Date.now()}`,
+          text: `Department Admin ${createdAdmin.name} (${createdAdmin.email}) được tạo cho ${deptLabel}`,
+          timeAgo: 'Just now',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'user',
+        },
+        ...prev,
+      ]);
 
       addToast('success', `Đã gửi thư mời kích hoạt tài khoản Department Admin cho ${createdAdmin.name} qua email thành công!`);
       setActiveTab('departments');
@@ -579,183 +609,67 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
       const formattedQuota = formatQuotaAuto(quotaBytes);
       addToast('success', `Đã cập nhật Quota lưu trữ cho phòng ban ${deptName}: ${formattedQuota} thành công!`);
+      bumpQuotaRefreshVersion();
 
-      const newEvent: TenantEvent = {
-        id: `evt-${Date.now()}`,
-        text: `Điều chỉnh hạn mức lưu trữ phòng ban ${deptName} thành ${formattedQuota}`,
-        timeAgo: 'Just now',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: 'storage',
-      };
-      setEvents((prev) => [newEvent, ...prev]);
+      setEvents((prev) => [
+        {
+          id: `evt-${Date.now()}`,
+          text: `Điều chỉnh hạn mức lưu trữ phòng ban ${deptName} thành ${formattedQuota}`,
+          timeAgo: 'Just now',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'storage',
+        },
+        ...prev,
+      ]);
 
-      // Đồng bộ lại tenant allocations / unallocatedBytes và danh sách phòng ban mới nhất từ server
       await refreshTenantData(tenant.id);
       return true;
     } catch (err: any) {
-      console.error('[TenantContext] Lỗi khi cấp Quota cho phòng ban:', err);
+      console.error('[TenantAdminContext] Lỗi khi cấp Quota cho phòng ban:', err);
       const errMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Không thể cập nhật Quota phòng ban.';
       addToast('error', errMsg);
       return false;
     }
   };
 
-  const handleUpdateTenant = async (updated: Partial<TenantInfo>) => {
-    await updateTenantSettings(tenant.id, updated);
-    setTenant((prev) => ({ ...prev, ...updated }));
-    addToast('success', 'Đã lưu cấu hình Tenant thành công!');
-  };
-
-  const handleSelectNav = (nav: NavItem) => {
-    setActiveNav(nav);
-    if (authUser?.role === 'TenantAdmin') {
-      switch (nav) {
-        case 'hub':
-          setActiveTab('hub');
-          break;
-        case 'dashboard':
-          setActiveTab('overview');
-          break;
-        case 'tenants':
-          setActiveTab('departments');
-          break;
-        case 'audit-logs':
-          setActiveTab('activity');
-          break;
-        case 'settings':
-          setActiveTab('settings');
-          break;
-      }
-    }
-  };
-
-  // Kết nối SignalR Realtime thay thế Polling định kỳ
-  useEffect(() => {
-    if (!authUser) {
-      signalRService.stop();
-      return;
-    }
-
-    // 1. Lấy số lượng thông báo chưa đọc ban đầu
-    const fetchInitialUnread = async () => {
-      try {
-        const count = await notificationApi.unreadCount();
-        setNotificationCount(count);
-      } catch {
-        // Giữ số cũ
-      }
-    };
-    fetchInitialUnread();
-
-    // 2. Khởi động kết nối SignalR
-    signalRService.start();
-
-    // 3. Đăng ký lắng nghe sự kiện ReceiveNotification thời gian thực
-    const unsubscribe = signalRService.onNotificationReceived((newNotif) => {
-      // Tự động tăng số quả chuông
-      setNotificationCount((prev) => prev + 1);
-
-      // Chèn thông báo mới vào đầu danh sách
-      setNotifications((prev) => [newNotif, ...prev]);
-
-      // Bật popup Toast thông báo tức thời
-      addToast('info', `${newNotif.title}: ${newNotif.content}`);
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [authUser, addToast]);
-
-  const refreshNotifications = useCallback(async () => {
-    setNotificationsLoading(true);
+  const handleAdjustDepartmentQuotaByProvider = async (
+    departmentId: string,
+    items: ProviderQuotaTargetPayload[]
+  ): Promise<boolean> => {
     try {
-      const [page, count] = await Promise.all([
-        notificationApi.list(1, 20),
-        notificationApi.unreadCount(),
+      await adjustDepartmentQuotaByProviderApi(tenant.id, departmentId, items);
+
+      const targetDept = departments.find((d) => d.id === departmentId);
+      const deptName = targetDept?.name || 'Phòng ban';
+
+      addToast('success', `Đã cập nhật hạn mức theo nguồn lưu trữ cho phòng ban ${deptName}!`);
+      await refreshDepartments();
+      await refreshTenantData(tenant.id);
+      bumpQuotaRefreshVersion();
+
+      setEvents((prev) => [
+        {
+          id: `evt-${Date.now()}`,
+          text: `Điều chỉnh hạn mức theo nguồn lưu trữ cho phòng ban ${deptName}`,
+          timeAgo: 'Just now',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'storage',
+        },
+        ...prev,
       ]);
-      notificationsPageRef.current = 1;
-      setNotifications(page.items);
-      setNotificationsHasMore(page.hasNextPage);
-      setNotificationCount(count);
-    } catch {
-      // Giữ nguyên
-    } finally {
-      setNotificationsLoading(false);
+      return true;
+    } catch (err: any) {
+      console.error('[TenantAdminContext] Lỗi khi điều chỉnh quota theo provider:', err);
+      const errMsg = err?.response?.data?.message || err?.message || 'Không thể cập nhật hạn mức theo nguồn lưu trữ.';
+      addToast('error', errMsg);
+      return false;
     }
-  }, []);
-
-  const loadMoreNotifications = useCallback(async () => {
-    const nextPage = notificationsPageRef.current + 1;
-    setNotificationsLoading(true);
-    try {
-      const page = await notificationApi.list(nextPage, 20);
-      notificationsPageRef.current = nextPage;
-      setNotifications((prev) => [...prev, ...page.items]);
-      setNotificationsHasMore(page.hasNextPage);
-    } catch {
-      // Giữ nguyên
-    } finally {
-      setNotificationsLoading(false);
-    }
-  }, []);
-
-  const markNotificationRead = useCallback(async (id: string) => {
-    // Cập nhật lạc quan
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id && !n.isRead ? { ...n, isRead: true } : n))
-    );
-    setNotificationCount((prev) => Math.max(0, prev - 1));
-    try {
-      await notificationApi.markRead(id);
-    } catch {
-      // Rollback nếu lỗi
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: false } : n))
-      );
-      setNotificationCount((prev) => prev + 1);
-    }
-  }, []);
-
-  const markAllNotificationsRead = useCallback(async () => {
-    try {
-      await notificationApi.markAllRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setNotificationCount(0);
-      addToast('success', 'Đã đánh dấu tất cả là đã đọc.');
-    } catch {
-      addToast('error', 'Không thể đánh dấu tất cả đã đọc.');
-    }
-  }, [addToast]);
+  };
 
   return (
-    <TenantContext.Provider
+    <TenantAdminContext.Provider
       value={{
-        activeNav,
-        setActiveNav,
-        activeTab,
-        setActiveTab,
-        targetDeptForCreate,
-        setTargetDeptForCreate,
-        searchQuery,
-        setSearchQuery,
-        isMobileMenuOpen,
-        setIsMobileMenuOpen,
-        isNotificationOpen,
-        setIsNotificationOpen,
-        notificationCount,
-        notifications,
-        notificationsLoading,
-        notificationsHasMore,
-        refreshNotifications,
-        loadMoreNotifications,
-        markNotificationRead,
-        markAllNotificationsRead,
-        isSubscriptionModalOpen,
-        setIsSubscriptionModalOpen,
-        isImpersonateModalOpen,
-        setIsImpersonateModalOpen,
-        isImpersonating,
+        // Tenant data
         tenant,
         events,
         users,
@@ -766,30 +680,38 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         refreshDepartments,
         refreshTenantData,
         setCurrentTenantId,
-        toasts,
-        addToast,
-        handleDismissToast,
+        // Tabs & Modals
+        activeTab,
+        setActiveTab,
+        targetDeptForCreate,
+        setTargetDeptForCreate,
+        isSubscriptionModalOpen,
+        setIsSubscriptionModalOpen,
+        isImpersonateModalOpen,
+        setIsImpersonateModalOpen,
+        // Actions
         handleSuspendToggle,
         handleDownloadBackup,
         handleConfirmImpersonate,
-        handleExitImpersonate,
         handleOpenCreateDepartmentUser,
         handleUserCreated,
         handleCreateDepartmentAdmin,
         handleAllocateDepartmentQuota,
-        handleUpdateTenant,
-        handleSelectNav,
+        handleAdjustDepartmentQuotaByProvider,
       }}
     >
       {children}
-    </TenantContext.Provider>
+    </TenantAdminContext.Provider>
   );
 };
 
-export const useTenantContext = () => {
-  const context = useContext(TenantContext);
+export const useTenantAdminContext = () => {
+  const context = useContext(TenantAdminContext);
   if (!context) {
-    throw new Error('useTenantContext must be used within a TenantProvider');
+    throw new Error('useTenantAdminContext must be used within a TenantAdminProvider');
   }
   return context;
 };
+
+/** Hook an toàn — trả về undefined khi dùng ngoài TenantAdminProvider */
+export const useOptionalTenantAdminContext = () => useContext(TenantAdminContext);

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { useTenantContext } from '@/context/TenantContext';
+import React, { useEffect, useRef, useState } from 'react';
+import { useAppContext } from '@/context/AppContext';
+import { TenantAdminProvider, useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { useAuth } from '@/context/AuthContext';
 import { TenantBanner, ImpersonateModal, SubscriptionModal } from '@/features/tenants/components';
 import {
@@ -12,7 +13,27 @@ import {
   TenantQuotaView,
   TenantActivityView,
 } from '@/features/tenants/views';
-import { ActiveTab } from '@/features/tenants/types';
+import { ActiveTab, NavItem } from '@/features/tenants/types';
+
+const NAV_TO_TAB: Partial<Record<NavItem, ActiveTab>> = {
+  hub: 'hub',
+  dashboard: 'overview',
+  tenants: 'departments',
+  'quota-requests': 'quota',
+  'audit-logs': 'activity',
+  settings: 'settings',
+};
+
+const TAB_TO_NAV: Record<ActiveTab, NavItem> = {
+  hub: 'hub',
+  overview: 'dashboard',
+  departments: 'tenants',
+  users: 'tenants',
+  'create-department-user': 'tenants',
+  quota: 'quota-requests',
+  activity: 'audit-logs',
+  settings: 'settings',
+};
 
 // =========================================================================================
 // TENANT PORTAL (MÀN HÌNH ĐIỀU HÀNH DÀNH CHO QUẢN TRỊ VIÊN CỦA MỘT TENANT)
@@ -31,34 +52,62 @@ interface TenantPortalProps {
   initialTab?: ActiveTab;
 }
 
-export const TenantPortal: React.FC<TenantPortalProps> = ({ tenantId: propTenantId, initialTab }) => {
+const TenantPortalContent: React.FC<TenantPortalProps> = ({ tenantId: propTenantId, initialTab }) => {
   // ---------------------------------------------------------------------------------------
-  // 1. LẤY STATE VÀ SERVICE METHODS TỪ GLOBAL TENANT CONTEXT
+  // 1. LẤY STATE VÀ SERVICE METHODS TỪ TENANT ADMIN CONTEXT
+  // TenantAdminContext chứa toàn bộ dữ liệu và hành động riêng của TenantAdmin portal.
   // ---------------------------------------------------------------------------------------
   const {
-    activeTab, // Tab con nội bộ đang chọn ('overview', 'departments', ...)
-    setActiveTab, // Hàm chuyển đổi tab con
-    tenant, // Thông tin DTO chi tiết của Tenant hiện hành
-    events, // Danh sách sự kiện / Activity logs nội bộ
-    users, // Danh sách nhân viên thuộc Tenant
-    targetDeptForCreate, // Phòng ban được chọn khi bấm nút "Thêm nhân viên vào phòng này"
-    isSubscriptionModalOpen, // Trạng thái mở modal Gói cước (Subscription)
+    activeTab,                  // Tab nội bộ đang chọn ('hub', 'overview', 'departments'...)
+    setActiveTab,
+    tenant,                     // Thông tin chi tiết Tenant (quota, phòng ban, nhân viên)
+    events,                     // Activity trail gần đây — hiện trong TenantHubView
+    users,                      // Danh sách nhân viên — hiện trong StaffManagementView
+    targetDeptForCreate,        // Phòng ban đích khi mở form "Thêm nhân viên"
+    isSubscriptionModalOpen,    // SubscriptionModal — quản lý gói cước
     setIsSubscriptionModalOpen,
-    isImpersonateModalOpen, // Trạng thái mở modal Mạo danh (Impersonate)
+    isImpersonateModalOpen,     // ImpersonateModal — SysAdmin xác nhận đăng nhập ẩn danh
     setIsImpersonateModalOpen,
-    handleSuspendToggle, // Service khóa/mở khóa Tenant
-    handleDownloadBackup, // Service tải tệp tin sao lưu dữ liệu
-    handleConfirmImpersonate, // Service xác nhận đăng nhập hộ vào Tenant
-    handleOpenCreateDepartmentUser, // Service mở form tạo tài khoản nhân viên theo phòng ban
-    handleUserCreated, // Callback sau khi tạo nhân viên thành công
-    handleUpdateTenant, // Service cập nhật cấu hình Tenant
-    setCurrentTenantId, // Hàm set ID Tenant hiện hành vào Context
-    refreshTenantData, // Service nạp lại toàn bộ dữ liệu Tenant từ API Backend
-  } = useTenantContext();
+    handleSuspendToggle,        // TenantBanner → nút Khóa/Mở khóa Tenant
+    handleDownloadBackup,       // TenantBanner / TenantHubView → nút Tải sao lưu
+    handleConfirmImpersonate,   // ImpersonateModal → xác nhận (gọi AppContext.setIsImpersonating)
+    handleOpenCreateDepartmentUser,
+    handleUserCreated,
+    setCurrentTenantId,
+    refreshTenantData,
+  } = useTenantAdminContext();
 
   const { user } = useAuth();
+  const { activeNav, setActiveNav } = useAppContext();
   const [openedDepartmentId, setOpenedDepartmentId] = useState<string | null>(null);
   const effectiveTenantId = propTenantId || user?.tenantId;
+  const isStandaloneTenantPortal = !propTenantId && user?.role === 'TenantAdmin';
+  const prevActiveNavRef = useRef<NavItem>(activeNav);
+  const prevActiveTabRef = useRef<ActiveTab>(activeTab);
+
+  // Đồng bộ Sidebar (AppContext.activeNav) -> Tab nội bộ (TenantAdminContext.activeTab)
+  useEffect(() => {
+    if (!isStandaloneTenantPortal) return;
+    if (activeNav === prevActiveNavRef.current) return;
+    prevActiveNavRef.current = activeNav;
+    const mappedTab = NAV_TO_TAB[activeNav];
+    if (mappedTab && mappedTab !== activeTab) {
+      prevActiveTabRef.current = mappedTab;
+      setActiveTab(mappedTab);
+    }
+  }, [activeNav, activeTab, isStandaloneTenantPortal, setActiveTab]);
+
+  // Đồng bộ Tab nội bộ (TenantAdminContext.activeTab) -> Sidebar (AppContext.activeNav)
+  useEffect(() => {
+    if (!isStandaloneTenantPortal) return;
+    if (activeTab === prevActiveTabRef.current) return;
+    prevActiveTabRef.current = activeTab;
+    const mappedNav = TAB_TO_NAV[activeTab];
+    if (mappedNav && mappedNav !== activeNav) {
+      prevActiveNavRef.current = mappedNav;
+      setActiveNav(mappedNav);
+    }
+  }, [activeNav, activeTab, isStandaloneTenantPortal, setActiveNav]);
 
   // Tự động chuyển tab ban đầu nếu có prop initialTab (ví dụ SysAdmin bấm vào Quản lý Phòng ban)
   useEffect(() => {
@@ -162,7 +211,6 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({ tenantId: propTenant
             <CreateDepartmentUserView
               onBack={() => setActiveTab('departments')}
               onUserCreated={handleUserCreated}
-              defaultDepartment={targetDeptForCreate}
             />
           )}
 
@@ -176,7 +224,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({ tenantId: propTenant
 
           {/* Tab 6: Cài đặt cấu hình riêng của Tenant (Tên, logo, liên hệ) */}
           {activeTab === 'settings' && (
-            <TenantSettingsView tenant={tenant} onUpdateTenant={handleUpdateTenant} onBackToOverview={() => setActiveTab('overview')} />
+            <TenantSettingsView tenant={tenant} onInformationSaved={async () => { if (effectiveTenantId) await refreshTenantData(effectiveTenantId); }} onBackToOverview={() => setActiveTab('overview')} />
           )}
         </div>
       )}
@@ -197,5 +245,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({ tenantId: propTenant
     </>
   );
 };
+
+// TenantPortal bọc TenantAdminProvider để cung cấp dữ liệu tenant riêng cho portal này.
+// Các role khác (DepartmentAdmin, User) KHÔNG dùng TenantAdminProvider.
+export const TenantPortal: React.FC<TenantPortalProps> = (props) => (
+  <TenantAdminProvider>
+    <TenantPortalContent {...props} />
+  </TenantAdminProvider>
+);
 
 export default TenantPortal;

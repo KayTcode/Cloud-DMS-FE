@@ -1,3 +1,5 @@
+import { OwnProfileForm } from '@/features/profile/OwnProfileForm';
+import { OrganizationInformationForm } from '@/features/profile/OrganizationInformationForm';
 import React, { useState, useEffect } from 'react';
 import { apiErrorMessage } from './utils/apiErrorMessage';
 import {
@@ -24,15 +26,27 @@ import {
 } from './types';
 import { DepartmentProvider, useDepartment } from './context/DepartmentContext';
 import { useAuth } from '@/context/AuthContext';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 import { bytesToGB, gbToBytes } from './utils/quotaUtils';
 import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
+import { PendingQuotaBanner } from '@/features/quota';
 import { DepartmentSharedFilesView } from './views/DepartmentSharedFilesView';
 import { AiNotebookView } from '@/features/ai-chat/views/AiNotebookView';
 
 const DepartmentAdminPortalContent: React.FC = () => {
   const { user } = useAuth();
-  const { activeNav, setActiveNav, searchQuery, setSearchQuery, tenant } = useTenantContext();
+  // AppContext: layout shell dùng chung (Sidebar nav, Toast, quota badge, quota refresh trigger)
+  const {
+    activeNav,
+    setActiveNav,
+    searchQuery,
+    setSearchQuery,
+    addToast,
+    pendingQuotaCount,
+    quotaRefreshVersion,
+  } = useAppContext();
+  // Tên Tenant lấy từ AuthContext — DepartmentAdmin không cần TenantAdminContext
+  const tenantName = user?.tenantName ?? '';
   const {
     hasDepartment,
     summary,
@@ -54,16 +68,26 @@ const DepartmentAdminPortalContent: React.FC = () => {
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
   const showNotification = React.useCallback((type: 'success' | 'error' | 'info', message: string) => {
+    if (addToast) {
+      addToast(type, message);
+      return;
+    }
     setNotification({ type, message });
     setTimeout(() => {
       setNotification(null);
     }, 4000);
-  }, []);
+  }, [addToast]);
 
   const handleAiToast = React.useCallback(
     (message: string, type: 'success' | 'error' | 'info' = 'info') => showNotification(type, message),
     [showNotification],
   );
+
+  useEffect(() => {
+    if (quotaRefreshVersion > 0) {
+      refreshData?.();
+    }
+  }, [quotaRefreshVersion, refreshData]);
 
   // Sync activeNav from Sidebar with activeTab
   useEffect(() => {
@@ -81,6 +105,8 @@ const DepartmentAdminPortalContent: React.FC = () => {
       setActiveTab('quota');
     } else if (activeNav === 'shared-store') {
       setActiveTab('shared-store');
+    } else if (activeNav === 'settings') {
+      setActiveTab('settings');
     } else if (activeNav === 'shared') {
       setActiveTab('shared');
     } else if (activeNav === 'ai-notebook') {
@@ -111,6 +137,12 @@ const DepartmentAdminPortalContent: React.FC = () => {
     }
   };
 
+  if (activeTab === 'settings') {
+    return <div className="space-y-6"><OwnProfileForm />
+      {hasDepartment && <OrganizationInformationForm kind="department" onSaved={refreshData} />}
+    </div>;
+  }
+
   // If department not yet set up -> render Self-Setup View
   if (!hasDepartment) {
     return <SetupDepartmentView />;
@@ -120,7 +152,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
   const departmentInfo: DepartmentInfo = {
     id: user?.departmentId || summary?.departmentId || '',
     name: summary?.departmentName || 'Phòng ban',
-    tenantName: tenant?.name || (summary as any)?.tenantName || 'Doanh nghiệp',
+    tenantName: tenantName || (summary as any)?.tenantName || 'Doanh nghiệp',
     adminId: user?.id || '',
     adminName: user?.fullName || 'Trưởng phòng',
     adminRole: 'Department Admin',
@@ -279,17 +311,25 @@ const DepartmentAdminPortalContent: React.FC = () => {
 
         {/* 3. CHỨC NĂNG 2: QUẢN LÝ NHÂN SỰ PHÒNG BAN */}
         {activeTab === 'staff' && (
-          <StaffManagementView
-            members={members}
-            department={departmentInfo}
-            onEditQuota={(m) => setSelectedMemberForQuota(m)}
-            onAddMember={() => setIsAddMemberOpen(true)}
-            onToggleStatus={() => { }}
-            onOffboardMember={(m) => setSelectedMemberForOffboard(m)}
-            searchFilter={searchQuery}
-            onSearchChange={setSearchQuery}
-            onBackToHub={() => handleNavigateTab('hub')}
-          />
+          <div className="space-y-4">
+            <PendingQuotaBanner
+              count={pendingQuotaCount}
+              title={`Có ${pendingQuotaCount} yêu cầu xin thêm dung lượng từ nhân viên đang chờ duyệt`}
+              description="Chuyển sang màn hình Hạn mức & Quota để phê duyệt hoặc từ chối yêu cầu."
+              onAction={() => handleNavigateTab('quota')}
+            />
+            <StaffManagementView
+              members={members}
+              department={departmentInfo}
+              onEditQuota={(m) => setSelectedMemberForQuota(m)}
+              onAddMember={() => setIsAddMemberOpen(true)}
+              onToggleStatus={() => { }}
+              onOffboardMember={(m) => setSelectedMemberForOffboard(m)}
+              searchFilter={searchQuery}
+              onSearchChange={setSearchQuery}
+              onBackToHub={() => handleNavigateTab('hub')}
+            />
+          </div>
         )}
 
         {/* 4. CHỨC NĂNG 3: NHẬT KÝ HOẠT ĐỘNG NHÂN VIÊN */}

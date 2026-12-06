@@ -11,10 +11,13 @@ import {
   ClipboardCheck
 } from 'lucide-react';
 import { NavItem } from '@/features/tenants/types';
+import { PendingQuotaBanner } from '@/features/quota';
+import { useAppContext } from '@/context/AppContext';
 
 interface AdminHubViewProps {
   onNavigate: (nav: NavItem) => void;
   onOpenCreateTenantModal: () => void;
+  pendingQuotaCount?: number;
 }
 
 interface FeatureCardConfig {
@@ -25,13 +28,17 @@ interface FeatureCardConfig {
   iconBg: string;
   iconColor: string;
   badge: string;
+  isPendingHighlight?: boolean;
   actionText: string;
 }
 
 export const AdminHubView: React.FC<AdminHubViewProps> = ({
   onNavigate,
   onOpenCreateTenantModal,
+  pendingQuotaCount,
 }) => {
+  const appCtx = useAppContext();
+  const effectivePendingCount = pendingQuotaCount ?? appCtx?.pendingQuotaCount ?? 0;
   const featureCards: FeatureCardConfig[] = [
     {
       id: 'tenants',
@@ -50,7 +57,8 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
       icon: ClipboardCheck,
       iconBg: 'bg-amber-50 text-amber-600',
       iconColor: 'text-amber-600',
-      badge: 'Phê duyệt',
+      badge: effectivePendingCount > 0 ? `${effectivePendingCount} chờ duyệt` : 'Phê duyệt',
+      isPendingHighlight: effectivePendingCount > 0,
       actionText: 'Xem yêu cầu',
     },
     {
@@ -117,6 +125,14 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
         </div>
       </div>
 
+      {/* 1B. BANNER CHỜ DUYỆT QUOTA TOÀN HỆ THỐNG */}
+      <PendingQuotaBanner
+        count={effectivePendingCount}
+        title={`Hệ thống đang có ${effectivePendingCount} yêu cầu cấp thêm quota chờ phê duyệt`}
+        description="Kiểm tra nguồn lưu trữ và duyệt yêu cầu từ các Doanh nghiệp (Tenant)."
+        onAction={() => onNavigate('quota-requests')}
+      />
+
       {/* 2. LƯỚI CÁC THẺ PHÂN HỆ CHỨC NĂNG */}
       <div>
         <div className="mb-3 px-1">
@@ -140,7 +156,13 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
                     <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform group-hover:scale-105 duration-150 ${card.iconBg}`}>
                       <Icon className="w-5 h-5 stroke-[2]" />
                     </div>
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700 transition-colors">
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition-colors ${
+                        card.isPendingHighlight
+                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                          : 'bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700'
+                      }`}
+                    >
                       {card.badge}
                     </span>
                   </div>

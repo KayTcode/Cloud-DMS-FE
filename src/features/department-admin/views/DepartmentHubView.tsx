@@ -15,6 +15,8 @@ import {
   Layers,
 } from 'lucide-react';
 import { DepartmentInfo, DepartmentNavTab } from '../types';
+import { PendingQuotaBanner } from '@/features/quota';
+import { useAppContext } from '@/context/AppContext';
 
 interface DepartmentHubViewProps {
   department: DepartmentInfo;
@@ -24,6 +26,7 @@ interface DepartmentHubViewProps {
   onOpenAddMember: () => void;
   onRefreshData: () => void;
   isLoading?: boolean;
+  pendingQuotaCount?: number;
 }
 
 export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
@@ -34,7 +37,10 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
   onOpenAddMember,
   onRefreshData,
   isLoading = false,
+  pendingQuotaCount,
 }) => {
+  const appCtx = useAppContext();
+  const effectivePendingCount = pendingQuotaCount ?? appCtx?.pendingQuotaCount ?? 0;
   const percentUsed = department.totalAllocatedGB > 0
     ? Math.min(100, Math.round((department.usedSpaceGB / department.totalAllocatedGB) * 100))
     : 0;
@@ -83,7 +89,8 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
       icon: Database,
       color: 'purple',
       iconBg: 'bg-purple-50 text-purple-600 border-purple-200/60',
-      badge: 'Quota & Phê duyệt',
+      badge: effectivePendingCount > 0 ? `${effectivePendingCount} chờ duyệt` : 'Quota & Phê duyệt',
+      isPendingHighlight: effectivePendingCount > 0,
       actionText: 'Quản lý & Duyệt Quota',
       statLabel: 'Hạn mức phòng',
       statValue: `${department.totalAllocatedGB} GB`,
@@ -250,6 +257,14 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
         </div>
       </div>
 
+      {/* 2B. Banner cảnh báo nếu có yêu cầu xin quota chờ duyệt */}
+      <PendingQuotaBanner
+        count={effectivePendingCount}
+        title={`Bạn có ${effectivePendingCount} yêu cầu xin thêm dung lượng từ nhân viên đang chờ duyệt`}
+        description="Kiểm tra và phê duyệt hoặc gửi yêu cầu bổ sung hạn mức từ doanh nghiệp."
+        onAction={() => onNavigateTab('quota')}
+      />
+
       {/* 3. KHU VỰC CÁC THẺ CHỨC NĂNG CHÍNH (GOOGLE WORKSPACE CARDS) */}
       <div>
         <div className="flex items-center justify-between mb-3.5">
@@ -275,7 +290,13 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-transform group-hover:scale-105 duration-150 ${card.iconBg}`}>
                       <Icon className="w-5 h-5 stroke-[2]" />
                     </div>
-                    <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/70">
+                    <span
+                      className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                        'isPendingHighlight' in card && card.isPendingHighlight
+                          ? 'bg-amber-100 text-amber-800 border-amber-300'
+                          : 'bg-slate-100 text-slate-700 border-slate-200/70'
+                      }`}
+                    >
                       {card.badge}
                     </span>
                   </div>

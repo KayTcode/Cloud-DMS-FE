@@ -1,21 +1,10 @@
 import React, { useState } from 'react';
-import {
-  Users,
-  Building2,
-  HardDrive,
-  UserPlus,
-  ChevronRight,
-  ArrowUpRight,
-  Clock,
-  Crown,
-  AlertTriangle,
-  FolderPlus,
-  Send,
-} from 'lucide-react';
+import { Users, Building2, HardDrive, UserPlus, ChevronRight, ArrowUpRight, Clock, Crown, AlertTriangle, FolderPlus, Send } from 'lucide-react';
 import { TenantInfo, TenantEvent } from '@/features/tenants/types';
 import { StorageStatsCard } from '../components/StorageStatsCard';
 import { RequestQuotaModal } from '@/features/quota';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 
 interface TenantOverviewViewProps {
   tenant: TenantInfo;
@@ -34,7 +23,8 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
   onNavigateTab,
   onCreateDepartmentUser,
 }) => {
-  const { addToast, refreshTenantData, departments } = useTenantContext();
+  const { addToast } = useAppContext();
+  const { refreshTenantData, departments } = useTenantAdminContext();
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
 
   const handleRequestCreated = () => {
@@ -44,26 +34,21 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
   };
 
   // Quota & Storage calculations from real backend data
-  const totalAllocatedBytes = tenant.storageQuotaBytes || (tenant.diskAllocatedTB * (1024 ** 4));
-  const allocatedToDeptsBytes = tenant.allocatedToDepartmentsBytes ?? departments.reduce((acc, d) => {
-    return acc + (d.storageQuotaBytes ?? ((d.allocatedStorageGB || 0) * (1024 ** 3)));
-  }, 0);
-  const percentAllocated = totalAllocatedBytes > 0
-    ? Math.min(100, Math.round((allocatedToDeptsBytes / totalAllocatedBytes) * 100))
-    : 0;
+  const totalAllocatedBytes = tenant.storageQuotaBytes || tenant.diskAllocatedTB * 1024 ** 4;
+  const allocatedToDeptsBytes =
+    tenant.allocatedToDepartmentsBytes ??
+    departments.reduce((acc, d) => {
+      return acc + (d.storageQuotaBytes ?? (d.allocatedStorageGB || 0) * 1024 ** 3);
+    }, 0);
+  const percentAllocated = totalAllocatedBytes > 0 ? Math.min(100, Math.round((allocatedToDeptsBytes / totalAllocatedBytes) * 100)) : 0;
 
   const formatStorageDisplay = (bytes: number) => {
     if (!bytes || bytes <= 0) return '0 GB';
-    const tb = bytes / (1024 ** 4);
+    const tb = bytes / 1024 ** 4;
     if (tb >= 1) return `${tb.toFixed(2)} TB`;
-    const gb = bytes / (1024 ** 3);
+    const gb = bytes / 1024 ** 3;
     return `${gb.toFixed(0)} GB`;
   };
-
-  // Human Resources & Seat calculation
-  const seatPercent = tenant.licenseLimit > 0
-    ? Math.min(100, Math.round((tenant.licenseUsed / tenant.licenseLimit) * 100))
-    : 0;
 
   // Departments structure metrics
   const vacantDepartmentsCount = departments.filter((d) => d.isVacant || !d.lead || d.lead === 'Chưa chỉ định').length;
@@ -75,38 +60,27 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
       {/* TẦNG 1: 3 THẺ KPI CHỈ SỐ CỐT LÕI (Nhân sự, Phòng ban, Quota)             */}
       {/* ========================================================================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* KPI 1: Tài khoản Nhân sự & Ghế ngồi */}
+        {/* KPI 1: Tổng số nhân sự */}
         <div
           onClick={() => onNavigateTab('departments')}
           className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs hover:border-blue-400 hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
-              <span className="font-semibold text-slate-700">Nhân sự & Ghế ngồi</span>
+              <span className="font-semibold text-slate-700">Nhân sự</span>
               <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Users className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums tracking-tight">
-              {tenant.licenseUsed.toLocaleString()}
-              <span className="text-sm font-normal text-slate-400 ml-1.5 font-sans">
-                / {tenant.licenseLimit.toLocaleString()}
-              </span>
+              {tenant.usersCount.toLocaleString()}
+              <span className="text-sm font-normal text-slate-400 ml-1.5 font-sans">người</span>
             </div>
+            <p className="text-[11px] text-slate-400 mt-1">Tổng tài khoản đang hoạt động</p>
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-end text-[11px] text-slate-500 mb-1.5">
-              <span className="font-bold text-slate-700 tabular-nums">{seatPercent}%</span>
-            </div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  seatPercent > 90 ? 'bg-amber-500' : 'bg-blue-600'
-                }`}
-                style={{ width: `${seatPercent}%` }}
-              />
-            </div>
+            <p className="text-[11px] text-blue-600 font-medium text-right">Xem chi tiết →</p>
           </div>
         </div>
 
@@ -135,9 +109,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                   {vacantDepartmentsCount} khuyết Lead
                 </span>
               ) : (
-                <span className="text-emerald-600 font-medium text-[10px] shrink-0">
-                  Đủ quản trị
-                </span>
+                <span className="text-emerald-600 font-medium text-[10px] shrink-0">Đủ quản trị</span>
               )}
             </div>
           </div>
@@ -165,10 +137,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
               <span className="font-bold text-slate-700 tabular-nums">{percentAllocated}%</span>
             </div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-emerald-600 rounded-full transition-all duration-500"
-                style={{ width: `${percentAllocated}%` }}
-              />
+              <div className="h-full bg-emerald-600 rounded-full transition-all duration-500" style={{ width: `${percentAllocated}%` }} />
             </div>
           </div>
         </div>
@@ -191,9 +160,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                   <Building2 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                    Cơ cấu các phòng ban trực thuộc
-                  </h3>
+                  <h3 className="text-sm font-bold text-slate-900 tracking-tight">Cơ cấu các phòng ban trực thuộc</h3>
                 </div>
               </div>
 
@@ -238,9 +205,12 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-100/80">
                     {departments.slice(0, 5).map((dept) => {
-                      const deptQuotaGB = dept.allocatedStorageGB > 0
-                        ? dept.allocatedStorageGB
-                        : (dept.storageQuotaBytes ? Number((dept.storageQuotaBytes / (1024 ** 3)).toFixed(1)) : 0);
+                      const deptQuotaGB =
+                        dept.allocatedStorageGB > 0
+                          ? dept.allocatedStorageGB
+                          : dept.storageQuotaBytes
+                            ? Number((dept.storageQuotaBytes / 1024 ** 3).toFixed(1))
+                            : 0;
                       const isVacant = dept.isVacant || !dept.lead || dept.lead === 'Chưa chỉ định';
 
                       return (
@@ -261,7 +231,10 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                                 <span>Khuyết Lead</span>
                               </span>
                             ) : dept.isLeadPendingActivation ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full font-medium" title="Đang chờ người nhận mở email kích hoạt">
+                              <span
+                                className="inline-flex items-center gap-1 text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full font-medium"
+                                title="Đang chờ người nhận mở email kích hoạt"
+                              >
                                 <Clock className="w-3 h-3 text-indigo-500 shrink-0" />
                                 <span className="truncate max-w-[130px]">{dept.lead} (Chờ kích hoạt)</span>
                               </span>
@@ -273,9 +246,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                             )}
                           </td>
                           <td className="py-3 px-3 text-center">
-                            <span className="font-semibold text-slate-700 tabular-nums">
-                              {dept.headCount}
-                            </span>
+                            <span className="font-semibold text-slate-700 tabular-nums">{dept.headCount}</span>
                             <span className="text-slate-400 text-[10px] ml-1">người</span>
                           </td>
                           <td className="py-3 px-3">
@@ -315,9 +286,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
         <div className="lg:col-span-4 space-y-5">
           {/* Khối Thao tác Quản trị Nhanh */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
-            <h4 className="text-xs font-bold text-slate-800 tracking-tight uppercase mb-3.5">
-              Thao tác nhanh
-            </h4>
+            <h4 className="text-xs font-bold text-slate-800 tracking-tight uppercase mb-3.5">Thao tác nhanh</h4>
 
             <div className="space-y-2.5">
               {/* Thêm nhân viên mới */}
@@ -328,9 +297,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                 <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
                   <UserPlus className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-bold text-blue-900 group-hover:text-blue-700 transition-colors">
-                  Thêm nhân viên mới
-                </span>
+                <span className="text-xs font-bold text-blue-900 group-hover:text-blue-700 transition-colors">Thêm nhân viên mới</span>
               </button>
 
               {/* Quản lý & Tạo phòng ban */}
@@ -341,9 +308,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                 <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                   <Building2 className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-semibold text-slate-800 group-hover:text-blue-600 transition-colors">
-                  Cơ cấu phòng ban
-                </span>
+                <span className="text-xs font-semibold text-slate-800 group-hover:text-blue-600 transition-colors">Cơ cấu phòng ban</span>
               </button>
 
               {/* Xin thêm Quota Doanh nghiệp */}
@@ -354,9 +319,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                 <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                   <Send className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-semibold text-slate-800 group-hover:text-blue-600 transition-colors">
-                  Xin thêm Quota Doanh nghiệp
-                </span>
+                <span className="text-xs font-semibold text-slate-800 group-hover:text-blue-600 transition-colors">Xin thêm Quota Doanh nghiệp</span>
               </button>
             </div>
           </div>
@@ -366,13 +329,9 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
             <div className="flex items-center justify-between mb-3.5">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-slate-500" />
-                <h4 className="text-xs font-bold text-slate-800 tracking-tight uppercase">
-                  Hoạt động gần đây
-                </h4>
+                <h4 className="text-xs font-bold text-slate-800 tracking-tight uppercase">Hoạt động gần đây</h4>
               </div>
-              <span className="text-[11px] font-medium text-slate-400">
-                {events.length > 0 ? `${events.length} sự kiện` : ''}
-              </span>
+              <span className="text-[11px] font-medium text-slate-400">{events.length > 0 ? `${events.length} sự kiện` : ''}</span>
             </div>
 
             <div className="space-y-3">
@@ -395,9 +354,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
                         {event.text}
                       </span>
                     </div>
-                    <span className="text-slate-400 tabular-nums shrink-0 text-[11px] whitespace-nowrap mt-0.5">
-                      {event.timeAgo}
-                    </span>
+                    <span className="text-slate-400 tabular-nums shrink-0 text-[11px] whitespace-nowrap mt-0.5">{event.timeAgo}</span>
                   </div>
                 ))
               )}
@@ -407,11 +364,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
       </div>
 
       {/* Modal gửi yêu cầu cấp thêm Quota */}
-      <RequestQuotaModal
-        isOpen={isRequestModalOpen}
-        onClose={() => setIsRequestModalOpen(false)}
-        onSuccess={handleRequestCreated}
-      />
+      <RequestQuotaModal isOpen={isRequestModalOpen} onClose={() => setIsRequestModalOpen(false)} onSuccess={handleRequestCreated} />
     </div>
   );
 };

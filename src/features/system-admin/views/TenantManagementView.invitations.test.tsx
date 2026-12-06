@@ -13,8 +13,8 @@ import type { PendingInvitationDto } from '@/features/invitations';
 
 const addToast = vi.fn();
 
-vi.mock('@/context/TenantContext', () => ({
-  useTenantContext: () => ({ addToast, toasts: [], handleDismissToast: vi.fn() }),
+vi.mock('@/context/AppContext', () => ({
+  useAppContext: () => ({ addToast, toasts: [], handleDismissToast: vi.fn() }),
 }));
 
 vi.mock('@/features/quota', () => ({

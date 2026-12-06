@@ -15,6 +15,7 @@ import { DepartmentInfo } from '../types';
 import {
   PendingQuotaTable,
   QuotaHistoryTable,
+  MyQuotaRequestsPanel,
   RequestQuotaModal,
 } from '@/features/quota';
 import { getSharedStoreQuotaApi, setSharedStoreQuotaApi, getQuotaBreakdown, DepartmentQuotaBreakdownDto } from '../api/departmentApi';
@@ -178,7 +179,7 @@ export const DepartmentQuotaView: React.FC<DepartmentQuotaViewProps> = ({
 }) => {
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [topUpBytes, setTopUpBytes] = useState<number | undefined>(undefined);
-  const [activeSubTab, setActiveSubTab] = useState<'pending' | 'history'>('pending');
+  const [activeSubTab, setActiveSubTab] = useState<'pending' | 'history' | 'my_requests'>('pending');
   const [breakdown, setBreakdown] = useState<DepartmentQuotaBreakdownDto | null>(null);
   const { departmentId } = useDepartment();
 
@@ -392,6 +393,16 @@ export const DepartmentQuotaView: React.FC<DepartmentQuotaViewProps> = ({
           >
             <span>Lịch sử cấp phát Quota</span>
           </button>
+          <button
+            onClick={() => setActiveSubTab('my_requests')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer border ${
+              activeSubTab === 'my_requests'
+                ? 'bg-indigo-50 text-indigo-700 border-indigo-200/80 shadow-2xs'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+            }`}
+          >
+            <span>Yêu cầu tôi đã gửi</span>
+          </button>
         </div>
 
         {activeSubTab === 'pending' && (
@@ -405,9 +416,9 @@ export const DepartmentQuotaView: React.FC<DepartmentQuotaViewProps> = ({
               </div>
             </div>
             <PendingQuotaTable
+              onShowToast={(msg, type) => onShowToast?.(type, msg)}
               onRequestTopUp={(bytes) => { setTopUpBytes(bytes); setIsRequestModalOpen(true); }}
               onDecisionSuccess={() => {
-                onShowToast?.('success', 'Đã ghi nhận quyết định phê duyệt thành công.');
                 onQuotaUpdated?.();
                 loadBreakdown();
               }}
@@ -415,7 +426,16 @@ export const DepartmentQuotaView: React.FC<DepartmentQuotaViewProps> = ({
           </div>
         )}
 
-        {activeSubTab === 'history' && <QuotaHistoryTable />}
+        {activeSubTab === 'history' && (
+          <QuotaHistoryTable onShowToast={(msg, type) => onShowToast?.(type, msg)} />
+        )}
+
+        {activeSubTab === 'my_requests' && (
+          <MyQuotaRequestsPanel
+            onShowToast={(msg, type) => onShowToast?.(type, msg)}
+            onMutateSuccess={() => onQuotaUpdated?.()}
+          />
+        )}
       </div>
 
       {/* Request Quota Modal */}

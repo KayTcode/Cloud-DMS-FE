@@ -32,15 +32,29 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
             {toast.type === 'error' && (
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
             )}
-            <span className="font-medium">{toast.message}</span>
+            <span className="font-medium leading-snug">{toast.message}</span>
           </div>
 
-          <button
-            onClick={() => onDismiss(toast.id)}
-            className="text-slate-400 hover:text-white p-0.5 rounded cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {toast.actionLabel && toast.onAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.onAction?.();
+                  onDismiss(toast.id);
+                }}
+                className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
+              >
+                {toast.actionLabel}
+              </button>
+            )}
+            <button
+              onClick={() => onDismiss(toast.id)}
+              className="text-slate-400 hover:text-white p-0.5 rounded cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       ))}
     </div>

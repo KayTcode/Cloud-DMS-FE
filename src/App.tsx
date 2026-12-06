@@ -1,6 +1,6 @@
 import React from 'react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { TenantProvider } from '@/context/TenantContext';
+import { AppProvider } from '@/context/AppContext';
 import { MainLayout } from '@/layouts';
 import { SystemAdminPortal } from '@/features/system-admin';
 import { TenantPortal } from '@/features/tenants';
@@ -73,11 +73,12 @@ const AppContent: React.FC = () => {
   // 
   return (
     <UploadManagerProvider>
-      <TenantProvider>
+      {/* AppProvider cung cấp layout shell toàn cục: Sidebar nav, Toast, Notifications, SignalR */}
+      <AppProvider>
         <MainLayout>
           {renderPortalByRole()}
         </MainLayout>
-      </TenantProvider>
+      </AppProvider>
       <LargeUploadPanel />
     </UploadManagerProvider>
   );

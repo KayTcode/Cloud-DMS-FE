@@ -1,106 +1,93 @@
 import React, { useState } from 'react';
-import { ArrowLeft, UserPlus, Shield, Check, Info, Loader2, HardDrive, Layers } from 'lucide-react';
-import { useTenantContext } from '@/context/TenantContext';
+import { ArrowLeft, UserPlus, Shield, Check, Info, Loader2, HardDrive, CheckSquare, Square, Trash2 } from 'lucide-react';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { TenantUser } from '@/features/tenants/types';
 import { QuotaUnitInput } from '@/components/common';
-import { QuotaUnit, unitToBytes, formatQuotaAuto, formatQuotaWithUnit } from '@/utils/quotaUnitUtils';
+import { QuotaUnit, unitToBytes, formatQuotaAuto } from '@/utils/quotaUnitUtils';
 
 interface CreateDepartmentUserViewProps {
   onBack: () => void;
   onUserCreated?: (newUser: TenantUser) => void;
-  defaultDepartment?: string;
 }
 
 export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> = ({
   onBack,
-  defaultDepartment,
 }) => {
-  const { tenant, departments, handleCreateDepartmentAdmin, handleUserCreated } = useTenantContext();
+  const { tenant, handleCreateDepartmentAdmin } = useTenantAdminContext();
 
-  const [selectedDeptId, setSelectedDeptId] = useState<string>(defaultDepartment || '');
-  const [selectedStorageProviderId, setSelectedStorageProviderId] = useState<string>('');
+  interface ProviderAllocation {
+    providerId: string;
+    quotaValue: number;
+    quotaUnit: QuotaUnit;
+  }
+
+  const [allocations, setAllocations] = useState<ProviderAllocation[]>([]);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [role, setRole] = useState('Department Administrator');
-  const [quotaValue, setQuotaValue] = useState<number>(10);
-  const [quotaUnit, setQuotaUnit] = useState<QuotaUnit>('GB');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Quota còn trống (chưa phân bổ cho các phòng ban) của Tenant (Bytes)
-  const unallocatedBytes = tenant.unallocatedBytes !== undefined
-    ? tenant.unallocatedBytes
-    : (tenant.availableBytes !== undefined
-      ? tenant.availableBytes
-      : Math.max(0, (tenant.storageQuotaBytes || 0) - (tenant.allocatedToDepartmentsBytes || 0)));
+  const toggleProvider = (providerId: string) => {
+    setAllocations((prev) => {
+      const exists = prev.find((a) => a.providerId === providerId);
+      if (exists) return prev.filter((a) => a.providerId !== providerId);
+      return [...prev, { providerId, quotaValue: 10, quotaUnit: 'GB' }];
+    });
+  };
 
-  const selectedDept = departments.find((d) => d.id === selectedDeptId);
-  const deptAllocatedBytes = selectedDept ? (selectedDept.allocatedStorageGB || 0) * (1024 ** 3) : 0;
+  const updateAllocation = (providerId: string, quotaValue: number, quotaUnit: QuotaUnit) => {
+    setAllocations((prev) =>
+      prev.map((a) => a.providerId === providerId ? { ...a, quotaValue, quotaUnit } : a)
+    );
+  };
 
-  const chosenAlloc = tenant.allocations?.find((a) => a.storageProviderId === selectedStorageProviderId);
-  const chosenProviderFreeBytes = chosenAlloc
-    ? Math.max(0, chosenAlloc.grantedBytes - chosenAlloc.allocatedToChildrenBytes)
-    : 0;
-
-  // Hạn mức khả dụng tối đa theo Bytes
-  const maxAllowedBytes = selectedStorageProviderId
-    ? chosenProviderFreeBytes
-    : (selectedDept ? deptAllocatedBytes : unallocatedBytes);
-
-  const currentQuotaBytes = unitToBytes(quotaValue, quotaUnit);
-  const isOverQuota = maxAllowedBytes > 0 && currentQuotaBytes > maxAllowedBytes;
+  const overQuotaProviders = allocations.filter((a) => {
+    const alloc = tenant.allocations?.find((ta) => ta.storageProviderId === a.providerId);
+    if (!alloc) return false;
+    const freeBytes = Math.max(0, alloc.grantedBytes - alloc.allocatedToChildrenBytes);
+    return unitToBytes(a.quotaValue, a.quotaUnit) > freeBytes;
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
     const trimmedName = fullName.trim();
-    if (!trimmedName) {
-      setErrorMessage('Vui lòng nhập họ và tên nhân sự.');
+    if (!trimmedName) { setErrorMessage('Vui lòng nhập họ và tên nhân sự.'); return; }
+    if (!email.trim()) { setErrorMessage('Vui lòng nhập địa chỉ email.'); return; }
+
+    if (overQuotaProviders.length > 0) {
+      const names = overQuotaProviders.map((a) => {
+        const alloc = tenant.allocations?.find((ta) => ta.storageProviderId === a.providerId);
+        return alloc?.storageProviderName || a.providerId;
+      });
+      setErrorMessage(`Hạn mức vượt dung lượng khả dụng tại: ${names.join(', ')}.`);
       return;
     }
 
-    if (!email.trim()) {
-      setErrorMessage('Vui lòng nhập địa chỉ email.');
-      return;
-    }
-
-    // Không đòi maxAllowedBytes > 0: khi dung lượng khả dụng đúng bằng 0 thì MỌI hạn mức
-    // dương đều bất khả thi, và đó chính là trường hợp cần chặn nhất. Điều kiện cũ bỏ sót
-    // đúng trường hợp đó, để request bay lên server rồi bị trả 400.
-    if (quotaValue > 0 && currentQuotaBytes > maxAllowedBytes) {
-      setErrorMessage(
-        maxAllowedBytes > 0
-          ? `Hạn mức yêu cầu (${formatQuotaWithUnit(currentQuotaBytes, quotaUnit)}) vượt quá dung lượng khả dụng (${formatQuotaAuto(maxAllowedBytes)}).`
-          : 'Tổ chức hiện không còn dung lượng khả dụng để cấp. Hãy cấp thêm dung lượng cho tổ chức trước, hoặc đặt hạn mức về 0 để gán sau.'
-      );
-      return;
-    }
-
-    // Split First & Last Name
     const nameParts = trimmedName.split(' ');
     const firstName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0];
     const lastName = nameParts.length > 1 ? nameParts[0] : 'Member';
 
+    const [primary, ...additional] = allocations;
+
     setIsSubmitting(true);
     try {
-      const storageQuotaBytes = currentQuotaBytes > 0 ? currentQuotaBytes : undefined;
-
-      // Auto-assign as Department Admin via Email Invitation
       const success = await handleCreateDepartmentAdmin({
         email: email.trim(),
-        firstName: firstName,
-        lastName: lastName,
+        firstName,
+        lastName,
         phoneNumber: phoneNumber.trim() || undefined,
-        departmentId: selectedDeptId ? selectedDeptId : undefined,
-        storageQuotaBytes: storageQuotaBytes,
-        storageProviderId: selectedStorageProviderId ? selectedStorageProviderId : undefined,
+        storageProviderId: primary?.providerId || undefined,
+        storageQuotaBytes: primary ? unitToBytes(primary.quotaValue, primary.quotaUnit) || undefined : undefined,
+        additionalAllocations: additional.length > 0
+          ? additional.map((a) => ({ storageProviderId: a.providerId, quotaBytes: unitToBytes(a.quotaValue, a.quotaUnit) }))
+          : undefined,
       });
 
-      if (!success) {
-        setIsSubmitting(false);
-      }
+      if (!success) setIsSubmitting(false);
     } catch (err: any) {
       setErrorMessage(err.message || 'Đã có lỗi xảy ra khi tạo tài khoản.');
       setIsSubmitting(false);
@@ -155,27 +142,6 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Department Selection (Optional / Nullable) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Chỉ định Phòng ban (Department) <span className="text-slate-400 font-normal">(Tuỳ chọn)</span>
-              </label>
-              <div className="relative">
-                <select
-                  value={selectedDeptId}
-                  onChange={(e) => setSelectedDeptId(e.target.value)}
-                  className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2.5 bg-slate-50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer font-medium"
-                >
-                  <option value="">-- Chưa chỉ định phòng ban (Gán sau) --</option>
-                  {departments.map((dept) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name} ({dept.headCount} nhân sự • Quota: {dept.allocatedStorageGB} GB)
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
             {/* Department Role Badge (Fixed as Department Admin) */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -246,126 +212,124 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
             </div>
 
             {/* Storage Quota & Provider Source */}
-            <div className="space-y-4 md:col-span-2 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                    <HardDrive className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-800">
-                      Hạn mức Quota & Nguồn Lưu Trữ (Storage Provider)
-                    </label>
-                  </div>
+            <div className="space-y-3 md:col-span-2 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                  <HardDrive className="w-4 h-4" />
                 </div>
-
-                <div className="text-left sm:text-right bg-white sm:bg-transparent p-2 sm:p-0 rounded-lg border sm:border-0 border-slate-200/70">
-                  <span className="text-[11px] text-slate-500">Khả dụng cho phép: </span>
-                  <span className="text-xs font-bold font-mono text-emerald-600">
-                    {formatQuotaAuto(maxAllowedBytes)}
-                  </span>
+                <div>
+                  <p className="text-xs font-bold text-slate-800">Kho Lưu Trữ & Hạn mức Quota</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Chọn một hoặc nhiều kho, nhập quota riêng cho từng kho</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2.5 border-t border-slate-200/70">
-                {/* Quota Input with Unit */}
-                <div>
-                  <QuotaUnitInput
-                    value={quotaValue}
-                    unit={quotaUnit}
-                    onChange={(val, u) => {
-                      setQuotaValue(val);
-                      setQuotaUnit(u);
-                    }}
-                    maxBytes={maxAllowedBytes}
-                    label="Dung lượng cấp phát cá nhân"
-                    required
-                  />
-                </div>
+              {/* Provider cards */}
+              {tenant.allocations && tenant.allocations.length > 0 ? (
+                <div className="space-y-2 pt-2 border-t border-slate-200/70">
+                  {tenant.allocations.map((alloc) => {
+                    const freeBytes = Math.max(0, alloc.grantedBytes - alloc.allocatedToChildrenBytes);
+                    const usedBytes = alloc.grantedBytes - freeBytes;
+                    const grantedGB = Number((alloc.grantedBytes / (1024 ** 3)).toFixed(1));
+                    const isSelected = allocations.some((a) => a.providerId === alloc.storageProviderId);
+                    const selectedAlloc = allocations.find((a) => a.providerId === alloc.storageProviderId);
+                    const isOver = isSelected && selectedAlloc
+                      ? unitToBytes(selectedAlloc.quotaValue, selectedAlloc.quotaUnit) > freeBytes
+                      : false;
 
-                {/* Storage Provider Selector */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Chỉ định Nguồn Lưu Trữ (Drive Provider)
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={selectedStorageProviderId}
-                      onChange={(e) => setSelectedStorageProviderId(e.target.value)}
-                      className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2.5 bg-white hover:bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer font-medium"
-                    >
-                      <option value="">⚡ Tự động phân bổ (FIFO - Theo chính sách hệ thống)</option>
-                      {tenant.allocations && tenant.allocations.map((alloc) => {
-                        const freeBytes = Math.max(0, alloc.grantedBytes - alloc.allocatedToChildrenBytes);
-                        const freeGB = Number((freeBytes / (1024 ** 3)).toFixed(1));
-                        return (
-                          <option key={alloc.storageProviderId} value={alloc.storageProviderId}>
-                            ☁️ {alloc.storageProviderName} (Còn trống: {freeGB} GB)
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Multi-Drive Breakdown Cards */}
-              {tenant.allocations && tenant.allocations.length > 0 && (
-                <div className="pt-3 border-t border-slate-200/70 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-slate-600">
-                    <span className="flex items-center gap-1">
-                      <Layers className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Các Drive khả dụng của Doanh nghiệp ({tenant.allocations.length}):</span>
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {tenant.allocations.map((alloc) => {
-                      const freeBytes = Math.max(0, alloc.grantedBytes - alloc.allocatedToChildrenBytes);
-                      const freeGB = Number((freeBytes / (1024 ** 3)).toFixed(1));
-                      const grantedGB = Number((alloc.grantedBytes / (1024 ** 3)).toFixed(1));
-                      const isSelected = selectedStorageProviderId === alloc.storageProviderId;
-
-                      return (
+                    return (
+                      <div
+                        key={alloc.allocationId}
+                        className={`rounded-xl border transition-all ${
+                          isSelected
+                            ? isOver
+                              ? 'bg-rose-50/60 border-rose-300 ring-1 ring-rose-300/40'
+                              : 'bg-blue-50/60 border-blue-300 ring-1 ring-blue-300/40'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        {/* Card header — click to toggle */}
                         <div
-                          key={alloc.allocationId}
-                          onClick={() => setSelectedStorageProviderId(isSelected ? '' : alloc.storageProviderId)}
-                          className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all ${
-                            isSelected
-                              ? 'bg-blue-50/90 border-blue-400 ring-1 ring-blue-400/40 shadow-xs'
-                              : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
-                          }`}
+                          className="flex items-center gap-3 p-3 cursor-pointer select-none"
+                          onClick={() => toggleProvider(alloc.storageProviderId)}
                         >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-bold text-slate-800 truncate" title={alloc.storageProviderName}>
-                              {alloc.storageProviderName}
-                            </span>
-                            {isSelected && (
-                              <span className="text-[10px] bg-blue-600 text-white px-1.5 py-0.5 rounded font-semibold shrink-0">
-                                Đã chọn
+                          <span className={`shrink-0 ${isSelected ? 'text-blue-600' : 'text-slate-400'}`}>
+                            {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
+                          </span>
+
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-slate-800 truncate">{alloc.storageProviderName}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-100 text-slate-500">
+                                {alloc.storageProviderType === 1 ? 'Google Drive' : alloc.storageProviderType === 2 ? 'OneDrive' : 'Local'}
                               </span>
-                            )}
+                            </div>
+                            <div className="flex items-center gap-3 mt-1">
+                              <span className="text-[11px] text-slate-500">
+                                Có thể cấp: <span className="font-bold text-emerald-600 font-mono">{formatQuotaAuto(freeBytes)}</span>
+                              </span>
+                              <div className="flex-1 bg-slate-100 rounded-full h-1 overflow-hidden">
+                                <div
+                                  className="bg-blue-500 h-1 rounded-full"
+                                  style={{ width: `${Math.min(100, Math.round((usedBytes / (alloc.grantedBytes || 1)) * 100))}%` }}
+                                />
+                              </div>
+                              <span className="text-[10px] text-slate-400 shrink-0">Tổng {grantedGB} GB</span>
+                            </div>
                           </div>
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-slate-500">Khả dụng:</span>
-                            <span className="font-mono font-bold text-emerald-600">{freeGB} GB</span>
-                          </div>
-                          <div className="w-full bg-slate-100 rounded-full h-1.5 mt-1.5 overflow-hidden">
-                            <div
-                              className="bg-blue-600 h-1.5 rounded-full"
-                              style={{
-                                width: `${Math.min(100, Math.round(((alloc.grantedBytes - freeBytes) / (alloc.grantedBytes || 1)) * 100))}%`
-                              }}
-                            />
-                          </div>
-                          <div className="flex justify-between text-[9px] text-slate-400 mt-1">
-                            <span>Tổng: {grantedGB} GB</span>
-                            <span>Đã chia: {Number(((alloc.grantedBytes - freeBytes) / (1024 ** 3)).toFixed(1))} GB</span>
-                          </div>
+
+                          {isSelected && (
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); toggleProvider(alloc.storageProviderId); }}
+                              className="shrink-0 text-slate-400 hover:text-rose-500 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
-                      );
-                    })}
-                  </div>
+
+                        {/* Inline quota input when selected */}
+                        {isSelected && selectedAlloc && (
+                          <div className="px-3 pb-3 pt-0">
+                            <div className="border-t border-slate-200/70 pt-3">
+                              <QuotaUnitInput
+                                value={selectedAlloc.quotaValue}
+                                unit={selectedAlloc.quotaUnit}
+                                onChange={(val, u) => updateAllocation(alloc.storageProviderId, val, u)}
+                                maxBytes={freeBytes}
+                                label="Dung lượng cấp phát từ kho này"
+                              />
+                              {isOver && (
+                                <p className="text-[11px] text-rose-600 mt-1.5 font-medium">
+                                  Vượt dung lượng khả dụng ({formatQuotaAuto(freeBytes)})
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 italic pt-2 border-t border-slate-200/70">
+                  Tổ chức chưa được cấp kho lưu trữ nào. Liên hệ Quản trị hệ thống để cấp thêm.
+                </p>
+              )}
+
+              {/* Summary of selected allocations */}
+              {allocations.length > 0 && (
+                <div className="p-3 rounded-lg bg-blue-50 border border-blue-200/80 space-y-1 mt-1">
+                  <p className="text-[11px] font-bold text-blue-800">Tổng hợp cấp phát ({allocations.length} kho):</p>
+                  {allocations.map((a) => {
+                    const name = tenant.allocations?.find((ta) => ta.storageProviderId === a.providerId)?.storageProviderName || a.providerId;
+                    return (
+                      <div key={a.providerId} className="flex justify-between text-[11px] text-blue-700">
+                        <span>{name}</span>
+                        <span className="font-mono font-bold">{a.quotaValue} {a.quotaUnit}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -384,7 +348,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
 
             <button
               type="submit"
-              disabled={isSubmitting || isOverQuota}
+              disabled={isSubmitting || overQuotaProviders.length > 0}
               className="px-5 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-2xs flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (

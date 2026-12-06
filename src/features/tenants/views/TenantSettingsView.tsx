@@ -1,22 +1,21 @@
+import { OwnProfileForm } from '@/features/profile/OwnProfileForm';
+import { OrganizationInformationForm } from '@/features/profile/OrganizationInformationForm';
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Save, Check } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { TenantInfo } from '@/features/tenants/types';
 import { getTenantSettings, setUnscannedDownloadPolicy } from '@/features/tenants/api/tenantCommands';
 
 interface TenantSettingsViewProps {
   tenant: TenantInfo;
-  onUpdateTenant: (updated: Partial<TenantInfo>) => void;
+  onInformationSaved: () => Promise<void>;
   onBackToOverview: () => void;
 }
 
 export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({
   tenant,
-  onUpdateTenant,
+  onInformationSaved,
   onBackToOverview,
 }) => {
-  const [email, setEmail] = useState(tenant.contactEmail);
-  const [limit, setLimit] = useState(tenant.licenseLimit);
-  const [saved, setSaved] = useState(false);
 
   const [allowUnscannedDownload, setAllowUnscannedDownload] = useState(false);
   const [isLoadingPolicy, setIsLoadingPolicy] = useState(true);
@@ -46,13 +45,6 @@ export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({
     loadPolicy();
   }, [loadPolicy]);
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateTenant({ contactEmail: email, licenseLimit: limit });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-  };
-
   const handleToggleUnscannedDownload = async () => {
     if (isTogglingPolicy || !tenant.id) return;
     const nextValue = !allowUnscannedDownload;
@@ -80,7 +72,7 @@ export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({
         <div>
           <h3 className="text-base font-bold text-slate-900">Cấu Hình Doanh Nghiệp</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Thiết lập thông tin liên hệ quản trị, giới hạn số tài khoản và chính sách an toàn tệp tin
+            Cập nhật hồ sơ cá nhân, thông tin doanh nghiệp và chính sách an toàn tệp tin
           </p>
         </div>
         <button
@@ -109,43 +101,9 @@ export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-4 mt-5">
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Email Liên Hệ Quản Trị Viên Chính
-          </label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full text-xs border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100/50 focus:bg-white rounded-xl px-3.5 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Giới Hạn Số Lượng Tài Khoản Nhân Sự (Seats Cap)
-          </label>
-          <input
-            type="number"
-            value={limit}
-            onChange={(e) => setLimit(Number(e.target.value))}
-            className="w-full text-xs border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100/50 focus:bg-white rounded-xl px-3.5 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-mono"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Mã Định Danh Doanh Nghiệp (UUID)
-          </label>
-          <input
-            type="text"
-            readOnly
-            value={tenant.id}
-            className="w-full text-xs bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 text-slate-500 font-mono cursor-not-allowed select-all"
-          />
-        </div>
-
+      <div className="space-y-6 mt-4">
+        <OwnProfileForm />
+        <OrganizationInformationForm kind="tenant" onSaved={onInformationSaved} />
         <div className="pt-3 pb-2 border-t border-slate-100 mt-4">
           <div className="flex items-center justify-between">
             <div className="pr-4">
@@ -175,21 +133,7 @@ export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-full transition-all shadow-xs hover:shadow-sm cursor-pointer"
-          >
-            {saved ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-            <span>{saved ? 'Đã lưu cài đặt' : 'Lưu thay đổi'}</span>
-          </button>
-          {saved && (
-            <span className="text-xs text-emerald-600 font-semibold">
-              ✓ Cấu hình đã được lưu thành công
-            </span>
-          )}
-        </div>
-      </form>
+      </div>
     </div>
   );
 };

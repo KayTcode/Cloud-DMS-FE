@@ -10,7 +10,6 @@ export const INITIAL_USER: UserProfile = {
   phone: '+84 (091) 482-9901',
   location: 'Hồ Chí Minh City, Vietnam',
   timezone: 'GMT+7 (Asia/Ho_Chi_Minh)',
-  language: 'Tiếng Việt (Vietnamese)',
   avatarUrl: '',
   storageQuotaGB: 50,
   storageUsedGB: 28.6,

@@ -49,8 +49,14 @@ export const folderApi = {
       .then((r: any) => r?.value ?? r),
 
   moveFolder: (folderId: string, payload: MoveFolderPayload) =>
-    apiClient.post<FolderDto>(API_ENDPOINTS.FOLDERS.MOVE(folderId), payload)
-      .then((r: any) => r?.value ?? r),
+    apiClient.post<FolderDto>(API_ENDPOINTS.FOLDERS.MOVE(folderId), payload, { timeout: 180000 })
+      .then((r: any) => r?.value ?? r)
+      .catch((error: any) => {
+        if (['ECONNABORTED', 'ERR_NETWORK', 'ERR_CANCELED'].includes(error?.code)) {
+          throw new Error('Chưa xác nhận được kết quả di chuyển. Vui lòng tải lại danh sách và kiểm tra trạng thái thao tác trước khi thử lại.');
+        }
+        throw error;
+      }),
 
   // DELETE /folders/{id} là xoá mềm (vào thùng rác); xoá vĩnh viễn là {id}/purge.
   trashFolder: (folderId: string) =>

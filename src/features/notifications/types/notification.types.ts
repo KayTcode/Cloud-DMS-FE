@@ -1,11 +1,15 @@
 export type NotificationType =
   | 'General'
   | 'QuotaRequest'
+  | 'QuotaRequestUpdated'
   | 'QuotaLocked'
   | 'QuotaUnlocked'
   | 'StorageProviderAlert'
   | 'FileExpiring'
-  | 'FileExpiredBinned';
+  | 'FileExpiredBinned'
+  | 'HandoverReceived'
+  | 'QuotaIncreased'
+  | 'QuotaDecreased';
 
 export interface NotificationDto {
   id: string;
@@ -16,6 +20,7 @@ export interface NotificationDto {
   createdAt: string;
   readAt?: string | null;
   relatedFileId?: string | null;
+  relatedQuotaRequestId?: string | null;
 }
 
 export interface NotificationPage {

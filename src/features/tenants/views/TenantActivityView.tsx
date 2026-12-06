@@ -17,7 +17,7 @@ import {
   Building2,
   Filter,
 } from 'lucide-react';
-import { useTenantContext } from '@/context/TenantContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { getTenantAuditLogs, TenantAuditLogDto } from '../api';
 import { TenantEvent } from '@/features/tenants/types';
 
@@ -29,7 +29,7 @@ interface TenantActivityViewProps {
 export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
   onBackToOverview,
 }) => {
-  const { tenant, departments } = useTenantContext();
+  const { tenant, departments } = useTenantAdminContext();
   const tenantId = tenant?.id || '';
 
   const [filterQuery, setFilterQuery] = useState('');

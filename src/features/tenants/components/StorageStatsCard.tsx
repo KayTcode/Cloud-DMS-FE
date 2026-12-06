@@ -4,7 +4,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { TenantInfo } from '@/features/tenants/types';
-import { useTenantContext } from '@/context/TenantContext';
+import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 
 interface StorageStatsCardProps {
   tenant: TenantInfo;
@@ -13,7 +13,7 @@ interface StorageStatsCardProps {
 export const StorageStatsCard: React.FC<StorageStatsCardProps> = ({
   tenant,
 }) => {
-  const { departments } = useTenantContext();
+  const { departments } = useTenantAdminContext();
   const [unit, setUnit] = useState<'GB' | 'TB'>('GB');
 
   // Real Quota from DB (storageQuotaBytes) with fallback to TB conversion

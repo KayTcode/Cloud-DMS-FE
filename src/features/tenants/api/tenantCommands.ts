@@ -4,7 +4,6 @@ import {
   TenantStatus,
   CreateTenantUserRequest,
   TenantUser,
-  TenantSettingsUpdateDto,
 } from '@/features/tenants/types';
 
 /**
@@ -87,15 +86,6 @@ export async function updateTenantSubscription(tenantId: string, plan: string): 
 }
 
 /**
- * Command: Cập nhật cấu hình thông tin Tenant
- * Khớp BE: UpdateTenantSettingsCommand
- */
-export async function updateTenantSettings(tenantId: string, settings: TenantSettingsUpdateDto): Promise<boolean> {
-  await apiClient.put(API_ENDPOINTS.TENANTS.SETTINGS(tenantId), settings);
-  return true;
-}
-
-/**
  * Query: Đọc cấu hình Tenant hiện tại (bao gồm cờ cho phép tải tệp chưa quét virus)
  * Khớp BE: GET /api/tenants/{tenantId}/settings
  *
@@ -149,6 +139,28 @@ export async function allocateDepartmentQuotaApi(
   const response = await apiClient.put<any, any>(
     API_ENDPOINTS.TENANTS.DEPARTMENT_QUOTA(tenantId, departmentId),
     payload
+  );
+  return response?.value || response?.data || response;
+}
+
+export interface ProviderQuotaTargetPayload {
+  storageProviderId: string;
+  expectedGrantedBytes: number;
+  targetBytes: number;
+}
+
+/**
+ * Command: Điều chỉnh hạn mức phòng ban theo từng nguồn lưu trữ (đặt giá trị đích)
+ * Khớp BE: AdjustDepartmentQuotaByProviderCommand -> PUT /api/tenant/{tenantId}/departments/{departmentId}/quota-allocations
+ */
+export async function adjustDepartmentQuotaByProviderApi(
+  tenantId: string,
+  departmentId: string,
+  items: ProviderQuotaTargetPayload[]
+): Promise<import('@/features/tenants/api/tenantQueries').DepartmentQuotaAllocationsDto> {
+  const response = await apiClient.put<any, any>(
+    API_ENDPOINTS.TENANTS.DEPARTMENT_QUOTA_ALLOCATIONS(tenantId, departmentId),
+    { items }
   );
   return response?.value || response?.data || response;
 }

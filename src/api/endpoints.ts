@@ -18,6 +18,7 @@ export const API_ENDPOINTS = {
     DEPARTMENTS: (tenantId: string) => `/tenant/${tenantId}/departments`,
     DEPARTMENT_DETAIL: (tenantId: string, departmentId: string) => `/tenant/${tenantId}/departments/${departmentId}`,
     DEPARTMENT_QUOTA: (tenantId: string, departmentId: string) => `/tenant/${tenantId}/departments/${departmentId}/quota`,
+    DEPARTMENT_QUOTA_ALLOCATIONS: (tenantId: string, departmentId: string) => `/tenant/${tenantId}/departments/${departmentId}/quota-allocations`,
     DEPARTMENT_ADMINS: (tenantId: string) => `/tenant/${tenantId}/department-admins`,
     DEPARTMENT_ADMINS_OFFBOARD: (tenantId: string) => `/tenant/${tenantId}/department-admins/offboard`,
     EMPLOYEES_OFFBOARD: (tenantId: string) => `/tenant/${tenantId}/employees/offboard`,
@@ -64,7 +65,10 @@ export const API_ENDPOINTS = {
   },
   QUOTA: {
     REQUESTS: '/quota/requests',
+    MY_REQUESTS: '/quota/requests/my-requests',
+    UPDATE: (id: string) => `/quota/requests/${id}`,
     CANCEL: (id: string) => `/quota/requests/${id}/cancel`,
+    MY_PENDING: '/quota/requests/my-pending',
     PENDING_FOR_ME: '/quota/requests/pending-for-me',
     DECIDE: (id: string) => `/quota/requests/${id}/decide`,
     REJECT: (id: string) => `/quota/requests/${id}/reject`,

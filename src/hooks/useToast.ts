@@ -1,10 +1,10 @@
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 
 /**
  * Custom hook to trigger toasts easily across components
  */
 export const useToast = () => {
-  const { addToast, handleDismissToast, toasts } = useTenantContext();
+  const { addToast, handleDismissToast, toasts } = useAppContext();
 
   return {
     toasts,

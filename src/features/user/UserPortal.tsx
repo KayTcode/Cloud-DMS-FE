@@ -41,7 +41,7 @@ import {
 } from 'lucide-react';
 import { driveApi, userApi } from './api/driveApi';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
-import { useTenantContext } from '@/context/TenantContext';
+import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { PendingUploadsSection } from '@/components/upload/PendingUploadsSection';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
@@ -66,7 +66,6 @@ const DEFAULT_USER_PROFILE: UserProfile = {
   phone: '',
   location: 'Việt Nam',
   timezone: 'GMT+7',
-  language: 'Tiếng Việt',
   avatarUrl: '',
   storageQuotaGB: 10,
   storageUsedGB: 0,
@@ -95,7 +94,7 @@ const saveUserActivities = (userId: string | undefined, list: UserActivity[]) =>
 export const UserPortal: React.FC = () => {
   const { user: authUser } = useAuth();
   const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
-  const { activeNav, setActiveNav, searchQuery, setSearchQuery } = useTenantContext();
+  const { activeNav, setActiveNav, searchQuery, setSearchQuery } = useAppContext();
   const [activeTab, setActiveTab] = useState<UserNavTab>('documents');
   const [profileActiveTab, setProfileActiveTab] = useState<'info' | 'storage' | 'security' | 'activity'>('info');
   const [activeFilter, setActiveFilter] = useState<DriveFilter>('all');
@@ -226,7 +225,6 @@ export const UserPortal: React.FC = () => {
           jobTitle: me.jobTitle ?? prev.jobTitle,
           location: me.location ?? prev.location,
           timezone: me.timezone ?? prev.timezone,
-          language: me.language ?? prev.language,
         }));
       }
     } catch (error) {
@@ -311,7 +309,7 @@ export const UserPortal: React.FC = () => {
       await fetchFolders(currentFolderId);
       showNotification(`Đã di chuyển thư mục "${movingFolder.name}" thành công!`, 'success');
     } catch (error: any) {
-      const msg = error?.response?.data?.message || 'Di chuyển thư mục thất bại.';
+      const msg = error?.response?.data?.message || error?.message || 'Di chuyển thư mục thất bại.';
       showNotification(msg, 'error');
     } finally {
       setMovingFolder(null);

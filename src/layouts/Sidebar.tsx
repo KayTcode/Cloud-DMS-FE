@@ -36,6 +36,7 @@ interface SidebarProps {
   onSelectNav: (nav: NavItem) => void; // Delegate/Event Callback báo ra ngoài khi user click chọn tab
   isMobileOpen?: boolean;              // Trạng thái mở menu trên giao diện điện thoại
   onCloseMobile?: () => void;          // Callback đóng menu điện thoại
+  pendingQuotaCount?: number;          // Số lượng yêu cầu quota đang chờ duyệt
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -43,6 +44,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectNav,
   isMobileOpen,
   onCloseMobile,
+  pendingQuotaCount = 0,
 }) => {
   // ---------------------------------------------------------------------------------------
   // 1. KIỂM TRA PHÂN QUYỀN (Tương tự Role Authorization Checks trong BE Controller)
@@ -108,8 +110,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'hub', label: 'Trung tâm điều khiển', icon: Layers },
         { id: 'dashboard', label: 'Tenant Overview', icon: LayoutGrid },
         { id: 'tenants', label: 'Phòng ban & Nhân viên', icon: Building2 },
+        { id: 'quota-requests', label: 'Hạn mức & Duyệt Quota', icon: ClipboardCheck },
         { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: FileText },
-        { id: 'settings', label: 'Cài đặt Tenant', icon: Settings },
+        { id: 'settings', label: 'Hồ sơ & Doanh nghiệp', icon: Settings },
       ];
     }
     // Menu cho Trưởng phòng ban (Department Admin)
@@ -124,6 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'tenants', label: 'Quản lý nhân viên', icon: Users },
         { id: 'storage-providers', label: 'Hạn mức & Quota', icon: HardDrive },
         { id: 'audit-logs', label: 'Nhật ký nhân viên', icon: FileText },
+        { id: 'settings', label: 'Hồ sơ & Phòng ban', icon: Settings },
       ];
     }
     // Menu cho Nhân viên thông thường (End User / Employee)
@@ -268,7 +272,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         : 'text-slate-500'
                       }`}
                   />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
+                  {pendingQuotaCount > 0 &&
+                    (((isSysAdmin || isTenantAdmin) && item.id === 'quota-requests') ||
+                      (isDeptAdmin && item.id === 'storage-providers')) && (
+                      <span
+                        data-testid="sidebar-quota-badge"
+                        className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center shadow-2xs"
+                      >
+                        {pendingQuotaCount > 99 ? '99+' : pendingQuotaCount}
+                      </span>
+                    )}
                 </button>
               );
             })}

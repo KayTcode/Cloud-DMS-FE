@@ -9,12 +9,15 @@ import {
   Database,
 } from 'lucide-react';
 import { ActiveTab, TenantInfo } from '@/features/tenants/types';
+import { PendingQuotaBanner } from '@/features/quota';
+import { useOptionalAppContext } from '@/context/AppContext';
 
 interface TenantHubViewProps {
   tenant: TenantInfo;
   onNavigateTab: (tab: ActiveTab) => void;
   onOpenCreateDepartmentUser: () => void;
   onDownloadBackup?: () => void;
+  pendingQuotaCount?: number;
 }
 
 interface TenantCardConfig {
@@ -24,6 +27,7 @@ interface TenantCardConfig {
   icon: React.ComponentType<{ className?: string }>;
   iconBg: string;
   badge: string;
+  isPendingHighlight?: boolean;
   actionText: string;
 }
 
@@ -32,7 +36,10 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
   onNavigateTab,
   onOpenCreateDepartmentUser,
   onDownloadBackup,
+  pendingQuotaCount,
 }) => {
+  const appCtx = useOptionalAppContext();
+  const effectivePendingCount = pendingQuotaCount ?? appCtx?.pendingQuotaCount ?? 0;
   const cards: TenantCardConfig[] = [
     {
       id: 'departments',
@@ -58,7 +65,8 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
       description: 'Phê duyệt đề xuất tăng dung lượng từ các phòng ban và gửi yêu cầu nâng hạn mức doanh nghiệp.',
       icon: Database,
       iconBg: 'bg-amber-50 text-amber-600',
-      badge: 'Quota lưu trữ',
+      badge: effectivePendingCount > 0 ? `${effectivePendingCount} chờ duyệt` : 'Quota lưu trữ',
+      isPendingHighlight: effectivePendingCount > 0,
       actionText: 'Quản lý Quota',
     },
     {
@@ -97,6 +105,14 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
         </div>
       </div>
 
+      {/* 1B. BANNER CHỜ DUYỆT QUOTA */}
+      <PendingQuotaBanner
+        count={effectivePendingCount}
+        title={`Doanh nghiệp có ${effectivePendingCount} yêu cầu xin thêm quota đang chờ phê duyệt`}
+        description="Xử lý yêu cầu từ các Trưởng phòng ban hoặc gửi đề xuất nâng hạn mức lên System Admin."
+        onAction={() => onNavigateTab('quota')}
+      />
+
       {/* 2. LƯỚI CÁC THẺ PHÂN HỆ CHỨC NĂNG */}
       <div>
         <div className="mb-3 px-1">
@@ -120,7 +136,13 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
                     <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform group-hover:scale-105 duration-150 ${card.iconBg}`}>
                       <Icon className="w-5 h-5 stroke-[2]" />
                     </div>
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700 transition-colors">
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition-colors ${
+                        card.isPendingHighlight
+                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                          : 'bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700'
+                      }`}
+                    >
                       {card.badge}
                     </span>
                   </div>

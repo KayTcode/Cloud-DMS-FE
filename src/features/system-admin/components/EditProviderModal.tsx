@@ -121,10 +121,13 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = configJson.trim();
-    if (!trimmed) {
+    const newName = name.trim() || provider.name;
+    const nameChanged = newName !== provider.name;
+
+    if (!nameChanged && !trimmed) {
       setTestResult({
         success: false,
-        message: 'Vui lòng nhập cấu hình credentials mới (chứa Refresh Token hoặc Service Account JSON).',
+        message: 'Chưa có thay đổi nào để lưu. Hãy đổi tên hoặc cung cấp credentials mới.',
       });
       return;
     }
@@ -132,8 +135,8 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
     setIsSaving(true);
     try {
       await updateStorageProviderApi(provider.id, {
-        name: name.trim() || provider.name,
-        configJson: trimmed,
+        name: newName,
+        ...(trimmed ? { configJson: trimmed } : {}),
       });
       onSuccess(`Đã cập nhật cấu hình cho ${name || provider.name} thành công!`);
       onClose();
@@ -202,7 +205,7 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-semibold text-slate-700">
-                Credentials JSON mới (Chứa Refresh Token hoặc Service Account)
+                Credentials JSON mới <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span>
               </label>
               <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer border border-blue-200/60 transition-colors">
                 <Upload className="w-3.5 h-3.5" />
@@ -226,7 +229,6 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
                 rows={7}
                 placeholder={`{\n  "client_id": "xxx.apps.googleusercontent.com",\n  "client_secret": "GOCSPX-xxx",\n  "refresh_token": "1//04..."\n}`}
                 className="w-full p-3 font-mono text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50/50"
-                required
               />
               <FileCode className="w-4 h-4 text-slate-400 absolute right-3 bottom-4 pointer-events-none" />
             </div>
@@ -296,7 +298,7 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSaving || !configJson.trim()}
+              disabled={isSaving || (name.trim() === provider.name && !configJson.trim())}
               className="inline-flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSaving ? (
