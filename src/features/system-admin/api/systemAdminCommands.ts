@@ -129,7 +129,7 @@ export const connectStorageProviderApi = async (
  */
 export const updateStorageProviderApi = async (
   id: string,
-  payload: { name?: string; configJson: string }
+  payload: { name?: string; configJson?: string }
 ): Promise<any> => {
   const response: any = await axiosClient.put(`/admin/storage-providers/${id}`, payload);
   return response?.value || response?.data || response;

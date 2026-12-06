@@ -18,14 +18,12 @@ import {
   ArrowRight,
   Sparkles,
   UserX,
-  UserPlus,
   RefreshCw,
   Trash2,
   Clock,
   ShieldAlert
 } from 'lucide-react';
 import { OffboardTenantAdminModal } from './OffboardTenantAdminModal';
-import { AssignTenantAdminModal } from './AssignTenantAdminModal';
 import { SystemTenant, PlanType, StorageProviderItem } from '../types';
 import {
   getTenantStorageQuota,
@@ -89,7 +87,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
   const [realDepartmentsCount, setRealDepartmentsCount] = useState<number | null>(null);
   const [tenantDepartments, setTenantDepartments] = useState<any[]>([]);
   const [isOffboardModalOpen, setIsOffboardModalOpen] = useState(false);
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isResendingInvitation, setIsResendingInvitation] = useState(false);
   const [isCancellingInvitation, setIsCancellingInvitation] = useState(false);
   const [invitationActionMessage, setInvitationActionMessage] = useState<{
@@ -1073,35 +1070,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
               <span>Offboard Quản trị viên</span>
             </button>
 
-            {onOpenPortal && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenPortal(tenant, 'departments');
-                    onClose();
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                  title="Truy cập danh sách phòng ban để bổ nhiệm Trưởng phòng khuyết hoặc cấp Quota"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Quản lý Phòng ban (Khuyết Lead)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenPortal(tenant, 'overview');
-                    onClose();
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                  title="Truy cập sâu vào Workspace quản trị của Tenant này"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Vào Portal Tenant</span>
-                </button>
-              </>
-            )}
           </div>
 
           <button
@@ -1182,24 +1150,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
         );
       })()}
 
-      {/* Modal Bổ nhiệm Quản trị viên mới qua Email */}
-      {isAssignModalOpen && (
-        <AssignTenantAdminModal
-          isOpen={isAssignModalOpen}
-          onClose={() => setIsAssignModalOpen(false)}
-          tenant={tenant}
-          onSuccess={async (res) => {
-            setIsAssignModalOpen(false);
-            const users = await getTenantUsers(tenant.id);
-            setTenantUsers(users);
-            setRealUsersCount(users.length);
-            setInvitationActionMessage({
-              type: 'success',
-              text: `Đã phát hành thư mời bổ nhiệm tới ${res.newAdminEmail} thành công (thời hạn 48 giờ).`,
-            });
-          }}
-        />
-      )}
     </div>
   );
 };
