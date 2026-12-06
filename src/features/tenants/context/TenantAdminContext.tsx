@@ -234,7 +234,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
           ...prev,
           id: targetId,
           name: summary.tenantName || prev.name,
-          licenseUsed: summary.usersCount,
+          usersCount: summary.usersCount,
           departmentsCount: summary.departmentsCount,
           totalFilesCount: summary.totalFilesCount,
           fileCategories: summary.fileCategories,
@@ -339,7 +339,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
             ...prev,
             id: targetId,
             name: loadedQuota?.tenantName || prev.name,
-            licenseUsed: loadedUsers.length,
+            usersCount: loadedUsers.length,
             departmentsCount: loadedDepts.length,
             diskAllocatedTB: allocatedTB > 0 ? allocatedTB : prev.diskAllocatedTB,
             diskUsedTB: usedTB > 0 ? usedTB : prev.diskUsedTB,
@@ -437,7 +437,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
       role: newUser.role,
     });
     setUsers((prev) => [created, ...prev]);
-    setTenant((prev) => ({ ...prev, licenseUsed: prev.licenseUsed + 1 }));
+    setTenant((prev) => ({ ...prev, usersCount: prev.usersCount + 1 }));
     setEvents((prev) => [
       {
         id: `evt-${Date.now()}`,
@@ -470,7 +470,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
         );
       }
 
-      setTenant((prev) => ({ ...prev, licenseUsed: prev.licenseUsed + 1 }));
+      setTenant((prev) => ({ ...prev, usersCount: prev.usersCount + 1 }));
 
       const deptLabel = payload.departmentId ? `phòng ban ${createdAdmin.department}` : 'Tenant (Chưa gán phòng ban)';
       setEvents((prev) => [

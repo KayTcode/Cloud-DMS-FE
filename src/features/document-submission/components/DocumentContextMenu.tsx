@@ -4,9 +4,7 @@ import {
   MoreVertical,
   FileText,
   Pencil,
-  RefreshCw,
   Clock,
-  ExternalLink,
   Download,
   Share2,
   Trash2,
@@ -29,7 +27,6 @@ export interface DocumentContextMenuProps {
     openExtend: (target: string | any) => void;
     openVersionHistory?: (fileId: string, fileName: string) => void;
   };
-  onOpenItem?: () => void;
   onDownload?: () => void;
   onShare?: () => void;
   onRename?: () => void;
@@ -43,7 +40,6 @@ export interface DocumentContextMenuProps {
 export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
   file,
   docModals,
-  onOpenItem,
   onDownload,
   onShare,
   onRename,
@@ -239,18 +235,6 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
               }}
               className="w-60 bg-white rounded-2xl shadow-2xl border border-slate-200/80 py-1.5 z-[9999] text-xs font-medium text-slate-700 animate-in fade-in zoom-in-95 duration-100 select-none"
             >
-            {/* 1. Mở / Tải xuống */}
-            {onOpenItem && (
-              <button
-                type="button"
-                onClick={() => handleAction(onOpenItem)}
-                className="w-full px-3.5 py-2 text-left hover:bg-slate-100/80 flex items-center gap-3 transition-colors cursor-pointer"
-              >
-                <ExternalLink className="w-4 h-4 text-slate-500 shrink-0" />
-                <span className="flex-1">Mở / Tải xuống</span>
-              </button>
-            )}
-
             {/* 2. Tải xuống */}
             {onDownload && (
               <button
@@ -289,16 +273,6 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
                 <span className="flex-1">Chia sẻ</span>
               </button>
             )}
-
-            {/* 5. Thay thế tệp mới */}
-            <button
-              type="button"
-              onClick={() => handleAction(() => docModals.openReplace(file.id, file.name))}
-              className="w-full px-3.5 py-2 text-left hover:bg-slate-100/80 flex items-center gap-3 transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4 text-slate-500 shrink-0" />
-              <span className="flex-1">Thay thế tệp mới</span>
-            </button>
 
             {/* 6. Lịch sử phiên bản */}
             {docModals.openVersionHistory && (

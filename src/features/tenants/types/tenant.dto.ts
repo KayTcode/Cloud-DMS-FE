@@ -32,8 +32,7 @@ export interface TenantInfo {
   plan: TenantPlan;
   contactEmail: string;
   createdAt: string;
-  licenseUsed: number;
-  licenseLimit: number;
+  usersCount: number;
   departmentsCount: number;
   diskUsedTB: number;
   diskAllocatedTB: number;

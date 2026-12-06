@@ -91,13 +91,17 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
       }
       fetchProviders();
     } catch (err: any) {
-      const detail = err?.response?.data?.detail;
-      const msg =
-        detail === 'PROVIDER_STILL_REFERENCED'
-          ? 'Kho lưu trữ vẫn đang được tham chiếu (còn hạn mức đã cấp, tệp tin hoặc thư mục).'
-          : err?.response?.data?.message || detail || err?.message || 'Không thể xóa kho lưu trữ.';
+      // axiosClient interceptor wraps lỗi thành plain Error — err.response không còn tồn tại.
+      const rawMsg: string = err?.message ?? '';
+      const isStillReferenced =
+        rawMsg === 'PROVIDER_STILL_REFERENCED' ||
+        rawMsg.toLowerCase().includes('conflict') ||
+        rawMsg.includes('xung đột');
+      const msg = isStillReferenced
+        ? 'Kho lưu trữ vẫn đang được tham chiếu (còn hạn mức đã cấp, tệp tin hoặc job di chuyển dữ liệu).'
+        : rawMsg || 'Không thể xóa kho lưu trữ.';
       if (onAddToast) {
-        onAddToast('error', `Lỗi: ${msg}`);
+        onAddToast('error', msg);
       }
     }
   };
