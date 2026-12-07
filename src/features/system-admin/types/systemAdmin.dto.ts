@@ -178,7 +178,7 @@ export interface StorageProviderItem {
   lastSyncAt?: string;
 }
 
-export type StorageProviderTypeEnum = 0 | 1 | 2; // 0 = Local, 1 = GoogleDrive, 2 = OneDrive
+export type StorageProviderTypeEnum = 0 | 1 | 2 | 3; // 0 = Local, 1 = GoogleDrive, 2 = OneDrive, 3 = AmazonS3
 
 export interface ConnectStorageProviderPayload {
   name: string;
