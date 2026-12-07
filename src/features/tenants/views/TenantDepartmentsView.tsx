@@ -180,7 +180,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
                         </div>
                       </div>
 
-                      {dept.isVacant && (
+                      {dept.isVacant && !dept.isLeadPendingActivation && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
                           Khuyết Lead
                         </span>

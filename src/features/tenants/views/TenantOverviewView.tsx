@@ -66,7 +66,7 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
     : 0;
 
   // Departments structure metrics
-  const vacantDepartmentsCount = departments.filter((d) => d.isVacant || !d.lead || d.lead === 'Chưa chỉ định').length;
+  const vacantDepartmentsCount = departments.filter((d) => (d.isVacant && !d.isLeadPendingActivation) || (!d.lead && !d.isLeadPendingActivation) || d.lead === 'Chưa chỉ định').length;
   const activeLeadsCount = Math.max(0, departments.length - vacantDepartmentsCount);
 
   return (

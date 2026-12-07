@@ -97,7 +97,9 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
       }
       fetchProviders();
     } catch (err: any) {
-      const detail = err?.response?.data?.detail;
+      // Axios interceptor strips response.data and rethrows as plain Error(detail),
+      // so check err.message as fallback for the detail code.
+      const detail = err?.response?.data?.detail ?? err?.message;
       const msg =
         detail === 'PROVIDER_STILL_REFERENCED'
           ? 'Kho lưu trữ vẫn đang được tham chiếu (còn hạn mức đã cấp, tệp tin hoặc job di chuyển dữ liệu).'

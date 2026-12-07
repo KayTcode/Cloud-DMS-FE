@@ -303,7 +303,13 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     const left = window.screenX + (window.outerWidth - width) / 2;
     const top = window.screenY + (window.outerHeight - height) / 2;
 
-    window.open(authUrl, 'GoogleDriveAuth', `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes`);
+    const popup = window.open(authUrl, 'GoogleDriveAuth', `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes`);
+    if (!popup) {
+      setTestResult({
+        success: false,
+        message: 'Trình duyệt đã chặn cửa sổ popup. Vui lòng cho phép popup từ trang này và thử lại.',
+      });
+    }
   };
 
   const handleMicrosoftLogin = () => {

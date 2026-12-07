@@ -57,6 +57,25 @@ export function createTransport(
       headers: Record<string, string>,
       signal: AbortSignal
     ): Promise<{ status: number; etag: string | null; body?: string }> {
+      // Mixed content guard: HTTPS page cannot PUT to HTTP presigned URL (MinIO dev).
+      // Route through backend proxy instead; ETag comes back in the response.
+      if (typeof window !== 'undefined' && window.location.protocol === 'https:' && url.startsWith('http:')) {
+        const params = new URL(url).searchParams;
+        const pn = parseInt(params.get('partNumber') ?? params.get('PartNumber') ?? '0', 10);
+        console.debug('[upload-proxy] putPart via backend proxy', { pn, url: url.slice(0, 80), bodySize: body.size, sessionId: session.sessionId });
+        if (pn >= 1) {
+          const offset = (pn - 1) * (session.partSizeBytes ?? 0);
+          try {
+            const result = await uploadPartViaServer(session.sessionId, pn, offset, body, signal);
+            console.debug('[upload-proxy] part ok', { pn, confirmedBytes: result.confirmedBytes, etag: result.etag });
+            return { status: 200, etag: result.etag ?? null };
+          } catch (err: any) {
+            console.error('[upload-proxy] part FAILED', { pn, code: err?.code, status: err?.status, message: err?.message });
+            throw err;
+          }
+        }
+        console.warn('[upload-proxy] pn parse failed, falling through to direct fetch', { url: url.slice(0, 80) });
+      }
       const res = await fetch(url, { method: 'PUT', body, headers, signal });
       let bodyText: string | undefined;
       if (!res.ok) {

@@ -470,7 +470,7 @@ export const UserPortal: React.FC = () => {
           }
         } else {
           // File mới (hoặc đã đổi tên (1))
-          await uploadSelection(
+          const selResult = await uploadSelection(
             [item.file],
             directories,
             { folderId: currentFolderId, retentionDays },
@@ -505,6 +505,18 @@ export const UserPortal: React.FC = () => {
               readHead: readFileHead,
             }
           );
+          const failed = selResult.items.find((i) => !i.ok);
+          if (selResult.queued || failed) {
+            await fetchDriveItems(currentFolderId);
+            await fetchPersonalQuota();
+            if (selResult.queued) {
+              showNotification(`Tệp lớn đang được tải lên nền. Xem tiến trình tại thanh Upload.`, 'info');
+            } else {
+              showNotification(`Lỗi: ${failed?.error?.message ?? 'Tải lên thất bại.'}`, 'error');
+            }
+            addActivity('upload', preparedItems.length === 1 ? preparedItems[0].file.name : `${preparedItems.length} tệp tin`);
+            return;
+          }
         }
       }
 
