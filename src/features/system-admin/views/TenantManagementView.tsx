@@ -134,9 +134,11 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
     }
   }, [tenants]);
 
+  // Lấy danh sách các tenant 
   const effectiveTenants = (tenants && tenants.length > 0) ? tenants : localTenants;
   const effectiveSearch = searchQuery || localSearch;
 
+  // Mở đến màn OffboardTenantAdminModal khi offboardTargetTenant khác null
   const handleOpenOffboard = (item: any) => {
     const rawT = item.rawTenant || effectiveTenants.find((t) => t.id === item.tenantId || t.id === item.id);
     if (rawT) {
@@ -193,53 +195,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
       });
     } finally {
       setResendingTenantId(null);
-      setTimeout(() => setActionNotice(null), 5000);
-    }
-  };
-
-  const handleCancelAdminInvitation = async (tenantId?: string, email?: string, userId?: string) => {
-    const confirmed = window.confirm(
-      `Bạn có chắc chắn muốn hủy lời mời Quản trị viên cho tài khoản "${email}"?\n\n` +
-      '• Nếu là tài khoản người ngoài được tạo mới do gửi nhầm, hệ thống sẽ XÓA HẲN tài khoản khỏi CSDL để giữ sạch hệ thống.\n' +
-      '• Nếu là cựu nhân sự cũ, tài khoản vẫn được bảo toàn danh tính và chỉ gỡ liên kết khỏi Doanh nghiệp.'
-    );
-    if (!confirmed) return;
-
-    const actionKey = tenantId || userId || email || '';
-    try {
-      setCancellingTenantId(actionKey);
-      let smartClean = false;
-      if (tenantId) {
-        try {
-          const res = await cancelVacantTenantAdminInvitationApi(tenantId);
-          smartClean = Boolean(res?.smartCleanupApplied);
-        } catch (err: any) {
-          if (userId) {
-            const res = await invitationsApi.cancel(userId);
-            smartClean = res?.cleanupAction === 'HARD_DELETED';
-          } else {
-            throw err;
-          }
-        }
-      } else if (userId) {
-        const res = await invitationsApi.cancel(userId);
-        smartClean = res?.cleanupAction === 'HARD_DELETED';
-      }
-
-      setActionNotice({
-        type: 'success',
-        message: `Đã hủy lời mời thành công cho ${email}. ${smartClean ? '(Đã xóa tài khoản khỏi CSDL)' : ''}`,
-      });
-      setInvitationsReloadToken((t) => t + 1);
-      if (onRefreshTenants) onRefreshTenants();
-      if (onRefreshUsers) onRefreshUsers();
-    } catch (err: any) {
-      setActionNotice({
-        type: 'error',
-        message: err?.response?.data?.message || err?.response?.data?.error || err.message || 'Lỗi khi hủy lời mời.',
-      });
-    } finally {
-      setCancellingTenantId(null);
       setTimeout(() => setActionNotice(null), 5000);
     }
   };
@@ -450,8 +405,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                 <th className="py-3 px-3 text-center w-12 font-semibold">STT</th>
                 <th className="py-3 px-4 font-semibold">Tổ chức & Quản trị viên</th>
                 <th className="py-3 px-4 font-semibold">Email & Điện thoại</th>
-                <th className="py-3 px-4 font-semibold">Phòng ban</th>
-                <th className="py-3 px-4 font-semibold">Vai trò</th>
                 <th className="py-3 px-4 font-semibold">Ngày tạo</th>
                 <th className="py-3 px-4 font-semibold">Trạng thái</th>
                 <th className="py-3 px-4 font-semibold text-right">Thao tác</th>
@@ -466,6 +419,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                   </td>
                 </tr>
               ) : (
+                // Lấy kết quả sau khi đã search để vẽ lên bảng
                 combinedRows.map((item, index) => {
                   const isPendingTenantAdmin = checkIsPending(item);
                   const matchedInvite = (item.email ? pendingInvitationMap.get(item.email.trim().toLowerCase()) : null) ||
@@ -516,36 +470,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                         </div>
                       </td>
 
-                      {/* Phòng ban */}
-                      <td className="py-3.5 px-4 text-slate-600">
-                        {item.departmentsCount > 0 ? (
-                          <span className="font-semibold text-slate-800">
-                            {item.departmentName || `${item.departmentsCount} phòng ban`}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 italic text-[11px] inline-flex items-center gap-1">
-                            Chưa có phòng ban
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Vai trò */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-wrap gap-1">
-                          {item.roles && item.roles.length > 0 ? (
-                            item.roles.map((r: string) => (
-                              <span
-                                key={r}
-                                className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold"
-                              >
-                                {r}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-slate-400 text-[11px]">Người dùng</span>
-                          )}
-                        </div>
-                      </td>
 
                       {/* Ngày tạo */}
                       <td className="py-3.5 px-4 text-slate-500 font-normal">
@@ -709,7 +633,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
 
       {/* Modal Miễn nhiệm / Mời Admin mới */}
       <OffboardTenantAdminModal
-        isOpen={!!offboardTargetTenant}
+        isOpen={offboardTargetTenant !== null}
         onClose={() => setOffboardTargetTenant(null)}
         tenant={offboardTargetTenant}
         onSuccess={() => {

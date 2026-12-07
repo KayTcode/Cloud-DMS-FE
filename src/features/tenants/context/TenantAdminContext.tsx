@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import {
   ActiveTab,
+  NavItem,
   TenantInfo,
   TenantEvent,
   TenantUser,
@@ -8,6 +9,7 @@ import {
 import { emptyTenantInfo } from '@/features/tenants/api/tenantQueries';
 import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
+import { ToastMessage } from '@/types/common.types';
 import {
   toggleSuspendTenant,
   createTenantUser,
@@ -204,7 +206,12 @@ export interface TenantAdminContextType {
   handleCreateDepartmentAdmin: (payload: CreateDepartmentAdminPayload) => Promise<boolean>;
 
   // DecideQuotaModal / TenantDepartmentsView → cấp quota cho phòng ban
-  handleAllocateDepartmentQuota: (departmentId: string, quotaGBOrBytes: number, isBytes?: boolean) => Promise<boolean>;
+  handleAllocateDepartmentQuota: (
+    departmentId: string,
+    quotaGBOrBytes: number,
+    isBytes?: boolean,
+    storageProviderId?: string
+  ) => Promise<boolean>;
 
   // AllocateDepartmentQuotaModal (tab Theo nguồn) → điều chỉnh quota từng provider
   handleAdjustDepartmentQuotaByProvider: (departmentId: string, items: ProviderQuotaTargetPayload[]) => Promise<boolean>;

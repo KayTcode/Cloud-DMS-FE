@@ -42,9 +42,6 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
     }
   }, [department]);
 
-  if (!isOpen || !department) return null;
-
-
   // Quota còn trống (chưa phân bổ cho các phòng ban) của Tenant
   const unallocatedBytes = tenant.unallocatedBytes !== undefined
     ? tenant.unallocatedBytes

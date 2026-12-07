@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Cloud, 
-  CheckCircle2, 
-  RefreshCw, 
-  Plus, 
-  HardDrive, 
-  Trash2, 
-  Building2, 
+import {
+  Cloud,
+  CheckCircle2,
+  RefreshCw,
+  Plus,
+  HardDrive,
+  Trash2,
+  Building2,
   Layers,
   Activity,
   Key,
@@ -36,7 +36,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
   onProvidersChange,
 }) => {
   const [providers, setProviders] = useState<StorageProviderItem[]>(initialProviders);
-  const [testingId, setTestingId] = useState<string | null>(null);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState<StorageProviderItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,42 +44,29 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
   // hiện ra thì một tệp kẹt có thể nằm im hàng chục giờ mà không ai biết.
   const [pendingDeletes, setPendingDeletes] = useState<PendingCloudDelete[]>([]);
 
+  // Chạy khi vừa vào màn 
   useEffect(() => {
     setProviders(initialProviders);
   }, [initialProviders]);
 
+  // Làm mới dữ liệu: nhờ Cha tải lại providers (1 nơi duy nhất) và Con tự tải pendingDeletes
   const fetchProviders = async () => {
     setIsLoading(true);
     try {
-      const data = await getStorageProvidersApi();
-      setProviders(data);
       onProvidersChange?.();
-    } catch {
-      // Keep existing
-    } finally {
-      setIsLoading(false);
-    }
-    // Danh sách tệp kẹt lấy riêng: lỗi ở đây không được làm trắng danh sách provider.
-    try {
       setPendingDeletes(await getPendingCloudDeletesApi());
     } catch {
       // Giữ danh sách đang có; lần làm mới sau sẽ thử lại.
+    } finally {
+      setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchProviders();
+    getPendingCloudDeletesApi()
+      .then(setPendingDeletes)
+      .catch(() => {});
   }, []);
-
-  const handleTestConnection = (id: string, name: string) => {
-    setTestingId(id);
-    setTimeout(() => {
-      setTestingId(null);
-      if (onAddToast) {
-        onAddToast('success', `Đã kết nối thành công đến ${name} (Độ trễ: 24ms)`);
-      }
-    }, 800);
-  };
 
   const handleDeleteProvider = async (id: string, name: string) => {
     if (!window.confirm(`Bạn có chắc chắn muốn ngắt kết nối kho lưu trữ "${name}"? Các Tenant đang dùng sẽ được gỡ liên kết.`)) {
@@ -347,20 +333,7 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
               </div>
 
               {/* Card Footer */}
-              <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                <button
-                  onClick={() => handleTestConnection(p.id, p.name)}
-                  disabled={testingId === p.id}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 ${
-                      testingId === p.id ? 'animate-spin text-blue-600' : ''
-                    }`}
-                  />
-                  <span>{testingId === p.id ? 'Đang ping...' : 'Kiểm tra'}</span>
-                </button>
-
+              <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button
                   onClick={() => setEditingProvider(p)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-full border border-blue-200/60 transition-colors cursor-pointer"

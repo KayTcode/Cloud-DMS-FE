@@ -33,7 +33,6 @@ import {
   CreateTenantModal,
   TenantDetailsModal
 } from './components';
-import { TenantPortal } from '@/features/tenants/TenantPortal';
 import { ArrowLeft } from 'lucide-react';
 
 // =========================================================================================
@@ -80,8 +79,6 @@ export const SystemAdminPortal: React.FC = () => {
   // State quản lý Trạng thái bật/tắt của các Dialog / Pop-up (Modals)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedQuickTenant, setSelectedQuickTenant] = useState<SystemTenant | null>(null);
-  const [deepDetailTenantId, setDeepDetailTenantId] = useState<string | null>(null);
-  const [deepPortalTab, setDeepPortalTab] = useState<string | undefined>(undefined);
 
   // ---------------------------------------------------------------------------------------
   // 3. API SERVICE METHODS
@@ -217,14 +214,8 @@ export const SystemAdminPortal: React.FC = () => {
       fetchTenants(1, '');
     } catch (err: any) {
       addToast('error', err.message || 'Lỗi khi tạo tổ chức.');
+      throw err;
     }
-  };
-
-  // Mở màn hình quản trị sâu (Deep Portal) của một Tenant cụ thể
-  const handleOpenDeepPortal = (tenant: SystemTenant, targetTab?: string) => {
-    setDeepDetailTenantId(tenant.id);
-    setDeepPortalTab(targetTab || 'departments');
-    setActiveNav('tenants');
   };
 
   // =======================================================================================
@@ -238,7 +229,7 @@ export const SystemAdminPortal: React.FC = () => {
       {/* --------------------------------------------------------------------------------- */}
       {/* THANH ĐIỀU HƯỚNG QUAY LẠI HUB (Google Drive Breadcrumb style)                    */}
       {/* --------------------------------------------------------------------------------- */}
-      {activeNav !== 'hub' && !deepDetailTenantId && (
+      {activeNav !== 'hub' && (
         <div className="mb-4 flex items-center justify-between">
           <button
             onClick={() => setActiveNav('hub')}
@@ -278,9 +269,8 @@ export const SystemAdminPortal: React.FC = () => {
 
       {/* --------------------------------------------------------------------------------- */}
       {/* SUB-VIEW 2: Màn hình Quản lý Người dùng & Tenant                                 */}
-      {/* Điều kiện: Đang ở tab 'tenants' VÀ không xem chi tiết sâu của 1 Tenant cụ thể     */}
       {/* --------------------------------------------------------------------------------- */}
-      {activeNav === 'tenants' && !deepDetailTenantId && (
+      {activeNav === 'tenants' && (
         <TenantManagementView
           tenants={tenants}
           totalCount={totalCount}
@@ -292,24 +282,6 @@ export const SystemAdminPortal: React.FC = () => {
           onSelectTenant={(t) => setSelectedQuickTenant(t)}
           onRefreshTenants={() => fetchTenants(currentPage, searchQuery)}
         />
-      )}
-
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 2B: Chế độ Drill-down (Xem sâu vào một Tenant cụ thể)                     */}
-      {/* Hiển thị TenantPortal con với đầy đủ quyền quản lý nội bộ của Tenant đó           */}
-      {/* --------------------------------------------------------------------------------- */}
-      {activeNav === 'tenants' && deepDetailTenantId && (
-        <div className="space-y-4">
-          <button
-            onClick={() => setDeepDetailTenantId(null)}
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg shadow-2xs transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại danh sách tài khoản</span>
-          </button>
-
-          <TenantPortal tenantId={deepDetailTenantId} initialTab={deepPortalTab as any} />
-        </div>
       )}
 
       {/* --------------------------------------------------------------------------------- */}
@@ -365,7 +337,6 @@ export const SystemAdminPortal: React.FC = () => {
         onClose={() => setSelectedQuickTenant(null)}
         onToggleStatus={(tenantId) => toggleTenantStatusApi(tenantId, selectedQuickTenant?.status || 'Active')}
         onChangePlan={(tenantId, plan) => changeTenantPlanApi(tenantId, plan)}
-        onOpenPortal={handleOpenDeepPortal}
         onQuotaUpdated={() => {
           loadDashboardData();
           getStorageProvidersApi().then(setProviders).catch(() => { });
