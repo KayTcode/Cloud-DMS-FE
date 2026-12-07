@@ -7,7 +7,7 @@ import {
   getGoogleDriveOAuthConfigApi,
   exchangeGoogleDriveCodeApi,
 } from '../api/systemAdminCommands';
-import { buildS3ConfigJson, estimateMonthlyCostUsd, validateS3Form, type S3FormInput } from './s3Config';
+import { buildS3ConfigJson, estimateMonthlyCostUsd, isPathStyleMismatchError, validateS3Form, type S3FormInput } from './s3Config';
 
 interface ConnectProviderModalProps {
   isOpen: boolean;
@@ -595,6 +595,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     onChange={(e) => {
                       setS3Endpoint(e.target.value);
                       setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
                     }}
                     placeholder="https://s3.ap-southeast-2.amazonaws.com"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
@@ -610,6 +611,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     onChange={(e) => {
                       setS3Bucket(e.target.value);
                       setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
                     }}
                     placeholder="clouddms-bucket"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
@@ -625,6 +627,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     onChange={(e) => {
                       setS3Region(e.target.value);
                       setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
                     }}
                     placeholder="ap-southeast-2"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
@@ -640,6 +643,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     onChange={(e) => {
                       setS3AccessKey(e.target.value);
                       setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
                     }}
                     placeholder="AKIAEXAMPLE"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
@@ -655,6 +659,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     onChange={(e) => {
                       setS3SecretKey(e.target.value);
                       setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
                     }}
                     placeholder="••••••••••••••••••••"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
@@ -671,6 +676,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     onChange={(e) => {
                       setS3CapacityGb(e.target.value);
                       setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
                     }}
                     placeholder="VD: 50 (GB)"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
@@ -1009,6 +1015,21 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     <span>
                       Độ trễ: <strong>{testResult.latencyMs}ms</strong>
                     </span>
+                  </div>
+                )}
+                {!testResult.success && providerType === 3 && isPathStyleMismatchError(testResult.message) && (
+                  <div className="space-y-1.5 pt-1">
+                    <p>Bucket này từ chối kiểu địa chỉ virtual-hosted đang dùng.</p>
+                    <label htmlFor="s3-force-path-style" className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        id="s3-force-path-style"
+                        type="checkbox"
+                        checked={s3ForcePathStyleOverride === true}
+                        onChange={(e) => setS3ForcePathStyleOverride(e.target.checked)}
+                      />
+                      <span>Dùng path-style thay vì virtual-hosted</span>
+                    </label>
+                    <p>Bấm Kiểm tra kết nối lại sau khi chọn.</p>
                   </div>
                 )}
               </div>

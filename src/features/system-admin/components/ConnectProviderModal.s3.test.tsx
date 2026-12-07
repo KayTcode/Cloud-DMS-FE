@@ -10,7 +10,7 @@ vi.mock('../api/systemAdminCommands', () => ({
   exchangeGoogleDriveCodeApi: vi.fn(),
 }));
 
-import { connectStorageProviderApi } from '../api/systemAdminCommands';
+import { connectStorageProviderApi, testStorageProviderConnectionApi } from '../api/systemAdminCommands';
 
 const baseInput = {
   endpoint: 'https://s3.ap-southeast-2.amazonaws.com',
@@ -92,5 +92,59 @@ describe('ConnectProviderModal - Amazon S3', () => {
     openS3Tab();
     fireEvent.change(screen.getByLabelText('Dung lượng trần'), { target: { value: '50' } });
     expect(screen.getByText(/1.25/)).toBeInTheDocument();
+  });
+
+  it('loi PermanentRedirect thi hien o chon path-style', async () => {
+    const mockTest = vi.mocked(testStorageProviderConnectionApi);
+    mockTest.mockResolvedValue({
+      success: false,
+      message: 'Lỗi kiểm tra kết nối: The bucket you are attempting to access must be addressed using the specified endpoint. (PermanentRedirect)',
+    } as any);
+
+    openS3Tab();
+    fillS3Form();
+    expect(screen.queryByLabelText(/path-style/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Kiểm tra kết nối'));
+
+    expect(await screen.findByLabelText(/path-style/)).toBeInTheDocument();
+  });
+
+  it('lat o chon roi thu lai thi gui forcePathStyle: true', async () => {
+    const mockTest = vi.mocked(testStorageProviderConnectionApi);
+    mockTest.mockClear();
+    mockTest.mockResolvedValue({
+      success: false,
+      message: 'Lỗi kiểm tra kết nối: The bucket you are attempting to access must be addressed using the specified endpoint. (PermanentRedirect)',
+    } as any);
+
+    openS3Tab();
+    fillS3Form();
+    fireEvent.click(screen.getByText('Kiểm tra kết nối'));
+    const checkbox = await screen.findByLabelText(/path-style/);
+
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByText('Kiểm tra kết nối'));
+
+    await waitFor(() => {
+      expect(mockTest).toHaveBeenCalledTimes(2);
+    });
+    const secondCall = mockTest.mock.calls[1][0] as any;
+    expect(JSON.parse(secondCall.configJson).forcePathStyle).toBe(true);
+  });
+
+  it('loi khac thi khong hien o chon path-style', async () => {
+    const mockTest = vi.mocked(testStorageProviderConnectionApi);
+    mockTest.mockResolvedValue({
+      success: false,
+      message: 'Lỗi kiểm tra kết nối: SignatureDoesNotMatch',
+    } as any);
+
+    openS3Tab();
+    fillS3Form();
+    fireEvent.click(screen.getByText('Kiểm tra kết nối'));
+
+    await screen.findByText(/SignatureDoesNotMatch/);
+    expect(screen.queryByLabelText(/path-style/)).not.toBeInTheDocument();
   });
 });
