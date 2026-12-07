@@ -64,15 +64,9 @@ export function createTransport(
         const pn = parseInt(params.get('partNumber') ?? params.get('PartNumber') ?? '0', 10);
         if (pn >= 1) {
           const offset = (pn - 1) * (session.partSizeBytes ?? 0);
-          try {
-            const result = await uploadPartViaServer(session.sessionId, pn, offset, body, signal);
-            return { status: 200, etag: result.etag ?? null };
-          } catch (err: any) {
-            console.error('[upload-proxy] part FAILED', { pn, code: err?.code, status: err?.status, message: err?.message });
-            throw err;
-          }
+          const result = await uploadPartViaServer(session.sessionId, pn, offset, body, signal);
+          return { status: 200, etag: result.etag ?? null };
         }
-        console.warn('[upload-proxy] pn parse failed, falling through to direct fetch', { url: url.slice(0, 80) });
       }
       const res = await fetch(url, { method: 'PUT', body, headers, signal });
       let bodyText: string | undefined;
