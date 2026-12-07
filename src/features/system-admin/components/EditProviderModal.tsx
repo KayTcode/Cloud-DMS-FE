@@ -228,7 +228,7 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
                 rows={7}
                 placeholder={
                   providerTypeNum === 3
-                    ? `{\n  "endpoint": "https://s3.amazonaws.com",\n  "bucket": "my-bucket",\n  "region": "ap-southeast-1",\n  "accessKey": "AKIA...",\n  "secretKey": "xxx",\n  "forcePathStyle": false\n}`
+                    ? `{\n  "endpoint": "https://s3.amazonaws.com",\n  "bucket": "my-bucket",\n  "region": "ap-southeast-1",\n  "accessKey": "AKIA...",\n  "secretKey": "xxx",\n  "forcePathStyle": false,\n  "capacityBytes": 53687091200\n}`
                     : `{\n  "client_id": "xxx.apps.googleusercontent.com",\n  "client_secret": "GOCSPX-xxx",\n  "refresh_token": "1//04..."\n}`
                 }
                 className="w-full p-3 font-mono text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50/50"
@@ -238,7 +238,7 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
             </div>
             <p className="text-[11px] text-slate-400">
               {providerTypeNum === 3
-                ? <>* Dán toàn bộ JSON cấu hình S3 mới, gồm <code>endpoint</code>, <code>bucket</code>, <code>region</code>, <code>accessKey</code>, <code>secretKey</code> và <code>forcePathStyle</code>.</>
+                ? <>* Dán toàn bộ JSON cấu hình S3 mới, gồm <code>endpoint</code>, <code>bucket</code>, <code>region</code>, <code>accessKey</code>, <code>secretKey</code>, <code>forcePathStyle</code> và <code>capacityBytes</code> (đơn vị byte, bắt buộc).</>
                 : <>* Dán JSON chứa <code>refresh_token</code> mới lấy từ Google OAuth Playground hoặc toàn bộ nội dung file Service Account JSON.</>}
             </p>
           </div>

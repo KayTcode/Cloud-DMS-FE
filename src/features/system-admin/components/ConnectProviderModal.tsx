@@ -683,7 +683,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                   />
                   {estimateMonthlyCostUsd(s3CapacityGb) !== null && (
                     <p className="text-[11px] text-slate-500 mt-1">
-                      Ước tính chi phí hàng tháng: <strong>${estimateMonthlyCostUsd(s3CapacityGb)}</strong> USD
+                      Ước tính chi phí hàng tháng: <strong>${estimateMonthlyCostUsd(s3CapacityGb)!.toFixed(2)}</strong> USD
                     </p>
                   )}
                   <p className="text-[11px] text-amber-600 mt-1">
