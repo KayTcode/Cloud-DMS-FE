@@ -13,6 +13,7 @@ import {
   TenantQuotaAllocationListResponse,
   TenantStorageQuotaResponse,
 } from '../types';
+import { storageProviderTypeName } from '../types/storageProviderType';
 
 /**
  * Định dạng dung lượng byte sang chuỗi hiển thị dễ đọc (KB, MB, GB, TB)
@@ -245,7 +246,7 @@ export const getStorageProvidersApi = async (throwOnError = false): Promise<Stor
       return items.map((p: any) => ({
         id: p.id,
         name: p.name,
-        type: p.typeName || (p.type === 1 ? 'Google Drive' : p.type === 2 ? 'OneDrive' : 'Local Storage'),
+        type: p.typeName || storageProviderTypeName(p.type),
         status: (p.status || 'Connected') as 'Connected' | 'Degraded' | 'Offline',
         storageUsed: formatBytes(p.usedCapacityBytes || 0),
         capacity: formatBytes(p.totalCapacityBytes || 0),
@@ -260,6 +261,9 @@ export const getStorageProvidersApi = async (throwOnError = false): Promise<Stor
         systemUsedBytes: p.systemUsedBytes,
         isActive: p.isActive,
         availableToGrantBytes: p.availableToGrantBytes,
+        headroomPercent: p.headroomPercent ?? null,
+        headroomCapBytes: p.headroomCapBytes ?? null,
+        headroomBytes: p.headroomBytes,
         rootFolderId: p.rootFolderId,
         accountEmail: p.accountEmail ?? null,
         tenantsCount: p.tenantsCount || 0,

@@ -7,6 +7,7 @@ import {
   getGoogleDriveOAuthConfigApi,
   exchangeGoogleDriveCodeApi,
 } from '../api/systemAdminCommands';
+import { buildS3ConfigJson, estimateMonthlyCostUsd, isPathStyleMismatchError, validateS3Form, type S3FormInput } from './s3Config';
 
 interface ConnectProviderModalProps {
   isOpen: boolean;
@@ -15,8 +16,17 @@ interface ConnectProviderModalProps {
 }
 
 export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOpen, onClose, onSuccess }) => {
-  const [providerType, setProviderType] = useState<1 | 2>(1); // 1 = GoogleDrive, 2 = OneDrive
+  const [providerType, setProviderType] = useState<1 | 2 | 3>(1); // 1 = GoogleDrive, 2 = OneDrive, 3 = Amazon S3
   const [name, setName] = useState('Google Drive Primary');
+
+  // Amazon S3 state
+  const [s3Endpoint, setS3Endpoint] = useState('');
+  const [s3Bucket, setS3Bucket] = useState('');
+  const [s3Region, setS3Region] = useState('');
+  const [s3AccessKey, setS3AccessKey] = useState('');
+  const [s3SecretKey, setS3SecretKey] = useState('');
+  const [s3CapacityGb, setS3CapacityGb] = useState('');
+  const [s3ForcePathStyleOverride, setS3ForcePathStyleOverride] = useState<boolean | undefined>(undefined);
 
   // Google Drive state
   const [googleInputMode, setGoogleInputMode] = useState<'oauth' | 'json'>('oauth');
@@ -221,7 +231,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
         const content = event.target?.result as string;
         if (providerType === 1) {
           setGoogleJson(content);
-        } else {
+        } else if (providerType === 2) {
           setOneDriveJson(content);
         }
         setTestResult(null);
@@ -230,8 +240,20 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     }
   };
 
+  const getS3FormInput = (): S3FormInput => ({
+    endpoint: s3Endpoint,
+    bucket: s3Bucket,
+    region: s3Region,
+    accessKey: s3AccessKey,
+    secretKey: s3SecretKey,
+    capacityGb: s3CapacityGb,
+    forcePathStyle: s3ForcePathStyleOverride,
+  });
+
   const getEffectiveConfigJson = (): string => {
-    if (providerType === 1) {
+    if (providerType === 3) {
+      return buildS3ConfigJson(getS3FormInput());
+    } else if (providerType === 1) {
       return googleJson.trim();
     } else {
       if (oneDriveInputMode === 'json') {
@@ -303,7 +325,13 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     const left = window.screenX + (window.outerWidth - width) / 2;
     const top = window.screenY + (window.outerHeight - height) / 2;
 
-    window.open(authUrl, 'GoogleDriveAuth', `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes`);
+    const popup = window.open(authUrl, 'GoogleDriveAuth', `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes`);
+    if (!popup) {
+      setTestResult({
+        success: false,
+        message: 'Trình duyệt đã chặn cửa sổ popup. Vui lòng cho phép popup từ trang này và thử lại.',
+      });
+    }
   };
 
   const handleMicrosoftLogin = () => {
@@ -352,6 +380,14 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
   };
 
   const handleTestConnection = async () => {
+    if (providerType === 3) {
+      const error = validateS3Form(getS3FormInput());
+      if (error) {
+        setTestResult({ success: false, message: error });
+        return;
+      }
+    }
+
     const configJson = getEffectiveConfigJson();
     if (
       !configJson ||
@@ -408,6 +444,13 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (providerType === 3) {
+      const error = validateS3Form(getS3FormInput());
+      if (error) {
+        setTestResult({ success: false, message: error });
+        return;
+      }
+    }
     const configJson = getEffectiveConfigJson();
     if (!configJson) return;
 
@@ -456,7 +499,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
           {/* Provider Selection Tabs */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">1. Chọn Nhà Cung Cấp Đám Mây</label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -500,6 +543,28 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                   <div className="text-[11px] text-slate-500">Microsoft Graph API</div>
                 </div>
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setProviderType(3);
+                  setName('Amazon S3 Primary');
+                  setTestResult(null);
+                }}
+                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                  providerType === 3
+                    ? 'border-blue-600 bg-blue-50/50 text-blue-900 shadow-xs'
+                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                }`}
+              >
+                <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center border border-slate-100 shadow-2xs">
+                  <FileCode className={`w-5 h-5 ${providerType === 3 ? 'text-blue-600' : 'text-slate-500'}`} />
+                </div>
+                <div>
+                  <div className="text-sm font-bold">Amazon S3</div>
+                  <div className="text-[11px] text-slate-500">S3 / MinIO tương thích</div>
+                </div>
+              </button>
             </div>
           </div>
 
@@ -517,7 +582,117 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
           </div>
 
           {/* Type-Specific Configuration */}
-          {providerType === 1 ? (
+          {providerType === 3 ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="col-span-2">
+                  <label htmlFor="s3-endpoint" className="block font-semibold text-slate-700 mb-1">Endpoint</label>
+                  <input
+                    id="s3-endpoint"
+                    type="text"
+                    required
+                    value={s3Endpoint}
+                    onChange={(e) => {
+                      setS3Endpoint(e.target.value);
+                      setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
+                    }}
+                    placeholder="https://s3.ap-southeast-2.amazonaws.com"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
+                  />
+                </div>
+                <div className="col-span-1">
+                  <label htmlFor="s3-bucket" className="block font-semibold text-slate-700 mb-1">Bucket</label>
+                  <input
+                    id="s3-bucket"
+                    type="text"
+                    required
+                    value={s3Bucket}
+                    onChange={(e) => {
+                      setS3Bucket(e.target.value);
+                      setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
+                    }}
+                    placeholder="clouddms-bucket"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                <div className="col-span-1">
+                  <label htmlFor="s3-region" className="block font-semibold text-slate-700 mb-1">Region</label>
+                  <input
+                    id="s3-region"
+                    type="text"
+                    required
+                    value={s3Region}
+                    onChange={(e) => {
+                      setS3Region(e.target.value);
+                      setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
+                    }}
+                    placeholder="ap-southeast-2"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                <div className="col-span-1">
+                  <label htmlFor="s3-access-key" className="block font-semibold text-slate-700 mb-1">Access Key ID</label>
+                  <input
+                    id="s3-access-key"
+                    type="text"
+                    required
+                    value={s3AccessKey}
+                    onChange={(e) => {
+                      setS3AccessKey(e.target.value);
+                      setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
+                    }}
+                    placeholder="AKIAEXAMPLE"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
+                  />
+                </div>
+                <div className="col-span-1">
+                  <label htmlFor="s3-secret-key" className="block font-semibold text-slate-700 mb-1">Secret Access Key</label>
+                  <input
+                    id="s3-secret-key"
+                    type="password"
+                    required
+                    value={s3SecretKey}
+                    onChange={(e) => {
+                      setS3SecretKey(e.target.value);
+                      setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
+                    }}
+                    placeholder="••••••••••••••••••••"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label htmlFor="s3-capacity" className="block font-semibold text-slate-700 mb-1">Dung lượng trần</label>
+                  <input
+                    id="s3-capacity"
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    value={s3CapacityGb}
+                    onChange={(e) => {
+                      setS3CapacityGb(e.target.value);
+                      setTestResult(null);
+                      setS3ForcePathStyleOverride(undefined);
+                    }}
+                    placeholder="VD: 50 (GB)"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                  {estimateMonthlyCostUsd(s3CapacityGb) !== null && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Ước tính chi phí hàng tháng: <strong>${estimateMonthlyCostUsd(s3CapacityGb)!.toFixed(2)}</strong> USD
+                    </p>
+                  )}
+                  <p className="text-[11px] text-amber-600 mt-1">
+                    S3 không có hạn mức tra được từ AWS — trần này là chính sách tự khai. Nếu sửa trần sau này, phải nhập lại Secret Access Key.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : providerType === 1 ? (
             <div className="space-y-4">
               {/* Toggle mode: Đăng nhập Google OAuth2 vs Dán JSON thủ công */}
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -840,6 +1015,21 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                     <span>
                       Độ trễ: <strong>{testResult.latencyMs}ms</strong>
                     </span>
+                  </div>
+                )}
+                {!testResult.success && providerType === 3 && isPathStyleMismatchError(testResult.message) && (
+                  <div className="space-y-1.5 pt-1">
+                    <p>Bucket này từ chối kiểu địa chỉ virtual-hosted đang dùng.</p>
+                    <label htmlFor="s3-force-path-style" className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        id="s3-force-path-style"
+                        type="checkbox"
+                        checked={s3ForcePathStyleOverride === true}
+                        onChange={(e) => setS3ForcePathStyleOverride(e.target.checked)}
+                      />
+                      <span>Dùng path-style thay vì virtual-hosted</span>
+                    </label>
+                    <p>Bấm Kiểm tra kết nối lại sau khi chọn.</p>
                   </div>
                 )}
               </div>

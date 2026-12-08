@@ -82,13 +82,8 @@ export class CloudDirectUploader {
     }
 
     try {
-      if (session.protocol === 'ResumableUri' && session.directUploadUrl) {
-        // 2A. Luồng Resumable Upload (Google Drive / Microsoft OneDrive)
-        return await this.uploadResumable(file, session, onProgress, signal);
-      } else {
-        // 2B. Luồng S3 Multipart Upload
-        return await this.uploadS3Multipart(file, session, onProgress, signal);
-      }
+      // Chỉ dùng S3 Multipart; ResumableUri (Google Drive) đã bị xoá khỏi backend (B.1)
+      return await this.uploadS3Multipart(file, session, onProgress, signal);
     } catch (error) {
       // Nếu có lỗi, cố gắng hủy session trên backend
       try {

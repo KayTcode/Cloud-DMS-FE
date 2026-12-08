@@ -518,6 +518,16 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                               </button>
 
                               <button
+                                onClick={() => handleCancelAdminInvitation(item.tenantId, item.email, effectiveUserId)}
+                                disabled={resendingTenantId === actionKey || cancellingTenantId === actionKey}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                                title="Hủy lời mời"
+                                aria-label="Hủy lời mời (admin)"
+                              >
+                                <span>Hủy</span>
+                              </button>
+
+                              <button
                                 onClick={() => {
                                   const rawT = ('rawTenant' in item ? item.rawTenant : undefined) || effectiveTenants.find((t) => t.id === item.tenantId || t.id === item.id);
                                   setReplaceTargetTenant(rawT || ({ id: item.tenantId || item.id, name: item.tenantName } as any));

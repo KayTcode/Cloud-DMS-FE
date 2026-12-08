@@ -217,7 +217,7 @@ export async function uploadSelection(
       const e = toErrorResult(err, 'ENQUEUE_FAILED', 'Không thể thêm vào hàng chờ upload.');
       // UPLOAD_QUEUED không phải lỗi — file đang chờ trong background manager.
       if (e.code === 'UPLOAD_QUEUED') {
-        return { mode: plan.mode, items: [{ relativePath, ok: true }], queued: true } as UploadSelectionResult & { queued?: boolean };
+        return { mode: plan.mode, items: [{ relativePath, ok: true }], queued: true };
       }
       return { mode: plan.mode, items: [{ relativePath, ok: false, error: e }] };
     }

@@ -205,7 +205,11 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-semibold text-slate-700">
-                Credentials JSON mới <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span>
+                {providerTypeNum === 3 ? (
+                  <>Cấu hình S3 mới (JSON) <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span></>
+                ) : (
+                  <>Credentials JSON mới <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span></>
+                )}
               </label>
               <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer border border-blue-200/60 transition-colors">
                 <Upload className="w-3.5 h-3.5" />
@@ -227,13 +231,19 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
                   setTestResult(null);
                 }}
                 rows={7}
-                placeholder={`{\n  "client_id": "xxx.apps.googleusercontent.com",\n  "client_secret": "GOCSPX-xxx",\n  "refresh_token": "1//04..."\n}`}
+                placeholder={
+                  providerTypeNum === 3
+                    ? `{\n  "endpoint": "https://s3.amazonaws.com",\n  "bucket": "my-bucket",\n  "region": "ap-southeast-1",\n  "accessKey": "AKIA...",\n  "secretKey": "xxx",\n  "forcePathStyle": false,\n  "capacityBytes": 53687091200\n}`
+                    : `{\n  "client_id": "xxx.apps.googleusercontent.com",\n  "client_secret": "GOCSPX-xxx",\n  "refresh_token": "1//04..."\n}`
+                }
                 className="w-full p-3 font-mono text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50/50"
               />
               <FileCode className="w-4 h-4 text-slate-400 absolute right-3 bottom-4 pointer-events-none" />
             </div>
             <p className="text-[11px] text-slate-400">
-              * Dán JSON chứa <code>refresh_token</code> mới lấy từ Google OAuth Playground hoặc toàn bộ nội dung file Service Account JSON.
+              {providerTypeNum === 3
+                ? <>* Dán toàn bộ JSON cấu hình S3 mới, gồm <code>endpoint</code>, <code>bucket</code>, <code>region</code>, <code>accessKey</code>, <code>secretKey</code>, <code>forcePathStyle</code> và <code>capacityBytes</code> (đơn vị byte, bắt buộc).</>
+                : <>* Dán JSON chứa <code>refresh_token</code> mới lấy từ Google OAuth Playground hoặc toàn bộ nội dung file Service Account JSON.</>}
             </p>
           </div>
 
@@ -248,7 +258,11 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
               {isTesting ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                  <span>Đang kết nối thử đến Google Drive...</span>
+                  <span>
+                    {providerTypeNum === 3
+                      ? 'Đang kết nối thử đến Amazon S3...'
+                      : 'Đang kết nối thử đến Google Drive...'}
+                  </span>
                 </>
               ) : (
                 <>

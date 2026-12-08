@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { DriveView } from './DriveView';
 import { folderApi } from '../api/folderApi';
 import { FolderDto, BreadcrumbItem } from '../types/folder.types';
@@ -26,6 +26,10 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
   const [downloadsDisabled, setDownloadsDisabled] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Giu callback trong ref de no khong lot vao deps cua fetch (tranh vong lap fetch).
+  const toastRef = useRef(onShowToast);
+  toastRef.current = onShowToast;
+
   const fetchSharedStore = useCallback(async (folderId: string | null) => {
     if (!departmentId) return;
     try {
@@ -40,9 +44,9 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
       }
     } catch (error) {
       console.error('Lỗi nạp Kho chung:', error);
-      onShowToast('Không thể nạp danh sách Kho chung.', 'error');
+      toastRef.current('Không thể nạp danh sách Kho chung.', 'error');
     }
-  }, [departmentId, onShowToast]);
+  }, [departmentId]);
 
   useEffect(() => {
     fetchSharedStore(currentFolderId);

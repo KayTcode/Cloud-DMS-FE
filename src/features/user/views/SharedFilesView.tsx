@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Share2,
   Folder,
@@ -56,9 +56,6 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const onShowToastRef = React.useRef(onShowToast);
-  React.useEffect(() => { onShowToastRef.current = onShowToast; });
-
   // Filters and search
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
@@ -84,6 +81,10 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
   }, [searchQuery]);
 
   // Fetch shared files from API
+  // Giu callback trong ref de no khong lot vao deps cua fetch (tranh vong lap fetch).
+  const toastRef = useRef(onShowToast);
+  toastRef.current = onShowToast;
+
   const fetchSharedFiles = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -107,9 +108,7 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
         || error?.response?.data?.message
         || 'Không thể tải danh sách tệp tin chia sẻ từ máy chủ.';
       setErrorMessage(msg);
-      if (onShowToastRef.current) {
-        onShowToastRef.current(msg, 'error');
-      }
+      toastRef.current?.(msg, 'error');
     } finally {
       setIsLoading(false);
     }

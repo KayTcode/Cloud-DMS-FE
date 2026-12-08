@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Clock,
   RefreshCw,
@@ -41,30 +41,34 @@ export const PendingQuotaTable: React.FC<PendingQuotaTableProps> = ({
   const [selectedRequest, setSelectedRequest] = useState<PendingQuotaRequestDto | null>(null);
   const [isDecideModalOpen, setIsDecideModalOpen] = useState<boolean>(false);
 
-  const onShowToastRef = React.useRef(onShowToast);
-  useEffect(() => { onShowToastRef.current = onShowToast; });
+  const onShowToastRef = useRef(onShowToast);
+  onShowToastRef.current = onShowToast;
+  const countRef = useRef(onCountChange);
+  countRef.current = onCountChange;
+  const addToastRef = useRef(appCtx.addToast);
+  addToastRef.current = appCtx.addToast;
 
   const notify = useCallback((message: string, type: 'success' | 'error' | 'info') => {
     if (onShowToastRef.current) {
       onShowToastRef.current(message, type);
     } else {
-      appCtx.addToast(type, message);
+      addToastRef.current(type, message);
     }
-  }, [appCtx]);
+  }, []);
 
   const fetchPending = useCallback(async () => {
     try {
       setIsLoading(true);
       const data = await quotaApi.getPendingForMe();
       setRequests(data);
-      onCountChange?.(data.length);
+      countRef.current?.(data.length);
     } catch (err: any) {
       console.error('Lỗi nạp danh sách yêu cầu chờ duyệt:', err);
       notify('Không thể nạp danh sách yêu cầu chờ duyệt.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [notify, onCountChange]);
+  }, [notify]);
 
   useEffect(() => {
     fetchPending();

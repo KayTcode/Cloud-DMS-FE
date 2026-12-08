@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   History,
   RefreshCw,
@@ -37,6 +37,10 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
   const [toDate, setToDate] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  // Giu callback trong ref de no khong lot vao deps cua fetch (tranh vong lap fetch).
+  const toastRef = useRef(onShowToast);
+  toastRef.current = onShowToast;
+
   const fetchHistory = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -55,11 +59,11 @@ export const QuotaHistoryTable: React.FC<QuotaHistoryTableProps> = ({
       setHasNext(res.hasNextPage);
     } catch (err: any) {
       console.error('Lỗi nạp lịch sử quota:', err);
-      onShowToast?.('Không thể tải lịch sử biến động dung lượng.', 'error');
+      toastRef.current?.('Không thể tải lịch sử biến động dung lượng.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [accountId, fromDate, toDate, page, pageSize, onShowToast]);
+  }, [accountId, fromDate, toDate, page, pageSize]);
 
   const appCtx = useOptionalAppContext();
 

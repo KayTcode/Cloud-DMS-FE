@@ -11,6 +11,7 @@ interface EditQuotaModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (memberId: string, newQuotaBytes: number) => Promise<void>;
+  onRequestFreeSpace?: (memberId: string) => Promise<void>;
 }
 
 export const EditQuotaModal: React.FC<EditQuotaModalProps> = ({
@@ -20,6 +21,7 @@ export const EditQuotaModal: React.FC<EditQuotaModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  onRequestFreeSpace,
 }) => {
   if (!isOpen || !member) return null;
 
@@ -27,12 +29,17 @@ export const EditQuotaModal: React.FC<EditQuotaModalProps> = ({
   const [quotaUnit, setQuotaUnit] = useState<QuotaUnit>('GB');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSendingFreeRequest, setIsSendingFreeRequest] = useState(false);
+  const [freeRequestSent, setFreeRequestSent] = useState(false);
+  const [freeRequestError, setFreeRequestError] = useState<string | null>(null);
 
   useEffect(() => {
     if (member) {
       setQuotaValue(member.allocatedQuotaGB);
       setQuotaUnit('GB');
       setErrorMessage(null);
+      setFreeRequestSent(false);
+      setFreeRequestError(null);
     }
   }, [member]);
 
@@ -70,12 +77,32 @@ export const EditQuotaModal: React.FC<EditQuotaModalProps> = ({
       onClose();
     } catch (err: any) {
       const msg =
+        err?.message ||
         err?.response?.data?.detail ||
         err?.response?.data?.message ||
         'Không thể cập nhật hạn mức. Vui lòng kiểm tra lại.';
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleRequestFreeSpace = async () => {
+    if (!onRequestFreeSpace) return;
+    setIsSendingFreeRequest(true);
+    setFreeRequestError(null);
+    try {
+      await onRequestFreeSpace(member.id);
+      setFreeRequestSent(true);
+    } catch (err: any) {
+      setFreeRequestError(
+        err?.message ||
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        'Không thể gửi yêu cầu.'
+      );
+    } finally {
+      setIsSendingFreeRequest(false);
     }
   };
 
@@ -104,8 +131,26 @@ export const EditQuotaModal: React.FC<EditQuotaModalProps> = ({
         </div>
 
         {errorMessage && (
-          <div className="mx-5 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 text-xs">
-            {errorMessage}
+          <div className="mx-5 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 text-xs space-y-2">
+            <p>{errorMessage}</p>
+            {isLowerThanUsed && onRequestFreeSpace && (
+              <div className="space-y-1">
+                {freeRequestSent && (
+                  <p className="text-emerald-700 font-semibold">
+                    Đã gửi yêu cầu giải phóng dung lượng tới {member.name}.
+                  </p>
+                )}
+                {freeRequestError && <p className="text-rose-700">{freeRequestError}</p>}
+                <button
+                  type="button"
+                  disabled={isSendingFreeRequest || freeRequestSent}
+                  onClick={handleRequestFreeSpace}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSendingFreeRequest ? 'Đang gửi...' : 'Yêu cầu giải phóng dung lượng'}
+                </button>
+              </div>
+            )}
           </div>
         )}
 

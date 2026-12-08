@@ -120,6 +120,7 @@ export async function beginLargeSession(
 export interface ProxyUploadPartResult {
   confirmedBytes: number;
   isComplete: boolean;
+  etag?: string | null;
 }
 
 /**

@@ -69,6 +69,7 @@ export function useDriveBatchUpload({
     try {
       onStartUpload?.(preparedItems.length);
       let successCount = 0;
+      let queuedCount = 0;
       const failedMessages: string[] = [];
 
       for (const item of preparedItems) {
@@ -149,30 +150,37 @@ export function useDriveBatchUpload({
           const uploadError = getUploadSelectionErrorMessage(result);
           if (uploadError) {
             failedMessages.push(uploadError);
+          } else if (result.queued) {
+            queuedCount += 1;
           } else {
             successCount += 1;
           }
         }
       }
 
-      if (successCount > 0) {
+      if (successCount > 0 || queuedCount > 0) {
         await onRefreshAfterSuccess();
       }
 
       if (failedMessages.length > 0) {
+        const completedCount = successCount + queuedCount;
         const errorMsg =
-          successCount === 0
+          completedCount === 0
             ? failedMessages[0]
-            : `Đã tải lên ${successCount} tệp, ${failedMessages.length} tệp thất bại: ${failedMessages[0]}`;
+            : `Đã tải lên ${completedCount} tệp, ${failedMessages.length} tệp thất bại: ${failedMessages[0]}`;
         onNotify('error', errorMsg);
-      } else if (successCount > 0) {
+      } else if (queuedCount > 0 && successCount === 0) {
+        onNotify('info', 'Tệp lớn đang được tải lên nền. Xem tiến trình tại thanh Upload.');
+        onSuccessSummary?.(queuedCount, preparedItems);
+      } else if (successCount > 0 || queuedCount > 0) {
+        const totalOk = successCount + queuedCount;
         onNotify(
           'success',
           formatSuccessMessage
-            ? formatSuccessMessage(successCount)
-            : `Đã tải lên thành công ${successCount} tệp tin!`
+            ? formatSuccessMessage(totalOk)
+            : `Đã tải lên thành công ${totalOk} tệp tin!`
         );
-        onSuccessSummary?.(successCount, preparedItems);
+        onSuccessSummary?.(totalOk, preparedItems);
       }
     } catch (err: any) {
       onNotify('error', err?.response?.data?.error || err?.message || 'Có lỗi khi tải tệp tin lên.');

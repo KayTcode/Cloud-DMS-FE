@@ -163,6 +163,9 @@ export interface StorageProviderItem {
   externalUsedBytes?: number;
   systemUsedBytes?: number;
   availableToGrantBytes?: number;
+  headroomPercent?: number | null;
+  headroomCapBytes?: number | null;
+  headroomBytes?: number;
   rootFolderId?: string;
   /** Email tài khoản sở hữu kho trên provider (Google Drive / OneDrive). Không có với Local/S3. */
   accountEmail?: string | null;
@@ -171,7 +174,7 @@ export interface StorageProviderItem {
   lastSyncAt?: string;
 }
 
-export type StorageProviderTypeEnum = 0 | 1 | 2; // 0 = Local, 1 = GoogleDrive, 2 = OneDrive
+export type StorageProviderTypeEnum = 0 | 1 | 2 | 3; // 0 = Local, 1 = GoogleDrive, 2 = OneDrive, 3 = AmazonS3
 
 export interface ConnectStorageProviderPayload {
   name: string;

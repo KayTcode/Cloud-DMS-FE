@@ -57,6 +57,17 @@ export function createTransport(
       headers: Record<string, string>,
       signal: AbortSignal
     ): Promise<{ status: number; etag: string | null; body?: string }> {
+      // Mixed content guard: HTTPS page cannot PUT to HTTP presigned URL (MinIO dev).
+      // Route through backend proxy instead; ETag comes back in the response.
+      if (typeof window !== 'undefined' && window.location.protocol === 'https:' && url.startsWith('http:')) {
+        const params = new URL(url).searchParams;
+        const pn = parseInt(params.get('partNumber') ?? params.get('PartNumber') ?? '0', 10);
+        if (pn >= 1) {
+          const offset = (pn - 1) * (session.partSizeBytes ?? 0);
+          const result = await uploadPartViaServer(session.sessionId, pn, offset, body, signal);
+          return { status: 200, etag: result.etag ?? null };
+        }
+      }
       const res = await fetch(url, { method: 'PUT', body, headers, signal });
       let bodyText: string | undefined;
       if (!res.ok) {

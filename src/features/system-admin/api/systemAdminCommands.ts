@@ -136,6 +136,17 @@ export const updateStorageProviderApi = async (
 };
 
 /**
+ * 8c. Update headroom settings for a Storage Provider (PUT /api/admin/storage-providers/{id}/headroom)
+ */
+export const updateStorageProviderHeadroomApi = async (
+  id: string,
+  payload: { headroomPercent: number | null; headroomCapBytes: number | null }
+): Promise<{ headroomBytes: number; availableToGrantBytes: number }> => {
+  const response: any = await axiosClient.put(`/admin/storage-providers/${id}/headroom`, payload);
+  return response?.value || response?.data || response;
+};
+
+/**
  * 9. Delete/Disconnect a Storage Provider (DELETE /api/admin/storage-providers/{id})
  */
 export const deleteStorageProviderApi = async (id: string): Promise<boolean> => {
