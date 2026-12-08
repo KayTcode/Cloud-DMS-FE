@@ -14,8 +14,6 @@ interface RequestQuotaModalProps {
   initialRequestedBytes?: number;
 }
 
-const MAX_GB = 500;
-
 export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
   isOpen,
   onClose,
@@ -51,11 +49,6 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
 
     if (!requestedAmount || requestedBytes <= 0) {
       setErrorMessage(`Vui lòng nhập dung lượng muốn xin thêm lớn hơn 0 ${requestedUnit}.`);
-      return;
-    }
-
-    if (requestedBytes > MAX_GB * GB_IN_BYTES) {
-      setErrorMessage(`Dung lượng yêu cầu tối đa là ${MAX_GB} GB.`);
       return;
     }
 

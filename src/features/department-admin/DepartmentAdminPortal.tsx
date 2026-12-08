@@ -238,10 +238,10 @@ const DepartmentAdminPortalContent: React.FC = () => {
       {notification && (
         <div
           className={`p-4 rounded-xl border flex items-center justify-between text-xs font-semibold animate-in fade-in zoom-in-95 ${notification.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : notification.type === 'error'
-                ? 'bg-rose-50 text-rose-800 border-rose-200'
-                : 'bg-blue-50 text-blue-800 border-blue-200'
+            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            : notification.type === 'error'
+              ? 'bg-rose-50 text-rose-800 border-rose-200'
+              : 'bg-blue-50 text-blue-800 border-blue-200'
             }`}
         >
           <span>{notification.message}</span>
