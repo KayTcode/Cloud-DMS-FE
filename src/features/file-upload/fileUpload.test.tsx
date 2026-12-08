@@ -42,7 +42,7 @@ describe('DriveNewMenu', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /mới/i }));
     expect(screen.getByText('Thư mục mới')).toBeInTheDocument();
-    expect(screen.getByText('Nộp tài liệu mới')).toBeInTheDocument();
+    expect(screen.getByText('Nộp tài liệu')).toBeInTheDocument();
     expect(screen.getByText('Tải tệp lên')).toBeInTheDocument();
     expect(screen.getByText('Tải thư mục lên')).toBeInTheDocument();
 

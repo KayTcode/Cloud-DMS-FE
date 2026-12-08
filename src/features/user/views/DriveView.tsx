@@ -926,7 +926,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               <DocumentContextMenu
                                 file={file}
                                 docModals={docModals}
-                                onOpenItem={() => onOpenItem(file)}
                                 onDownload={() => onDownloadItem(file)}
                                 onShare={() => onShareItem(file)}
                                 onRename={() => {
@@ -1185,7 +1184,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 <DocumentContextMenu
                                   file={file}
                                   docModals={docModals}
-                                  onOpenItem={() => onOpenItem(file)}
                                   onDownload={() => onDownloadItem(file)}
                                   onShare={() => onShareItem(file)}
                                   onRename={() => {

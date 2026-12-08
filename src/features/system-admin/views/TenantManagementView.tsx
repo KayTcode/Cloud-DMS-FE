@@ -199,6 +199,53 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
     }
   };
 
+  const handleCancelAdminInvitation = async (tenantId?: string, email?: string, userId?: string) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn hủy lời mời Quản trị viên cho tài khoản "${email}"?\n\n` +
+      '• Nếu là tài khoản người ngoài được tạo mới do gửi nhầm, hệ thống sẽ XÓA HẲN tài khoản khỏi CSDL để giữ sạch hệ thống.\n' +
+      '• Nếu là cựu nhân sự cũ, tài khoản vẫn được bảo toàn danh tính và chỉ gỡ liên kết khỏi Doanh nghiệp.'
+    );
+    if (!confirmed) return;
+
+    const actionKey = tenantId || userId || email || '';
+    try {
+      setCancellingTenantId(actionKey);
+      let smartClean = false;
+      if (tenantId) {
+        try {
+          const res = await cancelVacantTenantAdminInvitationApi(tenantId);
+          smartClean = Boolean(res?.smartCleanupApplied);
+        } catch (err: any) {
+          if (userId) {
+            const res = await invitationsApi.cancel(userId);
+            smartClean = res?.cleanupAction === 'HARD_DELETED';
+          } else {
+            throw err;
+          }
+        }
+      } else if (userId) {
+        const res = await invitationsApi.cancel(userId);
+        smartClean = res?.cleanupAction === 'HARD_DELETED';
+      }
+
+      setActionNotice({
+        type: 'success',
+        message: `Đã hủy lời mời thành công cho ${email}. ${smartClean ? '(Đã xóa tài khoản khỏi CSDL)' : ''}`,
+      });
+      setInvitationsReloadToken((t) => t + 1);
+      if (onRefreshTenants) onRefreshTenants();
+      if (onRefreshUsers) onRefreshUsers();
+    } catch (err: any) {
+      setActionNotice({
+        type: 'error',
+        message: err?.response?.data?.message || err?.response?.data?.error || err.message || 'Lỗi khi hủy lời mời.',
+      });
+    } finally {
+      setCancellingTenantId(null);
+      setTimeout(() => setActionNotice(null), 5000);
+    }
+  };
+
   // Nguồn dữ liệu bảng: Lấy trực tiếp từ Tenants (chuẩn Single Source of Truth)
   const allRows = useMemo(() => {
     if (effectiveTenants && effectiveTenants.length > 0) {
