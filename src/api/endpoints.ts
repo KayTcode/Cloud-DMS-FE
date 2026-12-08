@@ -43,7 +43,6 @@ export const API_ENDPOINTS = {
     LIST: '/files',
     SHARED: '/files/shared',
     SHARE: (id: string) => `/files/${id}/share`,
-    DEPARTMENT_SHARE: (id: string) => `/files/${id}/department-share`,
     REVOKE_SHARE: (id: string, recipientId: string) => `/files/${id}/share/${recipientId}`,
     DOWNLOAD: (id: string) => `/files/${id}/download`,
     DELETE: (id: string) => `/files/${id}`,
@@ -75,7 +74,6 @@ export const API_ENDPOINTS = {
     HISTORY: '/quota/requests/history',
   },
   ADMIN_QUOTA: {
-    TOGGLE_FEATURE: (tenantId: string) => `/admin/tenants/${tenantId}/quota-request-feature`,
     METRICS: '/admin/quota-requests/metrics',
     RETRY_FOLDER_PROVISIONING: (userId: string) => `/admin/users/${userId}/retry-folder-provisioning`,
   },

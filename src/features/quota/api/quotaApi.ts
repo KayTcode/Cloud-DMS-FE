@@ -103,13 +103,6 @@ export const quotaApi = {
     };
   },
 
-  // SystemAdmin: Bật/tắt tính năng theo từng Tenant (Feature Flag)
-  setFeatureEnabled: async (tenantId: string, enabled: boolean): Promise<void> => {
-    const res: any = await apiClient.put(API_ENDPOINTS.ADMIN_QUOTA.TOGGLE_FEATURE(tenantId), {
-      enabled,
-    });
-    return res?.value ?? res?.data ?? res;
-  },
 
   // SystemAdmin: Lấy số liệu thống kê yêu cầu quota toàn hệ thống
   getMetrics: async (fromDate?: string, toDate?: string): Promise<QuotaFeatureMetricsDto> => {

@@ -95,14 +95,13 @@ describe('mapDriveChildrenToItems', () => {
     expect(item.owner.name).toBe('Phòng ban');
   });
 
-  it('uu tien authorName cua file duoc share vao kho chung', () => {
+  it('uu tien authorName cua file trong kho chung', () => {
     const [item] = mapDriveChildrenToItems(
-      children({ files: [file({ authorName: 'Nguyen Van A', isSharedLink: true })] }),
+      children({ files: [file({ authorName: 'Nguyen Van A' })] }),
       { ownerFallback: 'Phòng ban' }
     );
 
     expect(item.owner.name).toBe('Nguyen Van A');
-    expect(item.isSharedLink).toBe(true);
   });
 
   it('tra mang rong khi khong co gi', () => {

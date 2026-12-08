@@ -98,8 +98,6 @@ export function mapDriveChildrenToItems(
       } : null,
       scanStatus: f.scanStatus ?? null,
       expiresAt: f.expiresAt || null,
-      isSharedLink: f.isSharedLink ?? undefined,
-      isSharedToDepartment: f.isSharedToDepartment ?? undefined,
     } as DriveItem;
   });
 

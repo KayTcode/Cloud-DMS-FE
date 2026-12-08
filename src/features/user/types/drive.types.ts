@@ -30,8 +30,6 @@ export interface DriveItem {
   department?: string;
   contentSnippet?: string;
   authorName?: string;
-  isSharedLink?: boolean;
-  isSharedToDepartment?: boolean;
   isPendingHandover?: boolean;
   metadata?: DocumentMetadataDto | null;
   expiresAt?: string | null;

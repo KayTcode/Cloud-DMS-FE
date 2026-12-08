@@ -250,7 +250,7 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
             </span>
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Theo dõi và kiểm toán toàn bộ lịch sử thao tác của các phòng ban và thành viên: Tải lên, tải xuống, thay đổi hạn ngạch và tác vụ hệ thống
+            Nhật ký hoạt động được hiển thị theo phạm vi quyền truy cập của tài khoản.
           </p>
         </div>
 
@@ -363,7 +363,7 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
                 type="text"
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
-                placeholder="Tìm nhân viên, email, chi tiết thao tác..."
+                placeholder="Tìm người thực hiện, email, chi tiết thao tác..."
                 className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
@@ -421,7 +421,7 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
               <tr className="border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 bg-slate-50/30">
                 <th className="py-3 px-3 text-center w-12">STT</th>
                 <th className="py-3 px-4">Thời gian</th>
-                <th className="py-3 px-4">Nhân sự thực hiện</th>
+                <th className="py-3 px-4">Người thực hiện</th>
                 <th className="py-3 px-4">Phòng ban</th>
                 <th className="py-3 px-4">Hành vi</th>
                 <th className="py-3 px-5">Chi tiết thao tác</th>

@@ -237,7 +237,7 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi toàn bộ lịch sử thao tác của các thành viên phòng ban: tải tệp, tải xuống, thay đổi hạn ngạch và tác vụ hệ thống
+            Nhật ký hoạt động hiển thị theo phạm vi quyền truy cập trong phòng ban.
           </p>
         </div>
 

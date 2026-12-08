@@ -79,8 +79,6 @@ export const mapFileEntryToDriveItem = (dto: any, isTrash = false): DriveItem =>
     metadata: dto.metadata || null,
     department: dto.departmentName || '',
     authorName: dto.authorName || undefined,
-    isSharedLink: dto.isSharedLink ?? undefined,
-    isSharedToDepartment: dto.isSharedToDepartment ?? undefined,
     expiresAt: dto.expiresAt || null,
     scanStatus: dto.scanStatus ?? null,
   };
@@ -645,16 +643,6 @@ export const driveApi = {
   renameFile: async (fileId: string, name: string): Promise<any> => {
     const res: any = await apiClient.patch(`/files/${fileId}`, { name });
     return res?.value ?? res?.data ?? res;
-  },
-
-  // Chia sẻ tệp tin lên Kho chung Phòng ban
-  shareToDepartment: async (fileId: string, targetFolderId: string | null): Promise<void> => {
-    await apiClient.post(API_ENDPOINTS.FILES.DEPARTMENT_SHARE(fileId), { targetFolderId });
-  },
-
-  // Thu hồi chia sẻ tệp tin khỏi Kho chung Phòng ban
-  unshareFromDepartment: async (fileId: string): Promise<void> => {
-    await apiClient.delete(API_ENDPOINTS.FILES.DEPARTMENT_SHARE(fileId));
   },
 
   // Backward compatibility alias for share
