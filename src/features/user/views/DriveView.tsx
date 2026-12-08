@@ -2,9 +2,6 @@ import { pickDirectory } from '../api/pickDirectory';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
-  FolderPlus,
-  Plus,
-  FolderUp,
   Grid,
   List,
   Folder,
@@ -40,6 +37,7 @@ import { UnscannedDownloadDialog } from '@/components/feedback/UnscannedDownload
 import { DocumentModalsContainer, useDocumentModals, DocumentContextMenu } from '@/features/document-submission';
 import { DocumentDetailsDto } from '@/features/document-submission';
 import { RetentionBadge } from '@/components/upload/RetentionSelector';
+import { DriveNewMenu } from '@/features/file-upload';
 
 interface DriveViewProps {
   items: DriveItem[];
@@ -166,24 +164,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
   // Handover confirm state (F2)
   const [handoverConfirmFolderId, setHandoverConfirmFolderId] = useState<string | null>(null);
   const [isHandoverLoading, setIsHandoverLoading] = useState(false);
-
-  // New action menu state (Unified Google Drive style)
-  const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
-  const newMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (newMenuRef.current && !newMenuRef.current.contains(event.target as Node)) {
-        setIsNewMenuOpen(false);
-      }
-    };
-    if (isNewMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isNewMenuOpen]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -513,72 +493,17 @@ export const DriveView: React.FC<DriveViewProps> = ({
                 <span>Nộp tài liệu</span>
               </button>
 
-              <div className="relative" ref={newMenuRef}>
-                <button
-                  onClick={() => setIsNewMenuOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-sm font-semibold shadow-xs hover:shadow-sm transition-all active:scale-[0.98] cursor-pointer"
-                  title="Tạo mới hoặc tải lên"
-                >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                  <span>Mới</span>
-                </button>
-
-                {isNewMenuOpen && (
-                  <div className="absolute right-0 sm:left-0 sm:right-auto z-30 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-200/80 py-1.5 animate-in fade-in zoom-in-95">
-                    <button
-                      onClick={() => {
-                        setIsNewMenuOpen(false);
-                        onOpenNewFolderModal();
-                      }}
-                      className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors text-left cursor-pointer"
-                    >
-                      <FolderPlus className="w-4 h-4 text-slate-500 shrink-0" />
-                      <span>Thư mục mới</span>
-                    </button>
-
-                    <div className="h-px bg-slate-100 my-1" />
-
-                    {/* Tùy chọn: Nộp tài liệu mới */}
-                    <button
-                      onClick={() => {
-                        setIsNewMenuOpen(false);
-                        docModals.openSubmission();
-                      }}
-                      className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-emerald-700 hover:bg-emerald-50 transition-colors text-left cursor-pointer font-medium"
-                      title="Nộp tài liệu kèm thông tin mô tả chuẩn hóa"
-                    >
-                      <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>Nộp tài liệu mới</span>
-                    </button>
-
-                    {onUploadFile && (
-                      <>
-                        <button
-                          onClick={() => {
-                            setIsNewMenuOpen(false);
-                            fileInputRef.current?.click();
-                          }}
-                          className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors text-left cursor-pointer"
-                        >
-                          <Upload className="w-4 h-4 text-slate-500 shrink-0" />
-                          <span>Tải tệp lên</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setIsNewMenuOpen(false);
-                            setFolderError('');
-                            void pickDirectory(() => folderInputRef.current?.click(), onUploadFile, setFolderError);
-                          }}
-                          className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors text-left cursor-pointer"
-                        >
-                          <FolderUp className="w-4 h-4 text-slate-500 shrink-0" />
-                          <span>Tải thư mục lên</span>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+              <DriveNewMenu
+                onCreateFolder={onOpenNewFolderModal}
+                onOpenSubmission={() => docModals.openSubmission()}
+                showUploadActions={Boolean(onUploadFile)}
+                onSelectFiles={() => fileInputRef.current?.click()}
+                onSelectFolder={() => {
+                  if (!onUploadFile) return;
+                  setFolderError('');
+                  void pickDirectory(() => folderInputRef.current?.click(), onUploadFile, setFolderError);
+                }}
+              />
             </>
           )}
 

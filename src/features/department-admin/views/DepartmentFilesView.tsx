@@ -2,7 +2,6 @@ import { pickDirectory } from '@/features/user/api/pickDirectory';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
-  FolderPlus,
   Folder,
   FileText,
   FileSpreadsheet,
@@ -58,19 +57,10 @@ import { mapDriveChildrenToItems, mapBreadcrumb, BreadcrumbCrumb } from './depar
 import { DocumentModalsContainer, useDocumentModals, DocumentContextMenu } from '@/features/document-submission';
 import { DocumentDetailsDto } from '@/features/document-submission';
 import { Edit3 } from 'lucide-react';
-import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
-import { useFileConflictResolver, PreparedUploadItem } from '@/hooks/useFileConflictResolver';
-import { FileConflictModal } from '@/components/upload/FileConflictModal';
-import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import { UnscannedDownloadDialog } from '@/components/feedback/UnscannedDownloadDialog';
-import { DEFAULT_RETENTION_DAYS, RetentionBadge } from '@/components/upload/RetentionSelector';
-import { UploadRetentionConfirmModal } from '@/components/upload/UploadRetentionConfirmModal';
-
-async function readFileHead(file: File): Promise<Uint8Array> {
-  const buffer = await file.slice(0, 65536).arrayBuffer();
-  return new Uint8Array(buffer);
-}
+import { RetentionBadge } from '@/components/upload/RetentionSelector';
+import { DriveNewMenu, DriveUploadModals, useDriveBatchUpload } from '@/features/file-upload';
 
 interface DepartmentFilesViewProps {
   department: DepartmentInfo;
@@ -95,7 +85,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   searchFilter = '',
   onSearchChange,
 }) => {
-  const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
   const [activeTab, setActiveTab] = useState<'files' | 'trash'>(initialTab);
   const [items, setItems] = useState<DriveItem[]>([]);
   const [apiBreadcrumb, setApiBreadcrumb] = useState<BreadcrumbCrumb[]>([]);
@@ -169,7 +158,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   // F7: learned reactively from the first UNSCANNED_DOWNLOAD_DISABLED 403
   // this screen sees — not fetched proactively.
   const [downloadsDisabled, setDownloadsDisabled] = useState(false);
-  const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -210,7 +198,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       const target = e.target as HTMLElement;
       if (!target.closest('.drive-menu-trigger') && !target.closest('.drive-menu-dropdown')) {
         setActiveMenuId(null);
-        setIsNewMenuOpen(false);
         setIsTypeDropdownOpen(false);
       }
     };
@@ -540,139 +527,31 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     }
   };
 
-  const pendingDirectoriesRef = useRef<string[]>([]);
-  const [pendingUploadBatch, setPendingUploadBatch] = useState<{
-    items: PreparedUploadItem[];
-    directories: string[];
-  } | null>(null);
-
-  // Upload execution after conflict resolution and retention confirmation
-  const executeUploadPreparedItems = async (
-    preparedItems: PreparedUploadItem[],
-    directories: string[] = [],
-    retentionDays: number = DEFAULT_RETENTION_DAYS,
-    applyRetentionOnReplace: boolean = false
-  ) => {
-    if (!preparedItems || preparedItems.length === 0) return;
-
-    try {
-      const uploadFolderId = currentFolderId && !currentFolderId.startsWith('drive-')
-        ? currentFolderId
-        : null;
-
-      // Xử lý từng file theo cờ replaceFileId hoặc file mới
-      for (let i = 0; i < preparedItems.length; i++) {
-        const item = preparedItems[i];
-
-        if (item.replaceFileId) {
-          const replaceRetentionDays = applyRetentionOnReplace ? retentionDays : undefined;
-          // File được chọn THAY THẾ
-          if (item.file.size > 25 * 1024 * 1024) {
-            // File lớn > 25MB -> qua enqueueLarge kèm replaceFileId
-            await enqueueLarge(item.file, {
-              folderId: uploadFolderId,
-              drive: 'personal',
-              replaceFileId: item.replaceFileId,
-              retentionDays: replaceRetentionDays,
-            });
-          } else {
-            // File nhỏ -> qua driveApi.uploadFiles kèm replaceFileId (kho cá nhân của trưởng phòng)
-            const handle = registerRegularUpload(item.file);
-            try {
-              await driveApi.uploadFiles(
-                [item.file],
-                uploadFolderId,
-                [],
-                (e) => {
-                  if (e.total && e.total > 0) handle.onProgress(e.loaded, e.total);
-                },
-                item.replaceFileId,
-                'personal',
-                undefined,
-                replaceRetentionDays
-              );
-              handle.onDone();
-            } catch (err) {
-              handle.onError(err);
-              throw err;
-            }
-          }
-        } else {
-          // File mới (hoặc đã tự động đổi tên thành (1)) -> qua uploadSelection F6
-          await uploadSelection(
-            [item.file],
-            directories,
-            { folderId: uploadFolderId, departmentId: department.id, retentionDays },
-            {
-              uploadZip: async (files, dirs, target) => {
-                const itemHandles = files.map((f) => registerRegularUpload(f));
-                try {
-                  const res = await driveApi.uploadFiles(
-                    files,
-                    target.folderId,
-                    dirs,
-                    (e) => {
-                      if (e.total && e.total > 0) {
-                        itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
-                      }
-                    },
-                    undefined,
-                    target.drive,
-                    undefined,
-                    target.retentionDays
-                  );
-                  itemHandles.forEach((h) => h.onDone());
-                  return res;
-                } catch (err) {
-                  itemHandles.forEach((h) => h.onError(err));
-                  throw err;
-                }
-              },
-              enqueueLarge,
-              createFolder: (name, parentId) => driveApi.createFolder(name, parentId, 'personal'),
-              reportPendingCount,
-              readHead: readFileHead,
-            }
-          );
-        }
-      }
-
+  const { handleUploadFiles: batchUploadFiles, conflictModalProps, retentionModalProps } = useDriveBatchUpload({
+    existingItems: items,
+    targetFolderId: currentFolderId && !currentFolderId.startsWith('drive-') ? currentFolderId : null,
+    targetLabel: `Kho phòng ban ${department.name}`,
+    drive: 'personal',
+    departmentId: department.id,
+    createFolder: (name, parentId) => driveApi.createFolder(name, parentId, 'personal'),
+    onRefreshAfterSuccess: async () => {
       await fetchDepartmentFiles();
       if (onQuotaUpdated) onQuotaUpdated();
-
-      if (onAddToast) {
-        onAddToast('success', `Đã tải lên ${preparedItems.length} tệp tin vào phòng ban ${department.name} thành công.`);
-      }
-    } catch (err: any) {
-      if (onAddToast) onAddToast('error', err?.response?.data?.error || err?.message || 'Có lỗi khi tải tệp tin lên.');
-    } finally {
+    },
+    onNotify: (type, message) => onAddToast?.(type, message),
+    formatSuccessMessage: (count) => `Đã tải lên ${count} tệp tin vào phòng ban ${department.name} thành công.`,
+    onResetInputs: () => {
       if (fileInputRef.current) fileInputRef.current.value = '';
       if (directFileInputRef.current) directFileInputRef.current.value = '';
-    }
-  };
-
-  const { inspectAndResolveConflicts, conflictModalProps } = useFileConflictResolver({
-    onReadyToUpload: (prepared) => {
-      setPendingUploadBatch({
-        items: prepared,
-        directories: pendingDirectoriesRef.current,
-      });
     },
   });
 
   // Upload handler with pre-upload conflict detection and retention confirmation
-  const handleUploadFiles = async (fileList: FileList | File[], directories: string[] = []) => {
-    if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
-    pendingDirectoriesRef.current = directories;
-    inspectAndResolveConflicts(fileList, items.filter((i) => i.type !== 'folder'));
-  };
+  const handleUploadFiles = (fileList: FileList | File[], directories: string[] = []) =>
+    batchUploadFiles(fileList, directories);
 
-  // Direct Cloud Upload handler (Direct-to-Storage: Google Drive / OneDrive / S3)
-  const handleUploadDirectFiles = async (fileList: FileList | File[]) => {
-    if (!fileList || fileList.length === 0) return;
-    pendingDirectoriesRef.current = [];
-    inspectAndResolveConflicts(fileList, items.filter((i) => i.type !== 'folder'));
-  };
+  const handleUploadDirectFiles = (fileList: FileList | File[]) =>
+    batchUploadFiles(fileList, []);
 
   // Create folder handler (Gọi API thực tế lưu DB)
   const handleCreateFolder = async () => {
@@ -984,86 +863,20 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               </button>
             )}
 
-            {/* Google Drive "+ Mới" Button (Only in files tab) */}
+            {/* Unified "+ Mới" Button (Only in files tab) */}
             {activeTab === 'files' && (
-              <div className="relative drive-menu-trigger">
-                <button
-                  onClick={() => setIsNewMenuOpen(!isNewMenuOpen)}
-                  className="inline-flex items-center gap-2.5 px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-800 text-xs font-semibold rounded-2xl shadow-sm hover:shadow-md transition-all cursor-pointer"
-                >
-                  <div className="w-4 h-4 text-blue-600 flex items-center justify-center font-bold text-base">
-                    +
-                  </div>
-                  <span>Mới</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-
-                {/* "+ Mới" Dropdown */}
-                {isNewMenuOpen && (
-                  <div className="absolute right-0 sm:left-0 top-full mt-1.5 w-52 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-2 z-30 drive-menu-dropdown animate-in fade-in zoom-in-95">
-                    <button
-                      onClick={() => {
-                        setIsNewMenuOpen(false);
-                        setIsNewFolderModalOpen(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-left"
-                    >
-                      <FolderPlus className="w-4 h-4 text-slate-600" />
-                      <span>Thư mục mới</span>
-                    </button>
-
-                    <div className="h-px bg-slate-100 my-1" />
-
-                    {/* Tùy chọn: Nộp tài liệu kèm siêu dữ liệu */}
-                    <button
-                      onClick={() => {
-                        setIsNewMenuOpen(false);
-                        docModals.openSubmission();
-                      }}
-                      className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer text-left"
-                      title="Nộp tài liệu kèm thông tin mô tả chuẩn hóa"
-                    >
-                      <div className="flex items-center gap-3">
-                        <FileText className="w-4 h-4 text-emerald-600" />
-                        <span>Nộp tài liệu mới</span>
-                      </div>
-                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">
-                        Mới
-                      </span>
-                    </button>
-
-                    {/* Tùy chọn: Tải tệp lên */}
-                    <button
-                      onClick={() => {
-                        setIsNewMenuOpen(false);
-                        directFileInputRef.current?.click();
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-left"
-                      title="Tải tệp tin lên kho lưu trữ"
-                    >
-                      <UploadCloud className="w-4 h-4 text-blue-600" />
-                      <span>Tải tệp lên</span>
-                    </button>
-
-                    {/* Tùy chọn: Tải thư mục lên */}
-                    <button
-                      onClick={() => {
-                        setIsNewMenuOpen(false);
-                        void pickDirectory(
-                          () => folderInputRef.current?.click(),
-                          handleUploadFiles,
-                          (message) => onAddToast?.('error', message)
-                        );
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-left"
-                      title="Tải cả thư mục từ máy tính lên"
-                    >
-                      <Folder className="w-4 h-4 text-amber-500" />
-                      <span>Tải thư mục lên</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+              <DriveNewMenu
+                onCreateFolder={() => setIsNewFolderModalOpen(true)}
+                onOpenSubmission={() => docModals.openSubmission()}
+                onSelectFiles={() => directFileInputRef.current?.click()}
+                onSelectFolder={() => {
+                  void pickDirectory(
+                    () => folderInputRef.current?.click(),
+                    handleUploadFiles,
+                    (message) => onAddToast?.('error', message)
+                  );
+                }}
+              />
             )}
 
             {/* Segmented View Mode Toggle [ ≡ ] [ ☷ ] */}
@@ -2056,37 +1869,10 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
         />
       )}
 
-      {/* Hộp thoại xử lý xung đột tệp trùng tên khi tải lên */}
-      <FileConflictModal {...conflictModalProps} />
-
-      {/* Hộp thoại xác nhận thời hạn lưu trữ trước khi tải lên */}
-      <UploadRetentionConfirmModal
-        isOpen={pendingUploadBatch !== null}
-        fileCount={pendingUploadBatch?.items.length ?? 0}
-        directoryCount={pendingUploadBatch?.directories.length ?? 0}
-        totalBytes={pendingUploadBatch?.items.reduce((sum, i) => sum + i.file.size, 0) ?? 0}
-        fileNames={pendingUploadBatch?.items.map((i) => i.file.name) ?? []}
-        replaceCount={pendingUploadBatch?.items.filter((i) => Boolean(i.replaceFileId)).length ?? 0}
-        targetLabel={`Kho phòng ban ${department.name}`}
-        onCancel={() => {
-          pendingDirectoriesRef.current = [];
-          setPendingUploadBatch(null);
-          if (fileInputRef.current) fileInputRef.current.value = '';
-          if (directFileInputRef.current) directFileInputRef.current.value = '';
-        }}
-        onConfirm={(retentionDays, applyRetentionOnReplace) => {
-          const batch = pendingUploadBatch;
-          pendingDirectoriesRef.current = [];
-          setPendingUploadBatch(null);
-          if (batch) {
-            void executeUploadPreparedItems(
-              batch.items,
-              batch.directories,
-              retentionDays,
-              applyRetentionOnReplace
-            );
-          }
-        }}
+      {/* Hộp thoại xử lý trùng tên & xác nhận thời hạn lưu trữ dùng chung */}
+      <DriveUploadModals
+        conflictModalProps={conflictModalProps}
+        retentionModalProps={retentionModalProps}
       />
 
       {/* Bộ Modals quản lý tài liệu và siêu dữ liệu tập trung */}

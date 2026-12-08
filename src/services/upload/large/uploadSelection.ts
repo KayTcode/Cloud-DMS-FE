@@ -225,3 +225,17 @@ export async function uploadSelection(
 
   return runTree(plan, files, target, deps);
 }
+
+/**
+ * Trích xuất thông báo lỗi đầu tiên từ kết quả `uploadSelection` nếu có tệp thất bại.
+ */
+export function getUploadSelectionErrorMessage(result: UploadSelectionResult): string | null {
+  if (result.error) {
+    return result.error.message || 'Tải lên tệp tin thất bại.';
+  }
+  const failedItem = result.items.find((item) => !item.ok);
+  if (failedItem) {
+    return failedItem.error?.message || 'Tải lên tệp tin thất bại.';
+  }
+  return null;
+}

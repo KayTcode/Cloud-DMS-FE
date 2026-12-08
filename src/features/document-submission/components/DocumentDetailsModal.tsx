@@ -64,6 +64,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
       setError(
         err?.response?.data?.detail ||
         err?.response?.data?.message ||
+        err?.message ||
         'Không thể tải thông tin chi tiết tài liệu.'
       );
     } finally {

@@ -43,17 +43,7 @@ import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDow
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { PendingUploadsSection } from '@/components/upload/PendingUploadsSection';
-import { uploadSelection } from '@/services/upload/large/uploadSelection';
-import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
-import { useFileConflictResolver, PreparedUploadItem } from '@/hooks/useFileConflictResolver';
-import { FileConflictModal } from '@/components/upload/FileConflictModal';
-import { DEFAULT_RETENTION_DAYS } from '@/components/upload/RetentionSelector';
-import { UploadRetentionConfirmModal } from '@/components/upload/UploadRetentionConfirmModal';
-
-async function readFileHead(file: File): Promise<Uint8Array> {
-  const buffer = await file.slice(0, 65536).arrayBuffer();
-  return new Uint8Array(buffer);
-}
+import { DriveUploadModals, useDriveBatchUpload } from '@/features/file-upload';
 
 const DEFAULT_USER_PROFILE: UserProfile = {
   id: '',
@@ -92,7 +82,6 @@ const saveUserActivities = (userId: string | undefined, list: UserActivity[]) =>
 
 export const UserPortal: React.FC = () => {
   const { user: authUser } = useAuth();
-  const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
   const { activeNav, setActiveNav, searchQuery, setSearchQuery } = useAppContext();
   const [activeTab, setActiveTab] = useState<UserNavTab>('documents');
   const [profileActiveTab, setProfileActiveTab] = useState<'info' | 'storage' | 'security' | 'activity'>('info');
@@ -416,125 +405,22 @@ export const UserPortal: React.FC = () => {
     fetchPersonalQuota();
   }, [fetchPersonalQuota]);
 
-  const pendingDirectoriesRef = useRef<string[]>([]);
-  const [pendingUploadBatch, setPendingUploadBatch] = useState<{
-    items: PreparedUploadItem[];
-    directories: string[];
-  } | null>(null);
-
-  // Xử lý thực thi tải lên sau khi kiểm tra xung đột và xác nhận thời hạn lưu trữ
-  const executeUploadPreparedItems = async (
-    preparedItems: PreparedUploadItem[],
-    directories: string[] = [],
-    retentionDays: number = DEFAULT_RETENTION_DAYS,
-    applyRetentionOnReplace: boolean = false
-  ) => {
-    if (!preparedItems || preparedItems.length === 0) return;
-
-    try {
-      showNotification(`Đang tải lên ${preparedItems.length} tệp tin...`, 'info');
-
-      for (let i = 0; i < preparedItems.length; i++) {
-        const item = preparedItems[i];
-
-        if (item.replaceFileId) {
-          const replaceRetentionDays = applyRetentionOnReplace ? retentionDays : undefined;
-          // File được chọn THAY THẾ
-          if (item.file.size > 25 * 1024 * 1024) {
-            await enqueueLarge(item.file, {
-              folderId: currentFolderId,
-              replaceFileId: item.replaceFileId,
-              retentionDays: replaceRetentionDays,
-            });
-          } else {
-            const handle = registerRegularUpload(item.file);
-            try {
-              await driveApi.uploadFiles(
-                [item.file],
-                currentFolderId,
-                [],
-                (e) => {
-                  if (e.total && e.total > 0) handle.onProgress(e.loaded, e.total);
-                },
-                item.replaceFileId,
-                'personal',
-                undefined,
-                replaceRetentionDays
-              );
-              handle.onDone();
-            } catch (err) {
-              handle.onError(err);
-              throw err;
-            }
-          }
-        } else {
-          // File mới (hoặc đã đổi tên (1))
-          await uploadSelection(
-            [item.file],
-            directories,
-            { folderId: currentFolderId, retentionDays },
-            {
-              uploadZip: async (files, dirs, target) => {
-                const itemHandles = files.map((f) => registerRegularUpload(f));
-                try {
-                  const res = await driveApi.uploadFiles(
-                    files,
-                    target.folderId,
-                    dirs,
-                    (e) => {
-                      if (e.total && e.total > 0) {
-                        itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
-                      }
-                    },
-                    undefined,
-                    target.drive,
-                    target.departmentId,
-                    target.retentionDays
-                  );
-                  itemHandles.forEach((h) => h.onDone());
-                  return res;
-                } catch (err) {
-                  itemHandles.forEach((h) => h.onError(err));
-                  throw err;
-                }
-              },
-              enqueueLarge,
-              createFolder: (name, parentId) => driveApi.createFolder(name, parentId),
-              reportPendingCount,
-              readHead: readFileHead,
-            }
-          );
-        }
-      }
-
-      // Refresh lại danh sách files và Quota
+  const { handleUploadFiles, conflictModalProps, retentionModalProps } = useDriveBatchUpload({
+    existingItems: driveItems,
+    targetFolderId: currentFolderId,
+    targetLabel: 'Kho lưu trữ cá nhân',
+    drive: 'personal',
+    createFolder: (name, parentId) => driveApi.createFolder(name, parentId),
+    onStartUpload: (count) => showNotification(`Đang tải lên ${count} tệp tin...`, 'info'),
+    onRefreshAfterSuccess: async () => {
       await fetchDriveItems(currentFolderId);
       await fetchPersonalQuota();
-
-      showNotification(`Đã tải lên thành công ${preparedItems.length} tệp tin!`, 'success');
-      addActivity('upload', preparedItems.length === 1 ? preparedItems[0].file.name : `${preparedItems.length} tệp tin`);
-    } catch (error: any) {
-      console.error('Lỗi upload file:', error);
-      const errMsg = error?.response?.data?.message || error?.message || 'Tải lên tệp tin thất bại.';
-      showNotification(`Lỗi: ${errMsg}`, 'error');
-    }
-  };
-
-  const { inspectAndResolveConflicts, conflictModalProps } = useFileConflictResolver({
-    onReadyToUpload: (prepared) => {
-      setPendingUploadBatch({
-        items: prepared,
-        directories: pendingDirectoriesRef.current,
-      });
+    },
+    onNotify: (type, message) => showNotification(type === 'error' ? `Lỗi: ${message}` : message, type),
+    onSuccessSummary: (_count, items) => {
+      addActivity('upload', items.length === 1 ? items[0].file.name : `${items.length} tệp tin`);
     },
   });
-
-  // Xử lý tải lên tệp tin có kiểm tra trùng tên và bật popup xác nhận thời hạn lưu trữ
-  const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
-    if (!fileList || (fileList.length === 0 && directories.length === 0)) return;
-    pendingDirectoriesRef.current = directories;
-    inspectAndResolveConflicts(fileList, driveItems.filter((i) => i.type !== 'folder'));
-  };
 
   // Xử lý tạo thư mục mới
   const handleCreateFolder = async (name: string, department: string, parentFolderId?: string | null) => {
@@ -772,35 +658,10 @@ export const UserPortal: React.FC = () => {
       />
 
 
-      {/* Hộp thoại xử lý xung đột tệp trùng tên */}
-      <FileConflictModal {...conflictModalProps} />
-
-      {/* Hộp thoại xác nhận thời hạn lưu trữ trước khi tải lên */}
-      <UploadRetentionConfirmModal
-        isOpen={pendingUploadBatch !== null}
-        fileCount={pendingUploadBatch?.items.length ?? 0}
-        directoryCount={pendingUploadBatch?.directories.length ?? 0}
-        totalBytes={pendingUploadBatch?.items.reduce((sum, i) => sum + i.file.size, 0) ?? 0}
-        fileNames={pendingUploadBatch?.items.map((i) => i.file.name) ?? []}
-        replaceCount={pendingUploadBatch?.items.filter((i) => Boolean(i.replaceFileId)).length ?? 0}
-        targetLabel="Kho lưu trữ cá nhân"
-        onCancel={() => {
-          pendingDirectoriesRef.current = [];
-          setPendingUploadBatch(null);
-        }}
-        onConfirm={(retentionDays, applyRetentionOnReplace) => {
-          const batch = pendingUploadBatch;
-          pendingDirectoriesRef.current = [];
-          setPendingUploadBatch(null);
-          if (batch) {
-            void executeUploadPreparedItems(
-              batch.items,
-              batch.directories,
-              retentionDays,
-              applyRetentionOnReplace
-            );
-          }
-        }}
+      {/* Hộp thoại xử lý trùng tên & xác nhận thời hạn lưu trữ dùng chung */}
+      <DriveUploadModals
+        conflictModalProps={conflictModalProps}
+        retentionModalProps={retentionModalProps}
       />
     </div>
   );
