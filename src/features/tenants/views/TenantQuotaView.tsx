@@ -99,10 +99,6 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
           <p className="text-2xl font-extrabold text-slate-900">
             {totalQuotaGB} <span className="text-xs font-semibold text-slate-500">GB</span>
           </p>
-          <div className="mt-2 text-[11px] text-slate-500 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-blue-500" />
-            <span>Gói {tenant.plan || 'Doanh nghiệp'}</span>
-          </div>
         </div>
 
         {/* Card 2: Đã cấp cho các Phòng ban */}

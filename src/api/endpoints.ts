@@ -26,8 +26,6 @@ export const API_ENDPOINTS = {
     TRANSFER_DEPARTMENT: (tenantId: string, userId: string) => `/tenant/${tenantId}/users/${userId}/transfer-department`,
     STORAGE: (tenantId: string) => `/tenants/${tenantId}/storage`,
     ACTIVITY: (tenantId: string) => `/tenants/${tenantId}/activity`,
-    SETTINGS: (tenantId: string) => `/tenants/${tenantId}/settings`,
-    TENANT_UNSCANNED_DOWNLOAD: (tenantId: string) => `/tenants/${tenantId}/settings/unscanned-download`,
   },
   FILES: {
     UPLOAD: '/files/upload',

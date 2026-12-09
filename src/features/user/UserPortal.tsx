@@ -355,9 +355,6 @@ export const UserPortal: React.FC = () => {
     } else if (activeNav === 'settings') {
       setActiveTab('profile');
       setProfileActiveTab('info');
-    } else if (activeNav === 'audit-logs') {
-      setActiveTab('profile');
-      setProfileActiveTab('activity');
     } else if (activeNav === 'shared') {
       setActiveTab('shared');
       setActiveFilter('all');
@@ -616,6 +613,7 @@ export const UserPortal: React.FC = () => {
             onShowToast={showNotification}
             onGoToDrive={() => setActiveTab('documents')}
             initialTab={profileActiveTab}
+            onTabChange={setProfileActiveTab}
           />
         )}
       </div>

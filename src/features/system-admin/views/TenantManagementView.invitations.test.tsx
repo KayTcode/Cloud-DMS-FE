@@ -134,10 +134,7 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
     await waitFor(() => expect(invitationsApi.getPending).toHaveBeenCalledTimes(2));
   });
 
-  it('reloads the pending-invitations table after a legacy cancel', async () => {
-    vi.mocked(cancelVacantTenantAdminInvitationApi).mockResolvedValue({
-      smartCleanupApplied: true,
-    } as never);
+  it('opens replacement from the legacy cancel button without cancelling the TenantAdmin directly', async () => {
     const user = userEvent.setup();
     const { onRefreshUsers } = renderView();
     expect(await screen.findByText('admin@congty-a.vn')).toBeInTheDocument();
@@ -145,8 +142,10 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
 
     await user.click(screen.getByTitle('Hủy lời mời'));
 
-    await waitFor(() => expect(invitationsApi.getPending).toHaveBeenCalledTimes(2));
-    expect(onRefreshUsers).toHaveBeenCalled();
+    expect(await screen.findByText(/Thay thế Quản trị viên đang chờ kích hoạt/i)).toBeInTheDocument();
+    expect(cancelVacantTenantAdminInvitationApi).not.toHaveBeenCalled();
+    expect(invitationsApi.cancel).not.toHaveBeenCalled();
+    expect(onRefreshUsers).not.toHaveBeenCalled();
   });
 
   it('refreshes the legacy list after the new table cancels an employee invitation', async () => {

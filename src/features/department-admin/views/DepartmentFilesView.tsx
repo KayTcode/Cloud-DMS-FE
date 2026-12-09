@@ -1501,7 +1501,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                               <DocumentContextMenu
                                 file={file}
                                 docModals={docModals}
-                                onOpenItem={() => ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) ? setArchiveFile(file) : void handleDownload(file))}
                                 onDownload={() => handleDownload(file)}
                                 onShare={() => setShareItem(file)}
                                 onToggleStar={() => handleToggleStar(file.id)}
@@ -1657,7 +1656,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                               <DocumentContextMenu
                                 file={file}
                                 docModals={docModals}
-                                onOpenItem={() => ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) ? setArchiveFile(file) : void handleDownload(file))}
                                 onDownload={() => handleDownload(file)}
                                 onShare={() => setShareItem(file)}
                                 onToggleStar={() => handleToggleStar(file.id)}

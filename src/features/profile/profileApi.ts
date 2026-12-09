@@ -9,6 +9,9 @@ export interface ProfileFields {
   timezone: string | null;
 }
 export interface OrganizationInformation { id: string; code: string; name: string; description: string | null }
+export const changeOwnPassword = async (values: { currentPassword: string; newPassword: string }): Promise<void> => {
+  await apiClient.post('/me/password', { currentPassword: values.currentPassword, newPassword: values.newPassword });
+};
 export type OrganizationKind = 'tenant' | 'department';
 export const saveOwnProfile = async (values: ProfileFields): Promise<void> => {
   const { firstName, lastName, phoneNumber, jobTitle, location, timezone } = values;
