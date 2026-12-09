@@ -17,7 +17,6 @@ import { AdminUserDto, SystemTenant } from '../types';
 import { quotaApi } from '@/features/quota';
 import {
   resendVacantTenantAdminInvitationApi,
-  cancelVacantTenantAdminInvitationApi,
 } from '../api/systemAdminCommands';
 import { getSystemTenantsApi } from '../api/systemAdminQueries';
 import { OffboardTenantAdminModal } from '../components/OffboardTenantAdminModal';
@@ -76,7 +75,6 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
   const [offboardTargetTenant, setOffboardTargetTenant] = useState<SystemTenant | null>(null);
   const [replaceTargetTenant, setReplaceTargetTenant] = useState<SystemTenant | null>(null);
   const [resendingTenantId, setResendingTenantId] = useState<string | null>(null);
-  const [cancellingTenantId, setCancellingTenantId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [invitationsReloadToken, setInvitationsReloadToken] = useState(0);
@@ -137,6 +135,15 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
   // Lấy danh sách các tenant 
   const effectiveTenants = (tenants && tenants.length > 0) ? tenants : localTenants;
   const effectiveSearch = searchQuery || localSearch;
+
+  const openPendingAdminReplacement = (tenantId?: string, tenantName?: string) => {
+    if (!tenantId) {
+      setActionNotice({ type: 'error', message: 'Không xác định được tổ chức của lời mời.' });
+      return;
+    }
+    const tenant = effectiveTenants.find(t => t.id === tenantId);
+    setReplaceTargetTenant(tenant || ({ id: tenantId, name: tenantName || 'Tổ chức' } as SystemTenant));
+  };
 
   // Mở đến màn OffboardTenantAdminModal khi offboardTargetTenant khác null
   const handleOpenOffboard = (item: any) => {
@@ -505,7 +512,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                             <>
                               <button
                                 onClick={() => handleResendAdminInvitation(item.tenantId, item.email, effectiveUserId)}
-                                disabled={resendingTenantId === actionKey || cancellingTenantId === actionKey}
+                                disabled={resendingTenantId === actionKey}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                                 title="Gửi lại thư mời kích hoạt qua Email"
                               >
@@ -518,8 +525,8 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                               </button>
 
                               <button
-                                onClick={() => handleCancelAdminInvitation(item.tenantId, item.email, effectiveUserId)}
-                                disabled={resendingTenantId === actionKey || cancellingTenantId === actionKey}
+                                onClick={() => openPendingAdminReplacement(item.tenantId, item.tenantName)}
+                                disabled={resendingTenantId === actionKey}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                                 title="Hủy lời mời"
                                 aria-label="Hủy lời mời (admin)"
@@ -528,10 +535,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                               </button>
 
                               <button
-                                onClick={() => {
-                                  const rawT = ('rawTenant' in item ? item.rawTenant : undefined) || effectiveTenants.find((t) => t.id === item.tenantId || t.id === item.id);
-                                  setReplaceTargetTenant(rawT || ({ id: item.tenantId || item.id, name: item.tenantName } as any));
-                                }}
+                                onClick={() => openPendingAdminReplacement(item.tenantId, item.tenantName)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                 title="Thay thế Quản trị viên đang chờ kích hoạt bằng Email mới"
                               >
@@ -622,10 +626,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
           onItemsLoaded={setPendingInvitations}
           onReplaceRequested={(inv) => {
             if (inv.roleName === 'TenantAdmin' && inv.tenantId) {
-              const rawT = effectiveTenants.find((t) => t.id === inv.tenantId);
-              setReplaceTargetTenant(
-                rawT || ({ id: inv.tenantId, name: inv.tenantName || 'Tổ chức' } as any),
-              );
+              openPendingAdminReplacement(inv.tenantId, inv.tenantName ?? undefined);
             }
           }}
           onResent={(r) => {

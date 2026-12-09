@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Building2,
   Search,
@@ -32,8 +32,8 @@ import {
 import { DepartmentInfo, DepartmentMember } from '../types';
 import {
   FileItemDto,
-  TenantStorageSummaryDto,
-  getDepartmentFilesApi,
+  DepartmentStorageReportDto,
+  getDepartmentStorageReportApi,
   downloadTenantFileApi,
   deleteTenantFileApi,
 } from '@/features/tenants/api/fileApi';
@@ -81,7 +81,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
   const [hasMore, setHasMore] = useState<boolean>(false);
 
   // Thống kê hạn mức & Cloud Provider trả về từ API
-  const [summaryData, setSummaryData] = useState<TenantStorageSummaryDto | null>(null);
+  const [summaryData, setSummaryData] = useState<DepartmentStorageReportDto | null>(null);
 
   // Modals & Trạng thái thao tác
   const [selectedFileForDetail, setSelectedFileForDetail] = useState<FileItemDto | null>(null);
@@ -92,6 +92,9 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const requestSequence = useRef(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  useEffect(() => () => { requestSequence.current++; }, []);
 
   const toast = useCallback(
     (type: 'success' | 'error' | 'info', msg: string) => {
@@ -134,37 +137,27 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
   };
 
   // ---------------------------------------------------------------------------------------
-  // 2. TẢI DỮ LIỆU TỆP TIN PHÒNG BAN QUA GET /api/files?departmentId=...
+  // 2. TẢI BÁO CÁO PHÒNG BAN QUA GET /api/department/{id}/reports/storage
   // ---------------------------------------------------------------------------------------
   const fetchReportFiles = useCallback(async () => {
     if (!department.id) return;
-    setIsLoading(true);
-
+    const sequence = ++requestSequence.current;
+    setIsLoading(true); setLoadError(null); setSummaryData(null); setFiles([]);
+    setTotalFilesCount(0); setHasMore(false);
     try {
-      const res = await getDepartmentFilesApi({
-        departmentId: department.id,
-        searchTerm: debouncedSearch || undefined,
-        pageNumber,
-        pageSize,
+      const res = await getDepartmentStorageReportApi(department.id, {
+        searchTerm: debouncedSearch || undefined, ownerId: selectedUserId === 'all' ? undefined : selectedUserId,
+        category: activeCategory, sortOrder, pageNumber, pageSize,
       });
-
-      if (res) {
-        setSummaryData(res);
-        // Bao cao dung luong PHONG BAN chi tinh Kho chung. Endpoint con tra kem kho rieng
-        // cua chinh nguoi dang dang nhap; neu khong loc thi dung luong ca nhan cua Truong
-        // phong bi cong vao so cua phong va ten tep ca nhan cua ho hien trong bao cao.
-        const fileList = (res.files || []).filter((f: any) => f.driveKind !== 'Personal');
-        setFiles(fileList);
-        setHasMore(Boolean(res.hasMore));
-        setTotalFilesCount(fileList.length);
-      }
-    } catch (err: any) {
-      console.error('[DepartmentStorageReportView] Lỗi tải báo cáo tệp tin:', err);
-      toast('error', 'Không thể nạp danh sách tệp tin báo cáo của phòng ban.');
+      if (sequence !== requestSequence.current) return;
+      setSummaryData(res); setFiles(res.files); setHasMore(res.hasMore); setTotalFilesCount(res.totalCount);
+    } catch {
+      if (sequence !== requestSequence.current) return;
+      setLoadError('Không thể tải báo cáo. Vui lòng thử lại; số liệu chưa sẵn sàng.');
     } finally {
-      setIsLoading(false);
+      if (sequence === requestSequence.current) setIsLoading(false);
     }
-  }, [department.id, debouncedSearch, pageNumber, pageSize, toast]);
+  }, [department.id, debouncedSearch, pageNumber, pageSize, selectedUserId, activeCategory, sortOrder]);
 
   useEffect(() => {
     fetchReportFiles();
@@ -174,6 +167,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
   // 3. XỬ LÝ PHÂN LOẠI & SẮP XẾP
   // ---------------------------------------------------------------------------------------
   const getFileCategory = (file: FileItemDto): FileCategory => {
+    if (file.archiveKind === 'folder' || file.archiveKind === 'batch') return 'archive';
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
     const mime = (file.contentType || '').toLowerCase();
 
@@ -221,62 +215,10 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
     }
   };
 
-  // Danh sách tệp tin sau khi lọc theo User, Category và Sort
-  const displayedFiles = useMemo(() => {
-    let result = [...files];
-
-    // Lọc theo người tải lên (User)
-    if (selectedUserId !== 'all') {
-      result = result.filter(
-        (f) => f.ownerId === selectedUserId || f.ownerName.toLowerCase().includes(selectedUserId.toLowerCase())
-      );
-    }
-
-    // Lọc theo Category
-    if (activeCategory !== 'all') {
-      result = result.filter((f) => getFileCategory(f) === activeCategory);
-    }
-
-    // Sắp xếp
-    result.sort((a, b) => {
-      if (sortOrder === 'newest') {
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      }
-      if (sortOrder === 'oldest') {
-        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-      }
-      if (sortOrder === 'size_desc') {
-        return b.sizeBytes - a.sizeBytes;
-      }
-      if (sortOrder === 'size_asc') {
-        return a.sizeBytes - b.sizeBytes;
-      }
-      return 0;
-    });
-
-    return result;
-  }, [files, selectedUserId, activeCategory, sortOrder]);
-
-  // Đếm số lượng theo category
-  const categoryCounts = useMemo(() => {
-    const counts = { all: files.length, docs: 0, media: 0, data: 0, archive: 0 };
-    files.forEach((f) => {
-      const cat = getFileCategory(f);
-      counts[cat]++;
-    });
-    return counts;
-  }, [files]);
-
-  // Danh sách các Users/Uploaders xuất hiện trong các file của phòng ban
-  const uniqueUploaders = useMemo(() => {
-    const map = new Map<string, string>();
-    files.forEach((f) => {
-      if (f.ownerName && !map.has(f.ownerId)) {
-        map.set(f.ownerId, f.ownerName);
-      }
-    });
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-  }, [files]);
+  // Filtering and sorting run on the server before pagination.
+  const displayedFiles = files;
+  const categoryCounts = { all: 0, docs: 0, media: 0, data: 0, archive: 0, ...summaryData?.categoryCounts };
+  const uniqueUploaders = summaryData?.uploaders ?? [];
 
   // ---------------------------------------------------------------------------------------
   // 4. CÁC HÀNH ĐỘNG: TẢI VỀ, XÓA, COPY HASH, XUẤT CSV, TẢI LÊN
@@ -404,12 +346,12 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
     }
   };
 
-  // Tính toán dung lượng
-  const totalAllocatedBytes =
-    summaryData?.quotaBytes || (department.totalAllocatedGB ? department.totalAllocatedGB * 1024 ** 3 : 10 * 1024 ** 3);
-  const totalUsedBytes = summaryData?.usedBytes || files.reduce((acc, f) => acc + f.sizeBytes, 0);
-  const totalAvailableBytes = Math.max(0, totalAllocatedBytes - totalUsedBytes);
-  const totalUsagePercentage = totalAllocatedBytes > 0 ? Math.round((totalUsedBytes / totalAllocatedBytes) * 100) : 0;
+  const totalAllocatedBytes = summaryData?.summary.quotaBytes;
+  const totalUsedBytes = summaryData?.summary.usedBytes;
+  const totalAvailableBytes = summaryData?.summary.availableBytes;
+  const totalUsagePercentage = summaryData?.summary.usagePercentage;
+  const formatReportBytes = (bytes: number | undefined) => bytes === undefined ? '—' : formatBytes(bytes);
+  const providerNames = summaryData?.summary.providers.map(p => p.name).join(', ');
 
   // ---------------------------------------------------------------------------------------
   // 5. JSX RENDER GIAO DIỆN
@@ -436,7 +378,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Báo cáo và kiểm tra toàn diện các tệp tin lưu trữ của mọi thành viên thuộc phòng ban {department.name}
+              Tổng quan toàn bộ phòng {department.name}, gồm kho riêng và Kho chung. Danh sách dưới đây chỉ gồm các tệp bạn có quyền quản lý.
             </p>
           </div>
         </div>
@@ -457,10 +399,10 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
             onClick={handleExportCsv}
             disabled={displayedFiles.length === 0}
             className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-            title="Xuất danh sách ra tệp CSV"
+            title="Xuất các tệp trên trang hiện tại ra CSV"
           >
             <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Xuất báo cáo CSV</span>
+            <span>Xuất CSV trang hiện tại</span>
           </button>
 
           <button
@@ -473,6 +415,10 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
         </div>
       </div>
 
+      {loadError && <div role="alert" className="p-4 rounded-xl bg-amber-50 text-amber-800 text-sm">
+        {loadError} <button type="button" onClick={fetchReportFiles}>Thử lại</button>
+      </div>}
+      {isLoading && <p role="status" className="text-sm text-slate-500">Đang tải số liệu báo cáo...</p>}
       {/* 5.2. 3 Thẻ chỉ số tổng quan (KPI Stat Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Tổng số tệp tin đã lưu */}
@@ -485,10 +431,10 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 tabular-nums">
-              {totalFilesCount.toLocaleString()}
+              {summaryData ? summaryData.summary.activeFileCount.toLocaleString() : '—'}
             </div>
             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-              Toàn bộ phòng {department.name}
+              Tệp đang hoạt động trong toàn bộ phòng {department.name}
             </p>
           </div>
         </div>
@@ -496,17 +442,20 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
         {/* Card 2: Dung lượng tệp tin đã chiếm */}
         <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span className="font-medium">Dung lượng thực tế</span>
+            <span className="font-medium">Dung lượng tính quota</span>
             <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">
-              {totalUsagePercentage}% Quota
+              {totalUsagePercentage ?? '—'}% Quota
             </span>
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-indigo-600 tabular-nums">
-              {formatBytes(totalUsedBytes)}
+              {formatReportBytes(totalUsedBytes)}
             </div>
             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-              trên tổng {formatBytes(totalAllocatedBytes)} khả dụng
+              trên tổng {formatReportBytes(totalAllocatedBytes)} khả dụng
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Tệp đang hoạt động: {formatReportBytes(summaryData?.summary.activeFileBytes)}
             </p>
           </div>
         </div>
@@ -521,10 +470,10 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
           </div>
           <div className="mt-3">
             <div className="text-base font-bold text-slate-900 truncate">
-              {summaryData?.storageProviderName || 'Google Drive Primary'}
+              {summaryData ? providerNames || 'Chưa có kho lưu trữ' : '—'}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Còn trống: <strong className="text-emerald-600">{formatBytes(totalAvailableBytes)}</strong>
+              Quota phòng còn lại: <strong className="text-emerald-600">{formatReportBytes(totalAvailableBytes)}</strong>
             </p>
           </div>
         </div>
@@ -558,12 +507,12 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
             <div className="relative min-w-[200px]">
               <select
                 value={selectedUserId}
-                onChange={(e) => setSelectedUserId(e.target.value)}
+                onChange={(e) => { setSelectedUserId(e.target.value); setPageNumber(1); }}
                 className="w-full pl-8 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl appearance-none font-medium text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
               >
-                <option value="all">Tất cả người tải lên ({files.length})</option>
+                <option value="all">Tất cả người tải lên</option>
                 {uniqueUploaders.map((u) => (
-                  <option key={u.id} value={u.name}>
+                  <option key={u.id} value={u.id}>
                     👤 {u.name}
                   </option>
                 ))}
@@ -575,7 +524,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
             <div className="relative">
               <select
                 value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                onChange={(e) => { setSortOrder(e.target.value as SortOrder); setPageNumber(1); }}
                 className="pl-8 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl appearance-none font-medium text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
               >
                 <option value="newest">Mới nhất trước</option>
@@ -602,7 +551,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
             return (
               <button
                 key={cat.id}
-                onClick={() => setActiveCategory(cat.id as FileCategory)}
+                onClick={() => { setActiveCategory(cat.id as FileCategory); setPageNumber(1); }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   isActive
                     ? 'bg-indigo-600 text-white shadow-2xs'
@@ -782,7 +731,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
           <div>
             Hiển thị <strong className="text-slate-900">{displayedFiles.length}</strong> tệp tin
             {totalFilesCount > displayedFiles.length && (
-              <span> (trên tổng số {totalFilesCount} tệp của phòng)</span>
+              <span> (trên {totalFilesCount} tệp phù hợp bạn có quyền quản lý)</span>
             )}
           </div>
 
@@ -806,6 +755,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
 
             <div className="flex items-center gap-1">
               <button
+                aria-label="Trang trước"
                 onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
                 disabled={pageNumber === 1 || isLoading}
                 className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"
@@ -814,6 +764,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
               </button>
               <span className="px-2 font-semibold text-slate-700">Trang {pageNumber}</span>
               <button
+                aria-label="Trang sau"
                 onClick={() => setPageNumber((p) => p + 1)}
                 disabled={!hasMore || isLoading}
                 className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"

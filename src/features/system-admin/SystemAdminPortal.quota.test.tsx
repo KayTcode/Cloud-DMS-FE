@@ -14,7 +14,7 @@ vi.mock('./api/systemAdminCommands', () => ({}));
 vi.mock('@/features/tenants/TenantPortal', () => ({ TenantPortal: () => null }));
 vi.mock('./components', () => ({ CreateTenantModal: () => null, TenantDetailsModal: (props: { onQuotaUpdated: () => Promise<void> }) => { state.refresh = props.onQuotaUpdated; return null; } }));
 vi.mock('./views', () => ({ DashboardView: () => null, AdminHubView: () => null, StorageProvidersView: () => null,
-  AuditLogsView: () => null, SettingsView: () => null, QuotaRequestsView: () => null,
+  AuditLogsView: () => null, QuotaRequestsView: () => null,
   TenantManagementView: ({ tenants }: { tenants: { id: string }[] }) => <div>{tenants.map(t => t.id).join(',')}</div> }));
 
 describe('system quota refresh', () => {

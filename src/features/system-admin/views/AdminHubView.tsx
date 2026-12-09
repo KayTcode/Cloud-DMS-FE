@@ -4,7 +4,6 @@ import {
   LayoutGrid, 
   HardDrive, 
   FileText, 
-  Settings, 
   Plus, 
   ArrowRight, 
   Sparkles,
@@ -90,16 +89,6 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
       iconColor: 'text-rose-600',
       badge: 'Bảo mật',
       actionText: 'Xem nhật ký',
-    },
-    {
-      id: 'settings',
-      title: 'Cài đặt & Cấu hình Hệ thống',
-      description: 'Thiết lập chính sách bảo mật 2FA, đồng bộ sao lưu và cấu hình tham số vận hành chung.',
-      icon: Settings,
-      iconBg: 'bg-purple-50 text-purple-600',
-      iconColor: 'text-purple-600',
-      badge: 'Hệ thống',
-      actionText: 'Mở cài đặt',
     },
   ];
 

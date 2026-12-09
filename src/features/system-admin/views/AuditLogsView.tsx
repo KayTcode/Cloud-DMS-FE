@@ -37,7 +37,6 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
   onRefresh,
 }) => {
   const [filterQuery, setFilterQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'SUCCESS' | 'WARNING'>('All');
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 15;
@@ -51,14 +50,9 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
         l.details.toLowerCase().includes(filterQuery.toLowerCase()) ||
         l.ipAddress?.toLowerCase().includes(filterQuery.toLowerCase());
 
-      const matchesStatus =
-        statusFilter === 'All' ||
-        (statusFilter === 'SUCCESS' && l.status === 'SUCCESS') ||
-        (statusFilter === 'WARNING' && l.status !== 'SUCCESS');
-
-      return matchesSearch && matchesStatus;
+      return matchesSearch;
     });
-  }, [logs, filterQuery, statusFilter]);
+  }, [logs, filterQuery]);
 
   const totalPages = Math.ceil(filtered.length / pageSize) || 1;
   const pagedLogs = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -171,33 +165,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 self-end sm:self-auto">
-          <span className="text-[11px] font-medium text-slate-400 mr-1 hidden sm:inline">Trạng thái:</span>
-          {(['All', 'SUCCESS', 'WARNING'] as const).map((s) => {
-            const labels = {
-              All: 'Tất cả',
-              SUCCESS: 'Thành công',
-              WARNING: 'Cảnh báo / Lỗi',
-            };
-            const isActive = statusFilter === s;
-            return (
-              <button
-                key={s}
-                onClick={() => {
-                  setStatusFilter(s);
-                  setPage(1);
-                }}
-                className={`px-3 py-1.5 text-xs rounded-full font-medium transition-colors cursor-pointer border ${
-                  isActive
-                    ? 'bg-blue-50 text-blue-700 border-blue-200 font-semibold'
-                    : 'bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50'
-                }`}
-              >
-                {labels[s]}
-              </button>
-            );
-          })}
-        </div>
+
       </div>
 
       {/* 4. Main Audit Logs Table */}
@@ -210,7 +178,6 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
                 <th className="py-3 px-4 font-semibold">Thời gian</th>
                 <th className="py-3 px-4 font-semibold">Hành động</th>
                 <th className="py-3 px-4 font-semibold">Người thực hiện</th>
-                <th className="py-3 px-4 font-semibold">Địa chỉ IP</th>
                 <th className="py-3 px-4 font-semibold">Trạng thái</th>
                 <th className="py-3 px-4 font-semibold">Chi tiết sự kiện</th>
               </tr>
@@ -218,7 +185,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
             <tbody className="divide-y divide-slate-100 text-xs">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-20 text-center text-slate-400">
+                  <td colSpan={6} className="py-20 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
                       <span className="text-xs text-slate-500 font-medium">Đang tải nhật ký kiểm toán hệ thống...</span>
@@ -227,7 +194,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-rose-500">
+                  <td colSpan={6} className="py-16 text-center text-rose-500">
                     <AlertCircle className="w-8 h-8 text-rose-400 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-rose-700">Tải dữ liệu thất bại</p>
                     <p className="text-xs mt-1 text-slate-500">{error}</p>
@@ -244,11 +211,11 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
                 </tr>
               ) : pagedLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                  <td colSpan={6} className="py-16 text-center text-slate-400">
                     <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-medium text-slate-600">Không có nhật ký nào</p>
                     <p className="text-xs mt-1 text-slate-400">
-                      {filterQuery || statusFilter !== 'All'
+                      {filterQuery
                         ? 'Không tìm thấy nhật ký phù hợp với bộ lọc hiện tại.'
                         : 'Hệ thống chưa ghi nhận sự kiện kiểm toán nào.'}
                     </p>
@@ -273,9 +240,6 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({
                     </td>
                     <td className="py-3.5 px-4 text-blue-600 font-mono font-medium">
                       {log.actor}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-500 text-[11px]">
-                      {log.ipAddress}
                     </td>
                     <td className="py-3.5 px-4">
                       {renderStatusBadge(log.status)}

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { getOrganizationInformation, saveOrganizationInformation, OrganizationInformation, OrganizationKind } from './profileApi';
+import { Building2, Loader2, Save } from 'lucide-react';
+import { profileButton, profileCard, profileInput, profileLabel } from './profileStyles';
 
 export function OrganizationInformationForm({ kind, onSaved }: { kind: OrganizationKind; onSaved?: () => Promise<void> }) {
   const { updateUser } = useAuth();
@@ -31,18 +33,25 @@ export function OrganizationInformationForm({ kind, onSaved }: { kind: Organizat
     } catch (e) { setError(e instanceof Error ? e.message : 'Không thể lưu thông tin.'); }
     finally { busy.current = false; setSaving(false); }
   };
-  return <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-    <h3 className="text-base font-bold">{kind === 'tenant' ? 'Thông tin doanh nghiệp' : 'Thông tin phòng ban'}</h3>
-    {error && <p role="alert" className="text-red-600">{error}</p>}
-    {message && <p role="status" className="text-emerald-700">{message}</p>}
-    {loading ? <p>Đang tải thông tin...</p> : !value ? <button onClick={load}>Thử lại</button> :
-      <form onSubmit={save} className="space-y-4">
-        <label className="block text-sm">Mã định danh<input className="block w-full border rounded-lg p-2 bg-slate-100" value={value.code} readOnly /></label>
-        <fieldset disabled={saving} className="space-y-4">
-          <label className="block text-sm">Tên<input className="block w-full border rounded-lg p-2" required maxLength={200} value={value.name} onChange={e => { setMessage(''); setValue({ ...value, name: e.target.value }); }} /></label>
-          <label className="block text-sm">Mô tả<textarea className="block w-full border rounded-lg p-2" maxLength={500} value={value.description ?? ''} onChange={e => { setMessage(''); setValue({ ...value, description: e.target.value || null }); }} /></label>
+  return <section className={profileCard}>
+    <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3.5">
+      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Building2 className="h-4 w-4" /></div>
+      <h3 className="text-sm font-bold text-slate-900">{kind === 'tenant' ? 'Thông tin doanh nghiệp' : 'Thông tin phòng ban'}</h3>
+    </div>
+    <div className="space-y-3.5 p-4">
+    {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+    {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{message}</p>}
+    {loading ? <p className="text-xs text-slate-500">Đang tải thông tin...</p> : !value ? <button onClick={load} className={profileButton}>Thử lại</button> :
+      <form onSubmit={save} className="space-y-3.5">
+        <label className={`${profileLabel} max-w-xs`}>Mã định danh<input className={`${profileInput} bg-slate-50 text-slate-500`} value={value.code} readOnly /></label>
+        <fieldset disabled={saving} className="max-w-2xl space-y-3">
+          <label className={profileLabel}>Tên<input className={profileInput} required maxLength={200} value={value.name} onChange={e => { setMessage(''); setValue({ ...value, name: e.target.value }); }} /></label>
+          <label className={profileLabel}>Mô tả<textarea rows={3} className={`${profileInput} h-auto min-h-20 resize-y py-2`} maxLength={500} value={value.description ?? ''} onChange={e => { setMessage(''); setValue({ ...value, description: e.target.value || null }); }} /></label>
         </fieldset>
-        <button type="submit" disabled={saving} className="px-5 py-2 rounded-lg bg-blue-600 text-white disabled:opacity-50">{saving ? 'Đang lưu...' : 'Lưu thông tin'}</button>
+        <div className="border-t border-slate-100 pt-3"><button type="submit" disabled={saving} className={profileButton}>
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          {saving ? 'Đang lưu...' : 'Lưu thông tin'}</button></div>
       </form>}
+    </div>
   </section>;
 }
