@@ -151,7 +151,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
 
     const handleAuthMessage = async (event: MessageEvent) => {
       if (event.data?.type === 'ONEDRIVE_AUTH_CODE' && event.data.code) {
-        if (event.data.state && msStateRef.current && event.data.state !== msStateRef.current) {
+        if (!event.data.state || !msStateRef.current || event.data.state !== msStateRef.current) {
           setTestResult({ success: false, message: 'Phiên đăng nhập Microsoft không hợp lệ (state không khớp).' });
           return;
         }
@@ -201,6 +201,8 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
             message: err?.response?.data?.message || err?.message || 'Lỗi khi gửi mã xác thực lên máy chủ.',
           });
         } finally {
+          msPkceVerifierRef.current = null;
+          msStateRef.current = null;
           setIsExchangingCode(false);
           setIsTesting(false);
         }
