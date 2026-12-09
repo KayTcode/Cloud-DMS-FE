@@ -47,8 +47,8 @@ let mockTenant = {
   ],
 };
 
-vi.mock('@/context/TenantContext', () => ({
-  useTenantContext: () => ({
+vi.mock('@/features/tenants/context/TenantAdminContext', () => ({
+  useTenantAdminContext: () => ({
     tenant: mockTenant,
     handleAllocateDepartmentQuota: mockHandleAllocate,
   }),
