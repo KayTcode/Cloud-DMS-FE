@@ -11,6 +11,7 @@ interface OneDriveConnectSectionProps {
 
 export const OneDriveConnectSection: React.FC<OneDriveConnectSectionProps> = ({ providerName, onSuccess, reconnect }) => {
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [clientId, setClientId] = useState<string | null>(null);
   const [isExchanging, setIsExchanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,8 +21,14 @@ export const OneDriveConnectSection: React.FC<OneDriveConnectSectionProps> = ({ 
 
   useEffect(() => {
     getOneDriveOAuthConfigApi()
-      .then((cfg) => setConfigured(!!cfg?.configured))
-      .catch(() => setConfigured(false));
+      .then((cfg) => {
+        setConfigured(!!cfg?.configured && !!cfg?.clientId);
+        setClientId(cfg?.clientId || null);
+      })
+      .catch(() => {
+        setConfigured(false);
+        setClientId(null);
+      });
   }, []);
 
   useEffect(() => {
@@ -70,6 +77,8 @@ export const OneDriveConnectSection: React.FC<OneDriveConnectSectionProps> = ({ 
   }, [providerName, reconnect, onSuccess]);
 
   const handleLogin = async () => {
+    if (!clientId) return;
+
     const { verifier, challenge } = await createPkcePair();
     const state = randomState();
     verifierRef.current = verifier;
@@ -77,7 +86,7 @@ export const OneDriveConnectSection: React.FC<OneDriveConnectSectionProps> = ({ 
 
     const redirectUri = window.location.origin + '/oauth/onedrive/callback';
     const authUrl = `https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?client_id=${encodeURIComponent(
-      'ab0480c3-e7aa-4c38-9b84-0591470ead08',
+      clientId,
     )}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&response_mode=query&scope=${encodeURIComponent(
       'offline_access Files.ReadWrite User.Read',
     )}&prompt=consent&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&state=${encodeURIComponent(state)}`;

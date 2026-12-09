@@ -44,7 +44,7 @@ describe('OneDriveConnectSection', () => {
   });
 
   it('Login_Click_Opens_Consumers_Authorize_Url_With_State_And_Code_Challenge', async () => {
-    vi.mocked(getOneDriveOAuthConfigApi).mockResolvedValue({ configured: true, clientId: 'x', secretExpiresOn: null });
+    vi.mocked(getOneDriveOAuthConfigApi).mockResolvedValue({ configured: true, clientId: 'server-configured-client-id', secretExpiresOn: null });
     const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as any);
     render(<OneDriveConnectSection onSuccess={vi.fn()} />);
 
@@ -59,6 +59,16 @@ describe('OneDriveConnectSection', () => {
     expect(url).toContain('state=fixed-state-1234567890123456789012');
     expect(url).toContain('code_challenge=fixed-challenge');
     expect(url).not.toContain('client_secret');
+    expect(url).toContain('client_id=server-configured-client-id');
+    expect(url).not.toContain('ab0480c3-e7aa-4c38-9b84-0591470ead08');
+  });
+
+  it('Shows_Not_Configured_When_Server_Configured_True_But_ClientId_Missing', async () => {
+    vi.mocked(getOneDriveOAuthConfigApi).mockResolvedValue({ configured: true, clientId: null, secretExpiresOn: null });
+    render(<OneDriveConnectSection onSuccess={vi.fn()} />);
+
+    expect(await screen.findByText(/chưa cấu hình Microsoft OAuth/)).toBeInTheDocument();
+    expect(screen.queryByText('Đăng nhập Microsoft')).not.toBeInTheDocument();
   });
 
   it('Ignores_Message_When_State_Mismatch_And_Does_Not_Call_Exchange', async () => {
