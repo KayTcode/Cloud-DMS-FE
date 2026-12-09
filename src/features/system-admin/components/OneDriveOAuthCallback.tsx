@@ -8,6 +8,7 @@ export const OneDriveOAuthCallback: React.FC = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
+    const state = params.get('state');
     const error = params.get('error');
     const errorDescription = params.get('error_description');
 
@@ -15,7 +16,7 @@ export const OneDriveOAuthCallback: React.FC = () => {
       setStatus('error');
       setMessage(errorDescription || error || 'Người dùng đã từ chối hoặc hủy quá trình đăng nhập.');
       if (window.opener) {
-        window.opener.postMessage({ type: 'ONEDRIVE_AUTH_ERROR', error: errorDescription || error }, '*');
+        window.opener.postMessage({ type: 'ONEDRIVE_AUTH_ERROR', error: errorDescription || error }, window.location.origin);
       }
       return;
     }
@@ -24,7 +25,7 @@ export const OneDriveOAuthCallback: React.FC = () => {
       setStatus('success');
       setMessage('Xác thực thành công! Cửa sổ này sẽ tự động đóng...');
       if (window.opener) {
-        window.opener.postMessage({ type: 'ONEDRIVE_AUTH_CODE', code }, '*');
+        window.opener.postMessage({ type: 'ONEDRIVE_AUTH_CODE', code, state }, window.location.origin);
         setTimeout(() => {
           window.close();
         }, 800);

@@ -169,12 +169,34 @@ export const allocateTenantStorageQuotaApi = async (
  * 11. Exchange Microsoft OAuth Authorization Code for Tokens and test Quota
  */
 export const exchangeOneDriveCodeApi = async (payload: {
-  clientId: string;
-  clientSecret: string;
   code: string;
   redirectUri: string;
-}): Promise<any> => {
+  codeVerifier: string;
+  providerName?: string;
+  reconnectProviderId?: string;
+}): Promise<{
+  success: boolean;
+  message: string;
+  totalCapacityBytes: number;
+  usedCapacityBytes: number;
+  availableCapacityBytes: number;
+  latencyMs: number;
+  accountEmail?: string;
+  providerId?: string;
+}> => {
   const response: any = await axiosClient.post('/admin/storage-providers/onedrive/exchange-code', payload);
+  return response?.value || response?.data || response;
+};
+
+/**
+ * 11a. Get server-configured Microsoft OAuth Client ID (if any)
+ */
+export const getOneDriveOAuthConfigApi = async (): Promise<{
+  configured: boolean;
+  clientId: string | null;
+  secretExpiresOn: string | null;
+}> => {
+  const response: any = await axiosClient.get('/admin/storage-providers/onedrive/oauth-config');
   return response?.value || response?.data || response;
 };
 

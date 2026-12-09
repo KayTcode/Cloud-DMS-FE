@@ -7,6 +7,7 @@ import {
   getGoogleDriveOAuthConfigApi,
   exchangeGoogleDriveCodeApi,
 } from '../api/systemAdminCommands';
+import { createPkcePair, randomState } from '../utils/oauthPkce';
 import { buildS3ConfigJson, estimateMonthlyCostUsd, isPathStyleMismatchError, validateS3Form, type S3FormInput } from './s3Config';
 
 interface ConnectProviderModalProps {
@@ -47,6 +48,8 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
   const [msRefreshToken, setMsRefreshToken] = useState('');
   const [msUserEmail, setMsUserEmail] = useState('');
   const [isExchangingCode, setIsExchangingCode] = useState(false);
+  const msPkceVerifierRef = useRef<string | null>(null);
+  const msStateRef = useRef<string | null>(null);
 
   // Status state
   const [isTesting, setIsTesting] = useState(false);
@@ -148,21 +151,13 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
 
     const handleAuthMessage = async (event: MessageEvent) => {
       if (event.data?.type === 'ONEDRIVE_AUTH_CODE' && event.data.code) {
+        if (event.data.state && msStateRef.current && event.data.state !== msStateRef.current) {
+          setTestResult({ success: false, message: 'Phiên đăng nhập Microsoft không hợp lệ (state không khớp).' });
+          return;
+        }
         const code = event.data.code;
         const redirectUri = window.location.origin + '/oauth/onedrive/callback';
-
-        let effectiveClientId = msClientId.trim();
-        let effectiveClientSecret = msClientSecret.trim();
-
-        if ((!effectiveClientId || !effectiveClientSecret) && oneDriveJson.trim()) {
-          try {
-            const parsed = JSON.parse(oneDriveJson);
-            effectiveClientId = effectiveClientId || parsed.client_id || parsed.clientId || '';
-            effectiveClientSecret = effectiveClientSecret || parsed.client_secret || parsed.clientSecret || '';
-          } catch {
-            // ignore
-          }
-        }
+        const codeVerifier = msPkceVerifierRef.current || '';
 
         setIsExchangingCode(true);
         setIsTesting(true);
@@ -170,15 +165,13 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
 
         try {
           const res = await exchangeOneDriveCodeApi({
-            clientId: effectiveClientId,
-            clientSecret: effectiveClientSecret,
             code,
             redirectUri,
+            codeVerifier,
+            providerName: name.trim() || undefined,
           });
 
           if (res.success) {
-            if (res.refreshToken) setMsRefreshToken(res.refreshToken);
-            if (res.configJson) setOneDriveJson(res.configJson);
             setMsTenantId('common');
             if (name === 'Google Drive Primary' || !name.trim()) {
               setName('Microsoft OneDrive');
@@ -221,7 +214,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
 
     window.addEventListener('message', handleAuthMessage);
     return () => window.removeEventListener('message', handleAuthMessage);
-  }, [isOpen, msClientId, msClientSecret, oneDriveJson, name]);
+  }, [isOpen, name]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -334,15 +327,13 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     }
   };
 
-  const handleMicrosoftLogin = () => {
+  const handleMicrosoftLogin = async () => {
     let effectiveClientId = msClientId.trim();
-    let effectiveClientSecret = msClientSecret.trim();
 
-    if ((!effectiveClientId || !effectiveClientSecret) && oneDriveJson.trim()) {
+    if (!effectiveClientId && oneDriveJson.trim()) {
       try {
         const parsed = JSON.parse(oneDriveJson);
         effectiveClientId = effectiveClientId || parsed.client_id || parsed.clientId || '';
-        effectiveClientSecret = effectiveClientSecret || parsed.client_secret || parsed.clientSecret || '';
       } catch {
         // ignore
       }
@@ -356,20 +347,17 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
       return;
     }
 
-    if (!effectiveClientSecret) {
-      setTestResult({
-        success: false,
-        message: 'Vui lòng nhập Client Secret (tạo trong Azure Entra ID > Certificates & secrets) trước khi bấm Đăng nhập Microsoft.',
-      });
-      return;
-    }
+    const { verifier, challenge } = await createPkcePair();
+    const state = randomState();
+    msPkceVerifierRef.current = verifier;
+    msStateRef.current = state;
 
     const redirectUri = window.location.origin + '/oauth/onedrive/callback';
     const authUrl = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=${encodeURIComponent(
       effectiveClientId,
     )}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&response_mode=query&scope=${encodeURIComponent(
       'offline_access Files.ReadWrite User.Read',
-    )}&prompt=consent`;
+    )}&prompt=consent&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&state=${encodeURIComponent(state)}`;
 
     const width = 600;
     const height = 700;
