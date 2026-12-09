@@ -53,6 +53,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     loadMoreNotifications,
     markNotificationRead,
     markAllNotificationsRead,
+    deleteNotification,
     isImpersonating,       // Cờ hiển thị banner vàng "Đang đăng nhập ẩn danh"
     handleExitImpersonate, // Nút Thoát trong banner vàng
     toasts,                // ToastContainer — danh sách pop-up nổi
@@ -193,7 +194,13 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          onOpenNotifications={() => { setIsNotificationOpen(true); refreshNotifications(); }}
+          onOpenNotifications={() => {
+            setIsNotificationOpen(true);
+            refreshNotifications().then(() => {
+              // Tự đánh dấu tất cả đã đọc sau 2 giây (người dùng kịp thấy badge unread)
+              setTimeout(() => markAllNotificationsRead(), 2000);
+            });
+          }}
           notificationCount={notificationCount}
         />
 
@@ -212,6 +219,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         hasMore={notificationsHasMore}
         onLoadMore={loadMoreNotifications}
         onItemClick={markNotificationRead}
+        onDeleteItem={deleteNotification}
         onNavigate={(notif) => {
           if (navigateFromNotification(notif)) {
             setIsNotificationOpen(false);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { UploadCloud, X, Folder, FileText } from 'lucide-react';
-import { formatBytes } from '@/features/user/api/driveApi';
+import { formatBytes } from '@/features/drive/api/driveApi';
 import { DEFAULT_RETENTION_DAYS, RetentionSelector } from './RetentionSelector';
 
 export interface UploadRetentionConfirmModalProps {

@@ -1,4 +1,4 @@
-import { driveApi } from '@/features/user/api/driveApi';
+import { driveApi } from '@/features/drive/api/driveApi';
 import apiClient from '@/api/axiosClient';
 import { API_ENDPOINTS } from '@/api/endpoints';
 import { CloudDirectUploader, DirectUploadProgress } from '@/services/upload/CloudDirectUploader';

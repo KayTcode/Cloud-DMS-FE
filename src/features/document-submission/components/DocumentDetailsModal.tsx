@@ -19,9 +19,9 @@ import {
   History,
 } from 'lucide-react';
 import { documentApi } from '../api/documentApi';
-import { driveApi, formatBytes, FileShareRecipient, detectFileType } from '@/features/user/api/driveApi';
-import { DriveItem } from '@/features/user/types';
-import { ShareModal } from '@/features/user/components/ShareModal';
+import { driveApi, formatBytes, FileShareRecipient, detectFileType } from '@/features/drive/api/driveApi';
+import { DriveItem } from '@/features/drive/types';
+import { ShareModal } from '@/features/drive/components/ShareModal';
 import { DocumentDetailsDto, DocumentMetadataDto } from '../types/document.types';
 
 interface DocumentDetailsModalProps {

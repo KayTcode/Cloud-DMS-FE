@@ -22,10 +22,10 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
   }
 
   const [allocations, setAllocations] = useState<ProviderAllocation[]>([]);
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [role, setRole] = useState('Department Administrator');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -54,8 +54,8 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
     e.preventDefault();
     setErrorMessage(null);
 
-    const trimmedName = fullName.trim();
-    if (!trimmedName) { setErrorMessage('Vui lòng nhập họ và tên nhân sự.'); return; }
+    if (!lastName.trim()) { setErrorMessage('Vui lòng nhập họ & tên đệm.'); return; }
+    if (!firstName.trim()) { setErrorMessage('Vui lòng nhập tên nhân sự.'); return; }
     if (!email.trim()) { setErrorMessage('Vui lòng nhập địa chỉ email.'); return; }
 
     if (overQuotaProviders.length > 0) {
@@ -67,18 +67,14 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
       return;
     }
 
-    const nameParts = trimmedName.split(' ');
-    const firstName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0];
-    const lastName = nameParts.length > 1 ? nameParts[0] : 'Member';
-
     const [primary, ...additional] = allocations;
 
     setIsSubmitting(true);
     try {
       const success = await handleCreateDepartmentAdmin({
         email: email.trim(),
-        firstName,
-        lastName,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         phoneNumber: phoneNumber.trim() || undefined,
         storageProviderId: primary?.providerId || undefined,
         storageQuotaBytes: primary ? unitToBytes(primary.quotaValue, primary.quotaUnit) || undefined : undefined,
@@ -153,17 +149,32 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
               </div>
             </div>
 
-            {/* Full Name */}
+            {/* Last Name */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Họ và tên nhân sự <span className="text-rose-500">*</span>
+                Họ & Tên đệm <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="VD: Nguyễn Văn An"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Nhập họ & tên đệm..."
+                className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              />
+            </div>
+
+            {/* First Name */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Tên <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="Nhập tên..."
                 className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               />
             </div>
@@ -178,7 +189,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nguyen.van.an@acme.com"
+                placeholder="Nhập email doanh nghiệp..."
                 className="w-full text-xs font-mono border border-slate-200 rounded-lg px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               />
             </div>
@@ -192,24 +203,11 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                 type="tel"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="0912 345 678"
+                placeholder="Nhập số điện thoại..."
                 className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               />
             </div>
 
-            {/* Job Title / Role */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Chức danh công việc (Job Title)
-              </label>
-              <input
-                type="text"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                placeholder="VD: Head of Engineering, HR Manager..."
-                className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-              />
-            </div>
 
             {/* Storage Quota & Provider Source */}
             <div className="space-y-3 md:col-span-2 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80">

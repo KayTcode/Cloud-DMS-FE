@@ -6,7 +6,7 @@ import { DriveView } from '../views/DriveView';
 import { DepartmentFilesView } from '@/features/department-admin/views/DepartmentFilesView';
 import { folderApi } from '../api/folderApi';
 import { driveApi } from '../api/driveApi';
-import { INITIAL_USER } from '../data/mockData';
+import { INITIAL_USER } from '@/features/user/data/mockData';
 import type { FolderDto } from '../types/folder.types';
 
 vi.mock('@/features/document-submission', () => ({ useDocumentModals: () => ({}),

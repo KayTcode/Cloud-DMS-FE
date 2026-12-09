@@ -11,9 +11,9 @@ import {
   ArrowLeft,
   Search,
 } from 'lucide-react';
-import { driveApi, ArchiveMember } from '@/features/user/api/driveApi';
-import { folderApi } from '@/features/user/api/folderApi';
-import { DriveItem } from '@/features/user/types';
+import { driveApi, ArchiveMember } from '@/features/drive/api/driveApi';
+import { folderApi } from '@/features/drive/api/folderApi';
+import { DriveItem } from '@/features/drive/types';
 import { mapDriveChildrenToItems } from '@/features/department-admin/views/departmentDriveItems';
 import { useAuth } from '@/context/AuthContext';
 import { AiNotebookSourceInput } from '../types/aiChat.types';

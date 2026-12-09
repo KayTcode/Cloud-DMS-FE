@@ -13,25 +13,13 @@ vi.mock('@/features/document-submission', () => ({
 }));
 
 import { DriveView } from './DriveView';
-import type { DriveItem, UserProfile } from '../types';
+import type { DriveCurrentUser, DriveItem } from '../types';
 import type { FolderDto } from '../types/folder.types';
 
-const user: UserProfile = {
+const user: DriveCurrentUser = {
   id: 'u1',
   fullName: 'Người Dùng',
   email: 'u1@test.com',
-  jobTitle: '',
-  department: '',
-  role: 'Employee',
-  phone: '',
-  location: '',
-  timezone: '',
-  avatarUrl: '',
-  storageQuotaGB: 10,
-  storageUsedGB: 1,
-  twoFactorEnabled: false,
-  joinedDate: '',
-  lastLogin: '',
 };
 
 const mockFiles: DriveItem[] = [

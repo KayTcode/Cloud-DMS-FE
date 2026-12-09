@@ -5,13 +5,15 @@ import { DriveNewMenu } from './components/DriveNewMenu';
 import { useDriveBatchUpload } from './hooks/useDriveBatchUpload';
 
 const mockUploadFiles = vi.fn();
+const mockCheckFileConflicts = vi.fn();
 const mockRegisterRegularUpload = vi.fn();
 const mockEnqueueLarge = vi.fn();
 
-vi.mock('@/features/user/api/driveApi', () => ({
+vi.mock('@/features/drive/api/driveApi', () => ({
   driveApi: {
     uploadFiles: (...args: any[]) => mockUploadFiles(...args),
     createFolder: vi.fn().mockResolvedValue({ id: 'folder-1' }),
+    checkFileConflicts: (...args: any[]) => mockCheckFileConflicts(...args),
   },
 }));
 
@@ -70,6 +72,7 @@ describe('DriveNewMenu', () => {
 describe('useDriveBatchUpload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCheckFileConflicts.mockResolvedValue([]);
     mockRegisterRegularUpload.mockReturnValue({
       id: 'reg-1',
       onProgress: vi.fn(),
@@ -125,5 +128,87 @@ describe('useDriveBatchUpload', () => {
     });
     expect(onNotify).not.toHaveBeenCalledWith('success', expect.anything());
     expect(onRefreshAfterSuccess).not.toHaveBeenCalled();
+  });
+
+  it('calls backend checkFileConflicts and opens conflict modal when duplicate exists', async () => {
+    mockCheckFileConflicts.mockResolvedValue([
+      {
+        originalFileName: 'debug.txt',
+        existingFileId: 'existing-123',
+        existingFileName: 'debug.txt',
+        sizeBytes: 100,
+        updatedAt: '2026-12-08T00:00:00Z',
+        documentVersion: 1,
+        suggestedKeepBothName: 'debug (1).txt',
+      },
+    ]);
+    mockUploadFiles.mockResolvedValue({ uploaded: [{ id: 'existing-123' }], allSucceeded: true });
+
+    const onNotify = vi.fn();
+    const onRefreshAfterSuccess = vi.fn().mockResolvedValue(undefined);
+
+    const Harness: React.FC = () => {
+      const { handleUploadFiles, conflictModalProps, retentionModalProps } = useDriveBatchUpload({
+        targetFolderId: 'folder-abc',
+        targetLabel: 'Kho cá nhân',
+        drive: 'personal',
+        onRefreshAfterSuccess,
+        onNotify,
+      });
+
+      return (
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              const file = new File(['hello'], 'debug.txt', { type: 'text/plain' });
+              void handleUploadFiles([file]);
+            }}
+          >
+            TriggerUpload
+          </button>
+          {conflictModalProps.isOpen && (
+            <div>
+              <span>Conflict:{conflictModalProps.conflictingItem?.existingItem.name}</span>
+              <button type="button" onClick={() => conflictModalProps.onResolve('replace', false)}>
+                ResolveReplace
+              </button>
+            </div>
+          )}
+          {retentionModalProps.isOpen && (
+            <button type="button" onClick={() => retentionModalProps.onConfirm(30, false)}>
+              ConfirmRetention
+            </button>
+          )}
+        </div>
+      );
+    };
+
+    render(<Harness />);
+    fireEvent.click(screen.getByText('TriggerUpload'));
+
+    expect(await screen.findByText('Conflict:debug.txt')).toBeInTheDocument();
+    expect(mockCheckFileConflicts).toHaveBeenCalledWith({
+      drive: 'personal',
+      departmentId: null,
+      folderId: 'folder-abc',
+      fileNames: ['debug.txt'],
+    });
+
+    fireEvent.click(screen.getByText('ResolveReplace'));
+    fireEvent.click(await screen.findByText('ConfirmRetention'));
+
+    await waitFor(() => {
+      expect(mockUploadFiles).toHaveBeenCalledWith(
+        expect.any(Array),
+        'folder-abc',
+        [],
+        expect.any(Function),
+        'existing-123',
+        'personal',
+        undefined,
+        undefined
+      );
+    });
   });
 });

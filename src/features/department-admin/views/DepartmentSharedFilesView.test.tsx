@@ -1,15 +1,15 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { SharedFileItem } from '@/features/user/types';
+import type { SharedFileItem } from '@/features/drive/types';
 
-vi.mock('@/features/user/api/driveApi', () => ({ driveApi: {
+vi.mock('@/features/drive/api/driveApi', () => ({ driveApi: {
   getSharedFiles: vi.fn(), getSharedChildren: vi.fn(), downloadFile: vi.fn(),
   getArchiveTree: vi.fn(), downloadArchiveMember: vi.fn(),
 } }));
 vi.mock('@/features/document-submission', () => ({ DocumentDetailsModal: () => null }));
 
-import { driveApi } from '@/features/user/api/driveApi';
+import { driveApi } from '@/features/drive/api/driveApi';
 import { DepartmentSharedFilesView } from './DepartmentSharedFilesView';
 
 const shared = (overrides: Partial<SharedFileItem> = {}): SharedFileItem => ({

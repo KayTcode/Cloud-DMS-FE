@@ -26,6 +26,7 @@ interface NotificationDrawerProps {
   hasMore: boolean;
   onLoadMore: () => void;
   onItemClick: (id: string) => void;
+  onDeleteItem: (id: string) => void;
   onNavigate?: (notif: NotificationDto) => void;
   onMarkAllRead: () => void;
 }
@@ -138,6 +139,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   hasMore,
   onLoadMore,
   onItemClick,
+  onDeleteItem,
   onNavigate,
   onMarkAllRead,
 }) => {
@@ -270,7 +272,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   if (!n.isRead) onItemClick(n.id);
                   onNavigate?.(n);
                 }}
-                className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                className={`group p-3.5 rounded-2xl border transition-all cursor-pointer ${
                   n.isRead
                     ? 'border-slate-200/80 bg-white hover:bg-slate-50/80 text-slate-600'
                     : 'border-blue-200/90 bg-blue-50/30 hover:bg-blue-50/60 text-slate-900 shadow-2xs ring-1 ring-blue-100/50'
@@ -281,9 +283,18 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="text-xs font-bold text-slate-900 truncate">{n.title}</div>
-                      {!n.isRead && (
-                        <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0 ring-2 ring-blue-100 animate-pulse" />
-                      )}
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!n.isRead && (
+                          <span className="w-2 h-2 rounded-full bg-blue-600 ring-2 ring-blue-100 animate-pulse" />
+                        )}
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onDeleteItem(n.id); }}
+                          className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-all cursor-pointer"
+                          title="Xoá thông báo"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                     <div className="text-[11px] text-slate-600 mt-1 whitespace-pre-line break-words leading-relaxed">
                       {n.content}

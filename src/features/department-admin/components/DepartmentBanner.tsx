@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, UserPlus } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { DepartmentInfo } from '../types';
 
 interface DepartmentBannerProps {
@@ -9,9 +9,9 @@ interface DepartmentBannerProps {
   onNavigateToHub?: () => void;
 }
 
+
 export const DepartmentBanner: React.FC<DepartmentBannerProps> = ({
   department,
-  onOpenAddMember,
   onNavigateToHub,
 }) => {
   const initial = department.name ? department.name.charAt(0).toUpperCase() : 'P';
@@ -46,18 +46,6 @@ export const DepartmentBanner: React.FC<DepartmentBannerProps> = ({
         </div>
       </div>
 
-      {/* Right: Quick Action Button */}
-      {onOpenAddMember && (
-        <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
-          <button
-            onClick={onOpenAddMember}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs hover:shadow-sm cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Mời nhân viên</span>
-          </button>
-        </div>
-      )}
     </div>
   );
 };

@@ -80,6 +80,9 @@ export interface UploadDocumentPayload {
   keywords?: string | null;
   abstract?: string | null;
   description?: string | null;
+  replaceFileId?: string | null;
+  drive?: 'personal' | 'shared';
+  departmentId?: string | null;
 }
 
 export interface UpdateDocumentMetadataPayload {

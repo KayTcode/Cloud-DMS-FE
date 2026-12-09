@@ -11,7 +11,8 @@ import {
   Ban,
   Calendar,
 } from 'lucide-react';
-import { userApi, formatBytes } from '../api/driveApi';
+import { userApi } from '../api/userApi';
+import { formatBytes } from '@/features/drive/api/driveApi';
 import { PersonalStorageQuotaDto } from '../types';
 import {
   RequestQuotaModal,

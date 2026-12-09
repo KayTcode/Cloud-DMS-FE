@@ -75,14 +75,13 @@ export interface PagedResult<T> {
 }
 
 export interface QuotaFeatureMetricsDto {
-  totalRequests: number;
-  pendingRequests: number;
-  approvedRequests: number;
-  partiallyApprovedRequests: number;
-  rejectedRequests: number;
-  cancelledRequests: number;
-  averageDecisionTimeHours: number;
-  failedFolderProvisioningCount: number;
+  pendingCount: number;
+  approvedCount: number;
+  partiallyApprovedCount: number;
+  rejectedCount: number;
+  cancelledCount: number;
+  averageProcessingTimeHours: number | null;
+  failedProvisioningAccountCount: number;
 }
 
 export interface CreateQuotaRequestPayload {

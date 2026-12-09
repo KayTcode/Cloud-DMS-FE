@@ -12,7 +12,7 @@ import {
   Loader2,
   ShieldAlert,
 } from 'lucide-react';
-import { driveApi, FileVersionDto } from '@/features/user/api/driveApi';
+import { driveApi, FileVersionDto } from '@/features/drive/api/driveApi';
 import { formatFriendlyFileSize } from '@/utils/fileNameUtils';
 
 export interface VersionHistoryModalProps {

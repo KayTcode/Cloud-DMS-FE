@@ -14,17 +14,21 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { documentApi } from '../api/documentApi';
-import { formatBytes } from '@/features/user/api/driveApi';
+import { formatBytes } from '@/features/drive/api/driveApi';
 import { DocumentSubmissionResultDto } from '../types/document.types';
 import { createTransport } from '@/services/upload/large/createTransport';
 import { LargeFileUploader } from '@/services/upload/large/LargeFileUploader';
 import type { LargeSession } from '@/services/upload/large/largeUploadApi';
 import { DEFAULT_RETENTION_DAYS, RetentionSelector } from '@/components/upload/RetentionSelector';
+import { FileConflictModal } from '@/components/upload/FileConflictModal';
+import { useFileConflictResolver } from '@/features/file-upload';
 
 interface DocumentSubmissionModalProps {
   isOpen: boolean;
   onClose: () => void;
   parentFolderId?: string | null;
+  drive?: 'personal' | 'shared';
+  departmentId?: string | null;
   onSuccess?: (result: DocumentSubmissionResultDto) => void;
 }
 
@@ -32,6 +36,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
   isOpen,
   onClose,
   parentFolderId,
+  drive = 'personal',
+  departmentId,
   onSuccess,
 }) => {
   const { user } = useAuth();
@@ -84,59 +90,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     }
   }, [isOpen, resetForm]);
 
-  const handleClose = () => {
-    if (!isSubmitting) {
-      resetForm();
-      onClose();
-    }
-  };
-
-  if (!isOpen) return null;
-
-  const handleFileChange = (file: File) => {
-    setSelectedFile(file);
-    setErrorMessage('');
-    if (!title.trim()) {
-      // Tự động gán tên tệp (bỏ phần đuôi) làm tiêu đề ban đầu nếu chưa nhập
-      const nameWithoutExt = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
-      setTitle(nameWithoutExt);
-    }
-  };
-
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === 'dragenter' || e.type === 'dragover') {
-      setDragActive(true);
-    } else if (e.type === 'dragleave') {
-      setDragActive(false);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileChange(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFile) {
-      setErrorMessage('Vui lòng chọn một tệp tài liệu để nộp.');
-      return;
-    }
-    if (!title.trim()) {
-      setErrorMessage('Vui lòng nhập tiêu đề tài liệu.');
-      return;
-    }
-    if (effectiveRetentionDays <= 0) {
-      setErrorMessage('Số ngày lưu trữ phải lớn hơn 0.');
-      return;
-    }
-
+  const executeSubmit = async (fileToSubmit: File, replaceFileId?: string) => {
     const LARGE_FILE_THRESHOLD = 50 * 1024 * 1024; // 50 MB
     setIsSubmitting(true);
     setUploadPercent(0);
@@ -145,7 +99,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     try {
       let result: DocumentSubmissionResultDto;
 
-      if (selectedFile.size > LARGE_FILE_THRESHOLD) {
+      if (fileToSubmit.size > LARGE_FILE_THRESHOLD) {
         // ── NHÁNH 2: TỆP DUNG LƯỢNG LỚN (Session-First Architecture) ──────────────
         const year = releaseYear || new Date().getFullYear();
         const month = releaseMonth || (new Date().getMonth() + 1);
@@ -156,9 +110,9 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim());
         };
 
-        const archive = await packageLargeFile(selectedFile);
+        const archive = await packageLargeFile(fileToSubmit);
         const initRes = await documentApi.initSubmission({
-          fileName: selectedFile.name.normalize('NFC'),
+          fileName: fileToSubmit.name.normalize('NFC'),
           fileSize: archive.size,
           contentType: 'application/zip',
           title: title.trim(),
@@ -170,6 +124,9 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           description: description.trim() || null,
           retentionDays: effectiveRetentionDays,
           folderId: isGuid(parentFolderId) ? parentFolderId!.trim() : null,
+          replaceFileId: replaceFileId || null,
+          drive,
+          departmentId: departmentId || null,
         });
 
         const session: LargeSession = {
@@ -230,7 +187,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
         // ── NHÁNH 1: TỆP NHỎ (Upload trực tiếp 1 bước có quét ClamAV) ──────────────
         result = await documentApi.uploadWithMetadata(
           {
-            file: selectedFile,
+            file: fileToSubmit,
             parentFolderId: parentFolderId || null,
             retentionDays: effectiveRetentionDays,
             title: title.trim(),
@@ -240,6 +197,9 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
             keywords: keywords.trim() || null,
             abstract: abstract.trim() || null,
             description: description.trim() || null,
+            replaceFileId: replaceFileId || null,
+            drive,
+            departmentId: departmentId || null,
           },
           (percent) => setUploadPercent(percent)
         );
@@ -262,7 +222,86 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     }
   };
 
+  const { inspectAndResolveConflicts, isCheckingConflicts, conflictModalProps } = useFileConflictResolver({
+    onReadyToUpload: (prepared) => {
+      const target = prepared[0];
+      if (target) {
+        void executeSubmit(target.file, target.replaceFileId);
+      }
+    },
+    onError: (err: any) => {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể kiểm tra trùng tên tệp.';
+      setErrorMessage(msg);
+    },
+  });
+
+  const handleClose = () => {
+    if (!isSubmitting && !isCheckingConflicts) {
+      resetForm();
+      onClose();
+    }
+  };
+
+  if (!isOpen) return null;
+
+  const handleFileChange = (file: File) => {
+    setSelectedFile(file);
+    setErrorMessage('');
+    if (!title.trim()) {
+      // Tự động gán tên tệp (bỏ phần đuôi) làm tiêu đề ban đầu nếu chưa nhập
+      const nameWithoutExt = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
+      setTitle(nameWithoutExt);
+    }
+  };
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true);
+    } else if (e.type === 'dragleave') {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileChange(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFile) {
+      setErrorMessage('Vui lòng chọn một tệp tài liệu để nộp.');
+      return;
+    }
+    if (!title.trim()) {
+      setErrorMessage('Vui lòng nhập tiêu đề tài liệu.');
+      return;
+    }
+    if (effectiveRetentionDays <= 0) {
+      setErrorMessage('Số ngày lưu trữ phải lớn hơn 0.');
+      return;
+    }
+
+    setErrorMessage('');
+    await inspectAndResolveConflicts([selectedFile], {
+      drive,
+      departmentId,
+      folderId: parentFolderId ?? null,
+    });
+  };
+
   return (
+    <>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in overflow-y-auto">
       <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden my-8">
         {/* Header */}
@@ -495,20 +534,20 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
             <button
               type="button"
               onClick={handleClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isCheckingConflicts}
               className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
             >
               Hủy bỏ
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !selectedFile}
+              disabled={isSubmitting || isCheckingConflicts || !selectedFile}
               className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-full shadow-md shadow-blue-500/20 transition-all cursor-pointer"
             >
-              {isSubmitting ? (
+              {isSubmitting || isCheckingConflicts ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Đang xử lý...</span>
+                  <span>{isCheckingConflicts ? 'Đang kiểm tra...' : 'Đang xử lý...'}</span>
                 </>
               ) : (
                 <>
@@ -521,6 +560,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
         </form>
       </div>
     </div>
+    <FileConflictModal {...conflictModalProps} />
+    </>
   );
 };
 

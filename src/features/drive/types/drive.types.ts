@@ -1,5 +1,11 @@
 import { DocumentMetadataDto } from '@/features/document-submission';
 
+export interface DriveCurrentUser {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
 export type FileType = 'pdf' | 'docx' | 'sheet' | 'slide' | 'image' | 'archive' | 'folder' | 'code' | 'other';
 
 export interface DriveItem {

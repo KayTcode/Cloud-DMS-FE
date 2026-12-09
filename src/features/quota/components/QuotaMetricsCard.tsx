@@ -69,7 +69,7 @@ export const QuotaMetricsCard: React.FC = () => {
                 <Clock className="w-3.5 h-3.5 text-amber-600" /> Chờ duyệt
               </span>
               <span className="text-2xl font-extrabold text-amber-900 block mt-1.5">
-                {metrics.pendingRequests}
+                {metrics.pendingCount}
               </span>
             </div>
 
@@ -78,7 +78,7 @@ export const QuotaMetricsCard: React.FC = () => {
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Đã duyệt
               </span>
               <span className="text-2xl font-extrabold text-emerald-900 block mt-1.5">
-                {metrics.approvedRequests + metrics.partiallyApprovedRequests}
+                {metrics.approvedCount + metrics.partiallyApprovedCount}
               </span>
             </div>
 
@@ -87,7 +87,7 @@ export const QuotaMetricsCard: React.FC = () => {
                 <XCircle className="w-3.5 h-3.5 text-rose-600" /> Đã từ chối
               </span>
               <span className="text-2xl font-extrabold text-rose-900 block mt-1.5">
-                {metrics.rejectedRequests}
+                {metrics.rejectedCount}
               </span>
             </div>
 
@@ -96,18 +96,18 @@ export const QuotaMetricsCard: React.FC = () => {
                 <TrendingUp className="w-3.5 h-3.5 text-blue-600" /> Thời gian duyệt
               </span>
               <span className="text-2xl font-extrabold text-blue-900 block mt-1.5">
-                {metrics.averageDecisionTimeHours > 0 ? `${metrics.averageDecisionTimeHours}h` : '—'}
+                {(metrics.averageProcessingTimeHours ?? 0) > 0 ? `${Math.round((metrics.averageProcessingTimeHours ?? 0) * 10) / 10}h` : '—'}
               </span>
             </div>
           </div>
 
           {/* Cảnh báo lỗi tạo thư mục nếu có */}
-          {metrics.failedFolderProvisioningCount > 0 && (
+          {metrics.failedProvisioningAccountCount > 0 && (
             <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-xs text-amber-900">
               <div className="flex items-center gap-2">
                 <FolderX className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
-                  Có <strong>{metrics.failedFolderProvisioningCount}</strong> tài khoản gặp sự cố khởi tạo thư mục lưu trữ (Hệ thống đang tự động thử lại ngầm).
+                  Có <strong>{metrics.failedProvisioningAccountCount}</strong> tài khoản gặp sự cố khởi tạo thư mục lưu trữ (Hệ thống đang tự động thử lại ngầm).
                 </span>
               </div>
             </div>
