@@ -20,8 +20,6 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
   availableQuotaGB,
   onAdd,
 }) => {
-  if (!isOpen) return null;
-
   const maxQuotaBytes = Math.max(0, availableQuotaGB * 1024 * 1024 * 1024);
   const defaultInitialQuota = availableQuotaGB >= 5 ? 5 : Math.max(1, Math.floor(availableQuotaGB));
 
@@ -36,11 +34,17 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      setFirstName('');
+      setLastName('');
+      setEmail('');
+      setPhoneNumber('');
       setQuotaValue(defaultInitialQuota);
       setQuotaUnit('GB');
       setErrorMessage(null);
     }
   }, [isOpen, availableQuotaGB]);
+
+  if (!isOpen) return null;
 
   const currentQuotaBytes = unitToBytes(quotaValue, quotaUnit);
 
