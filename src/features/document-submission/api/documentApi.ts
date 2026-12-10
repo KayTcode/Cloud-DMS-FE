@@ -33,6 +33,15 @@ export const documentApi = {
     if (payload.retentionDays !== undefined && payload.retentionDays !== null) {
       formData.append('retentionDays', payload.retentionDays.toString());
     }
+    if (payload.replaceFileId && isGuid(payload.replaceFileId)) {
+      formData.append('replaceFileId', payload.replaceFileId.trim());
+    }
+    if (payload.drive) {
+      formData.append('drive', payload.drive);
+    }
+    if (payload.departmentId && isGuid(payload.departmentId)) {
+      formData.append('departmentId', payload.departmentId.trim());
+    }
 
     formData.append('title', payload.title.trim());
 
@@ -101,6 +110,9 @@ export const documentApi = {
     description?: string | null;
     retentionDays?: number | null;
     folderId?: string | null;
+    replaceFileId?: string | null;
+    drive?: 'personal' | 'shared';
+    departmentId?: string | null;
   }): Promise<{
     sessionId: string;
     fileId: string;

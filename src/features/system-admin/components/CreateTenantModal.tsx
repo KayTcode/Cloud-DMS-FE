@@ -109,6 +109,11 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
       return;
     }
 
+    if (allocations.length === 0) {
+      setErrorMessage('Vui lòng chọn ít nhất một kho lưu trữ và cấp quota cho Tenant.');
+      return;
+    }
+
     if (overQuotaProviders.length > 0) {
       const names = overQuotaProviders
         .map((a) => activeProviders.find((p) => p.id === a.providerId)?.name ?? a.providerId)
@@ -181,7 +186,7 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
               required
               value={tenantName}
               onChange={(e) => setTenantName(e.target.value)}
-              placeholder="vd: Acme Corp, FPT Software"
+              placeholder="Nhập tên tổ chức..."
               className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
             />
           </div>
@@ -192,7 +197,7 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                 <HardDrive className="w-3.5 h-3.5 text-blue-600" />
                 Kho lưu trữ & Dung lượng
-                <span className="text-[10px] font-normal text-slate-500 normal-case tracking-normal">(Tùy chọn)</span>
+                <span className="text-[10px] font-semibold text-rose-500 normal-case tracking-normal">*</span>
               </h4>
               {allocations.length > 0 && (
                 <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
@@ -317,8 +322,9 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
             )}
 
             {allocations.length === 0 && activeProviders.length > 0 && (
-              <p className="text-[11px] text-slate-500 italic">
-                * Chưa chọn kho — Tenant sẽ được tạo với Quota = 0 GB. Có thể gán sau tại mục &quot;Gán Quota&quot;.
+              <p className="text-[11px] text-rose-500 font-medium flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                Bắt buộc chọn ít nhất một kho lưu trữ và cấp quota trước khi tạo Tenant.
               </p>
             )}
 
@@ -395,7 +401,7 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@tenant.com"
+                placeholder="Nhập email quản trị viên..."
                 className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
@@ -408,7 +414,7 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
                 type="tel"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="+84 987 654 321"
+                placeholder="Nhập số điện thoại..."
                 className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
@@ -450,7 +456,7 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || overQuotaProviders.length > 0}
+              disabled={isSubmitting || overQuotaProviders.length > 0 || allocations.length === 0}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-full shadow-xs hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Mail className="w-3.5 h-3.5" />

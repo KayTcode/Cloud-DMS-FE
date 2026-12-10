@@ -1,4 +1,5 @@
-import { DepartmentQuota, DriveItem, UserActivity, UserProfile } from '../types';
+import { DepartmentQuota, UserActivity, UserProfile } from '../types';
+import type { DriveItem } from '@/features/drive/types';
 
 export const INITIAL_USER: UserProfile = {
   id: 'usr-001',

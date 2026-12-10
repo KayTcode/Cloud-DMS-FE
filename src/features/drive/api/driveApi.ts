@@ -6,7 +6,6 @@ import { downloadViaLink } from '@/services/download/linkDownload';
 import {
   DriveItem,
   FileType,
-  PersonalStorageQuotaDto,
   SharedFileItem,
   SharedFileListResponse,
   SharedByMeFileItem,
@@ -75,7 +74,7 @@ export const mapFileEntryToDriveItem = (dto: any, isTrash = false): DriveItem =>
     starred: Boolean(dto.isStarred),
     trashed: isTrash || Boolean(dto.isDeleted),
     sharedWith: dto.isShared ? ['shared'] : (dto.sharedWith || []),
-    tags: [dto.contentType?.split('/')[1]?.toUpperCase() || ext?.toUpperCase() || 'FILE'],
+    tags: [],
     metadata: dto.metadata || null,
     department: dto.departmentName || '',
     authorName: dto.authorName || undefined,
@@ -311,6 +310,33 @@ export const driveApi = {
       onUploadProgress,
     });
     return { uploaded: [res?.value ?? res?.data ?? res], failed: [], allSucceeded: true };
+  },
+
+  checkFileConflicts: async (payload: {
+    drive?: 'personal' | 'shared';
+    departmentId?: string | null;
+    folderId?: string | null;
+    fileNames: string[];
+  }): Promise<Array<{
+    originalFileName: string;
+    existingFileId: string;
+    existingFileName: string;
+    sizeBytes: number;
+    updatedAt: string;
+    documentVersion: number;
+    suggestedKeepBothName: string;
+  }>> => {
+    if (!payload.fileNames || payload.fileNames.length === 0) return [];
+    const normalizedFolderId =
+      payload.folderId && !payload.folderId.startsWith('drive-') ? payload.folderId : null;
+    const res: any = await apiClient.post('/drive/check-conflicts', {
+      drive: payload.drive || 'personal',
+      departmentId: payload.departmentId || null,
+      folderId: normalizedFolderId,
+      fileNames: payload.fileNames,
+    });
+    const data = res?.value ?? res?.data ?? res;
+    return Array.isArray(data?.conflicts) ? data.conflicts : [];
   },
 
   // Upload files using Direct-to-Storage (Google Drive / OneDrive / S3 - New Method)
@@ -702,29 +728,6 @@ export interface FileShareRecipient {
   role: 'Viewer' | 'Editor';
   expiresAt?: string;
 }
-
-export const userApi = {
-  // Lấy hạn mức dung lượng lưu trữ cá nhân
-  getMyQuota: async (): Promise<PersonalStorageQuotaDto> => {
-    const res: any = await apiClient.get('/users/me/quota');
-    return res?.value ?? res?.data ?? res;
-  },
-
-  getProfile: async () => {
-    const res: any = await apiClient.get('/users/profile');
-    return res?.value ?? res?.data ?? res;
-  },
-
-  updateProfile: async (payload: any) => {
-    const res: any = await apiClient.put('/users/profile', payload);
-    return res?.value ?? res?.data ?? res;
-  },
-
-  requestQuotaIncrease: async (payload: { requestedGB: number; reason: string }) => {
-    const res: any = await apiClient.post('/users/request-quota', payload);
-    return res?.value ?? res?.data ?? res;
-  },
-};
 
 export interface ArchiveMember {
   id: string;

@@ -1,28 +1,30 @@
-import type { ShareTarget } from './components/ShareModal';
-import { ArchiveBrowser } from './components/ArchiveBrowser';
+import type { ShareTarget } from '@/features/drive/components/ShareModal';
+import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getMeApi } from '@/features/auth/api/authApi';
 import {
   DriveView,
   DriveTrashView,
-  StorageView,
-  ProfileView,
   SharedFilesView,
-  EmployeeSharedStoreView,
-} from './views';
-import { AiNotebookView } from '@/features/ai-chat/views/AiNotebookView';
-import {
-  AdjustQuotaModal,
   MoveFolderModal,
   NewFolderModal,
   ShareModal,
-} from './components';
-import { FolderDto, BreadcrumbItem } from './types/folder.types';
-import { folderApi } from './api/folderApi';
-import {
-  DepartmentQuota,
+  FolderDto,
+  BreadcrumbItem,
+  folderApi,
+  driveApi,
   DriveFilter,
   DriveItem,
+} from '@/features/drive';
+import {
+  StorageView,
+  ProfileView,
+  EmployeeSharedStoreView,
+} from './views';
+import { AiNotebookView } from '@/features/ai-chat/views/AiNotebookView';
+import { AdjustQuotaModal } from './components';
+import {
+  DepartmentQuota,
   PersonalStorageQuotaDto,
   UserActivity,
   UserProfile,
@@ -38,7 +40,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { driveApi, userApi } from './api/driveApi';
+import { userApi } from './api/userApi';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';

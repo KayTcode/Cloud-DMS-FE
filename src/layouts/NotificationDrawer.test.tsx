@@ -51,6 +51,7 @@ describe('NotificationDrawer', () => {
         hasMore={false}
         onLoadMore={vi.fn()}
         onItemClick={vi.fn()}
+        onDeleteItem={vi.fn()}
         onNavigate={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
@@ -86,6 +87,7 @@ describe('NotificationDrawer', () => {
         hasMore={false}
         onLoadMore={vi.fn()}
         onItemClick={onItemClick}
+        onDeleteItem={vi.fn()}
         onNavigate={onNavigate}
         onMarkAllRead={vi.fn()}
       />

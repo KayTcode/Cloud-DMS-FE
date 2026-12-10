@@ -7,6 +7,7 @@ import {
   Users,
   UserX,
   Clock,
+  UserPlus,
 } from 'lucide-react';
 import { DepartmentMember, DepartmentInfo } from '../types';
 import { useDepartment } from '../context/DepartmentContext';
@@ -174,6 +175,13 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
 
         {/* Bộ lọc dropdown & Nút thêm nhân viên */}
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full md:w-auto text-xs">
+          <button
+            onClick={onAddMember}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs hover:shadow-sm cursor-pointer shrink-0"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Mời nhân viên</span>
+          </button>
           <div className="flex items-center gap-1.5">
             <span className="text-slate-500 font-medium whitespace-nowrap">Nhóm:</span>
             <select

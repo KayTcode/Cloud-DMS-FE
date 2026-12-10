@@ -63,6 +63,9 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
   };
 
   const providerTypeNum = getNumericType();
+  // R5/R12: OneDrive khong duoc dan client_id/client_secret qua JSON o day — backend se tu choi.
+  // Dung nut "Kết nối lại" (ReconnectOneDriveModal) de xoay refresh token thay vi form nay.
+  const isOneDrive = providerTypeNum === 2;
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -201,104 +204,118 @@ export const EditProviderModal: React.FC<EditProviderModalProps> = ({
             />
           </div>
 
-          {/* Credentials JSON */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-semibold text-slate-700">
-                {providerTypeNum === 3 ? (
-                  <>Cấu hình S3 mới (JSON) <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span></>
-                ) : (
-                  <>Credentials JSON mới <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span></>
-                )}
-              </label>
-              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer border border-blue-200/60 transition-colors">
-                <Upload className="w-3.5 h-3.5" />
-                <span>Tải file JSON</span>
-                <input
-                  type="file"
-                  accept=".json"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </label>
+          {isOneDrive ? (
+            /* OneDrive: khong nhan client_id/client_secret qua JSON — backend se tu choi (R5/R12).
+               Chi cho doi ten o day; xoay refresh token qua nut "Kết nối lại" tren the Provider. */
+            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-800">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                OneDrive không hỗ trợ dán Credentials JSON ở đây. Để xoay refresh token hoặc đổi tài khoản,
+                hãy đóng form này và dùng nút <strong>"Kết nối lại"</strong> trên thẻ Provider.
+              </span>
             </div>
-
-            <div className="relative">
-              <textarea
-                value={configJson}
-                onChange={(e) => {
-                  setConfigJson(e.target.value);
-                  setTestResult(null);
-                }}
-                rows={7}
-                placeholder={
-                  providerTypeNum === 3
-                    ? `{\n  "endpoint": "https://s3.amazonaws.com",\n  "bucket": "my-bucket",\n  "region": "ap-southeast-1",\n  "accessKey": "AKIA...",\n  "secretKey": "xxx",\n  "forcePathStyle": false,\n  "capacityBytes": 53687091200\n}`
-                    : `{\n  "client_id": "xxx.apps.googleusercontent.com",\n  "client_secret": "GOCSPX-xxx",\n  "refresh_token": "1//04..."\n}`
-                }
-                className="w-full p-3 font-mono text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50/50"
-              />
-              <FileCode className="w-4 h-4 text-slate-400 absolute right-3 bottom-4 pointer-events-none" />
-            </div>
-            <p className="text-[11px] text-slate-400">
-              {providerTypeNum === 3
-                ? <>* Dán toàn bộ JSON cấu hình S3 mới, gồm <code>endpoint</code>, <code>bucket</code>, <code>region</code>, <code>accessKey</code>, <code>secretKey</code>, <code>forcePathStyle</code> và <code>capacityBytes</code> (đơn vị byte, bắt buộc).</>
-                : <>* Dán JSON chứa <code>refresh_token</code> mới lấy từ Google OAuth Playground hoặc toàn bộ nội dung file Service Account JSON.</>}
-            </p>
-          </div>
-
-          {/* Test Connection Button & Result */}
-          <div className="pt-1 space-y-3">
-            <button
-              type="button"
-              onClick={handleTest}
-              disabled={isTesting || !configJson.trim()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {isTesting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                  <span>
-                    {providerTypeNum === 3
-                      ? 'Đang kết nối thử đến Amazon S3...'
-                      : 'Đang kết nối thử đến Google Drive...'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Kiểm tra kết nối trước khi lưu</span>
-                </>
-              )}
-            </button>
-
-            {testResult && (
-              <div
-                className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 animate-in fade-in duration-200 ${
-                  testResult.success
-                    ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
-                    : 'bg-rose-50/80 border-rose-200 text-rose-800'
-                }`}
-              >
-                {testResult.success ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                )}
-                <div className="flex-1 space-y-1">
-                  <p className="font-semibold">{testResult.message}</p>
-                  {testResult.success && testResult.totalGB !== undefined && (
-                    <div className="flex flex-wrap gap-x-4 text-[11px] text-emerald-700 font-mono pt-1">
-                      <span>Tổng: <strong>{testResult.totalGB} GB</strong></span>
-                      <span>Đã dùng: <strong>{testResult.usedGB} GB</strong></span>
-                      <span>Khả dụng: <strong>{testResult.availableGB} GB</strong></span>
-                      <span>Độ trễ: <strong>{testResult.latencyMs}ms</strong></span>
-                    </div>
-                  )}
+          ) : (
+            <>
+              {/* Credentials JSON */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {providerTypeNum === 3 ? (
+                      <>Cấu hình S3 mới (JSON) <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span></>
+                    ) : (
+                      <>Credentials JSON mới <span className="font-normal text-slate-400">(tùy chọn — để trống nếu chỉ đổi tên)</span></>
+                    )}
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer border border-blue-200/60 transition-colors">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Tải file JSON</span>
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
+
+                <div className="relative">
+                  <textarea
+                    value={configJson}
+                    onChange={(e) => {
+                      setConfigJson(e.target.value);
+                      setTestResult(null);
+                    }}
+                    rows={7}
+                    placeholder={
+                      providerTypeNum === 3
+                        ? `{\n  "endpoint": "https://s3.amazonaws.com",\n  "bucket": "my-bucket",\n  "region": "ap-southeast-1",\n  "accessKey": "AKIA...",\n  "secretKey": "xxx",\n  "forcePathStyle": false,\n  "capacityBytes": 53687091200\n}`
+                        : `{\n  "client_id": "xxx.apps.googleusercontent.com",\n  "client_secret": "GOCSPX-xxx",\n  "refresh_token": "1//04..."\n}`
+                    }
+                    className="w-full p-3 font-mono text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50/50"
+                  />
+                  <FileCode className="w-4 h-4 text-slate-400 absolute right-3 bottom-4 pointer-events-none" />
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {providerTypeNum === 3
+                    ? <>* Dán toàn bộ JSON cấu hình S3 mới, gồm <code>endpoint</code>, <code>bucket</code>, <code>region</code>, <code>accessKey</code>, <code>secretKey</code>, <code>forcePathStyle</code> và <code>capacityBytes</code> (đơn vị byte, bắt buộc).</>
+                    : <>* Dán JSON chứa <code>refresh_token</code> mới lấy từ Google OAuth Playground hoặc toàn bộ nội dung file Service Account JSON.</>}
+                </p>
               </div>
-            )}
-          </div>
+
+              {/* Test Connection Button & Result */}
+              <div className="pt-1 space-y-3">
+                <button
+                  type="button"
+                  onClick={handleTest}
+                  disabled={isTesting || !configJson.trim()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isTesting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                      <span>
+                        {providerTypeNum === 3
+                          ? 'Đang kết nối thử đến Amazon S3...'
+                          : 'Đang kết nối thử đến Google Drive...'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Kiểm tra kết nối trước khi lưu</span>
+                    </>
+                  )}
+                </button>
+
+                {testResult && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 animate-in fade-in duration-200 ${
+                      testResult.success
+                        ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50/80 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    {testResult.success ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    )}
+                    <div className="flex-1 space-y-1">
+                      <p className="font-semibold">{testResult.message}</p>
+                      {testResult.success && testResult.totalGB !== undefined && (
+                        <div className="flex flex-wrap gap-x-4 text-[11px] text-emerald-700 font-mono pt-1">
+                          <span>Tổng: <strong>{testResult.totalGB} GB</strong></span>
+                          <span>Đã dùng: <strong>{testResult.usedGB} GB</strong></span>
+                          <span>Khả dụng: <strong>{testResult.availableGB} GB</strong></span>
+                          <span>Độ trễ: <strong>{testResult.latencyMs}ms</strong></span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
 
           {/* Modal Footer */}
           <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">

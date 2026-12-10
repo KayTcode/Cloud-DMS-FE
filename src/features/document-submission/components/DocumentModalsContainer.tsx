@@ -9,6 +9,8 @@ import { DocumentDetailsDto } from '../types/document.types';
 
 export interface DocumentModalsContainerProps {
   parentFolderId?: string | null;
+  drive?: 'personal' | 'shared';
+  departmentId?: string | null;
   isSubmissionOpen: boolean;
   closeSubmission: () => void;
   detailsFileId: string | null;
@@ -46,6 +48,8 @@ export interface DocumentModalsContainerProps {
 
 export const DocumentModalsContainer: React.FC<DocumentModalsContainerProps> = ({
   parentFolderId,
+  drive = 'personal',
+  departmentId,
   isSubmissionOpen,
   closeSubmission,
   detailsFileId,
@@ -71,6 +75,8 @@ export const DocumentModalsContainer: React.FC<DocumentModalsContainerProps> = (
         isOpen={isSubmissionOpen}
         onClose={closeSubmission}
         parentFolderId={parentFolderId}
+        drive={drive}
+        departmentId={departmentId}
         onSuccess={() => onSuccess('Tạo hồ sơ tài liệu thành công!')}
       />
 

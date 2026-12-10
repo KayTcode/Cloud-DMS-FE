@@ -2,8 +2,8 @@ import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SharedStoreView } from './SharedStoreView';
-import { folderApi } from '@/features/user/api/folderApi';
-import { driveApi } from '@/features/user/api/driveApi';
+import { folderApi } from '@/features/drive/api/folderApi';
+import { driveApi } from '@/features/drive/api/driveApi';
 
 const auth = vi.hoisted(() => ({ user: { id: 'manager', role: 'DepartmentAdmin', departmentId: 'department' } }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
@@ -14,8 +14,8 @@ vi.mock('@/services/upload/large/UploadManagerContext', () => ({ useUploadManage
 vi.mock('@/features/document-submission', () => ({ useDocumentModals: () => ({}), DocumentModalsContainer: () => null,
   DocumentContextMenu: ({ file, onShare }: any) => onShare ? <button onClick={onShare}>Chia sẻ tệp {file.name}</button> : null,
 }));
-vi.mock('@/features/user/api/folderApi', () => ({ folderApi: { getRoot: vi.fn(), getChildren: vi.fn(), confirmHandover: vi.fn() } }));
-vi.mock('@/features/user/api/driveApi', () => ({ formatBytes: (size: number) => `${size} B`, driveApi: {
+vi.mock('@/features/drive/api/folderApi', () => ({ folderApi: { getRoot: vi.fn(), getChildren: vi.fn(), confirmHandover: vi.fn() } }));
+vi.mock('@/features/drive/api/driveApi', () => ({ formatBytes: (size: number) => `${size} B`, driveApi: {
   getFolderShares: vi.fn(), getFileShares: vi.fn(), getFolderShareCandidates: vi.fn(), getShareCandidates: vi.fn(),
   shareFolder: vi.fn(), shareFile: vi.fn(), revokeFolderShare: vi.fn(), revokeShare: vi.fn(),
 } }));

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { driveApi } from '@/features/user/api/driveApi';
-import type { DriveItem } from '@/features/user/types';
-import { useFileConflictResolver, type PreparedUploadItem } from '@/hooks/useFileConflictResolver';
+import { driveApi } from '@/features/drive/api/driveApi';
+import type { DriveItem } from '@/features/drive/types';
+import { useFileConflictResolver, type PreparedUploadItem } from './useFileConflictResolver';
 import { DEFAULT_RETENTION_DAYS } from '@/components/upload/RetentionSelector';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import {
@@ -18,7 +18,7 @@ async function readFileHead(file: File): Promise<Uint8Array> {
 }
 
 export interface UseDriveBatchUploadOptions {
-  existingItems: DriveItem[];
+  existingItems?: DriveItem[];
   targetFolderId: string | null;
   targetLabel: string;
   drive?: 'personal' | 'shared';
@@ -210,6 +210,14 @@ export function useDriveBatchUpload({
         directories: pendingDirectoriesRef.current,
       });
     },
+    onError: (err: any) => {
+      onNotify(
+        'error',
+        err?.response?.data?.message || err?.message || 'Không thể kiểm tra trùng tên tệp.'
+      );
+      pendingDirectoriesRef.current = [];
+      onResetInputs?.();
+    },
   });
 
   const handleUploadFiles = async (fileList: FileList | File[], directories: string[] = []) => {
@@ -226,7 +234,11 @@ export function useDriveBatchUpload({
       return;
     }
     pendingDirectoriesRef.current = directoryPaths;
-    inspectAndResolveConflicts(files, existingItems.filter((i) => i.type !== 'folder'));
+    await inspectAndResolveConflicts(files, {
+      drive,
+      departmentId,
+      folderId: targetFolderId,
+    });
   };
 
   const retentionModalProps: RetentionConfirmModalBinding = {

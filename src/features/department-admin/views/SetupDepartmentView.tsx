@@ -77,12 +77,8 @@ export const SetupDepartmentView: React.FC = () => {
       setErrorMessage('Hạn mức cá nhân giữ lại cho Trưởng phòng phải lớn hơn 0');
       return;
     }
-    if (personalQuotaBytes < 100 * UNIT_BYTES.MB) {
-      setErrorMessage('Hạn mức cá nhân giữ lại cho Trưởng phòng tối thiểu là 100 MB');
-      return;
-    }
-    if (personalQuotaBytes > assignedQuotaBytes) {
-      setErrorMessage('Hạn mức cá nhân không được vượt quá tổng hạn mức phòng ban được cấp');
+    if (personalQuotaBytes > assignedQuotaBytes * 0.5) {
+      setErrorMessage('Hạn mức cá nhân giữ lại cho Trưởng phòng không được vượt quá 50% tổng hạn mức phòng ban được cấp');
       return;
     }
 
@@ -111,7 +107,9 @@ export const SetupDepartmentView: React.FC = () => {
   };
 
   const personalQuotaBytes = unitToBytes(personalQuotaValue, personalQuotaUnit);
+  const maxPersonalQuotaBytes = assignedQuotaBytes * 0.5;
   const remainingForEmployeesBytes = Math.max(0, assignedQuotaBytes - personalQuotaBytes);
+  const isOverPersonalQuotaLimit = personalQuotaBytes > maxPersonalQuotaBytes;
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center p-4">
@@ -126,7 +124,8 @@ export const SetupDepartmentView: React.FC = () => {
             </div>
             <h2 className="text-2xl font-bold tracking-tight">Thiết lập Phòng ban của bạn</h2>
             <p className="text-xs text-blue-100 max-w-md leading-relaxed">
-              Tài khoản của bạn đã được kích hoạt thành công. Hãy hoàn tất bước thiết lập ban đầu để khởi tạo phòng ban, thư mục gốc và kích hoạt cổng quản trị.
+              Tài khoản của bạn đã được kích hoạt thành công. Hãy hoàn tất bước thiết lập ban đầu để khởi tạo phòng ban, thư mục gốc và kích hoạt cổng
+              quản trị.
             </p>
           </div>
         </div>
@@ -143,9 +142,7 @@ export const SetupDepartmentView: React.FC = () => {
         <form onSubmit={handleSubmit} noValidate className="p-6 md:p-8 space-y-5">
           {/* Tên phòng ban */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Tên phòng ban *
-            </label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tên phòng ban *</label>
             <div className="relative">
               <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -161,9 +158,7 @@ export const SetupDepartmentView: React.FC = () => {
 
           {/* Mã phòng ban */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Mã phòng ban (Code) *
-            </label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mã phòng ban (Code) *</label>
             <input
               type="text"
               required
@@ -172,16 +167,12 @@ export const SetupDepartmentView: React.FC = () => {
               placeholder="VD: DEPT_IT, ACC, HR..."
               className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
-            <p className="text-[11px] text-slate-400 mt-1">
-              Mã phòng ban là duy nhất trong tổ chức và dùng làm định danh tiền tố dữ liệu.
-            </p>
+            <p className="text-[11px] text-slate-400 mt-1">Mã phòng ban là duy nhất trong tổ chức và dùng làm định danh tiền tố dữ liệu.</p>
           </div>
 
           {/* Mô tả */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Mô tả nhiệm vụ phòng ban (Tùy chọn)
-            </label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mô tả nhiệm vụ phòng ban (Tùy chọn)</label>
             <textarea
               rows={3}
               value={description}
@@ -196,13 +187,9 @@ export const SetupDepartmentView: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <HardDrive className="w-4 h-4 text-blue-600" />
-                <span className="text-xs font-semibold text-slate-800">
-                  Hạn mức cá nhân giữ lại cho Trưởng phòng
-                </span>
+                <span className="text-xs font-semibold text-slate-800">Hạn mức cá nhân giữ lại cho Trưởng phòng</span>
               </div>
-              <span className="text-xs font-bold font-mono text-blue-600">
-                {formatQuotaAuto(personalQuotaBytes)}
-              </span>
+              <span className="text-xs font-bold font-mono text-blue-600">{formatQuotaAuto(personalQuotaBytes)}</span>
             </div>
 
             <QuotaUnitInput
@@ -250,11 +237,26 @@ export const SetupDepartmentView: React.FC = () => {
                 })}
             </div>
 
-            <div className="pt-2 border-t border-slate-200/60 flex items-start gap-2 text-[11px] text-slate-500 leading-relaxed">
-              <Info className="w-3.5 h-3.5 text-blue-500 shrink-0 mt-0.5" />
+            <div
+              className={`pt-2 border-t border-slate-200/60 flex items-start gap-2 text-[11px] leading-relaxed ${isOverPersonalQuotaLimit ? 'text-rose-600' : 'text-slate-500'}`}
+            >
+              <Info className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isOverPersonalQuotaLimit ? 'text-rose-500' : 'text-blue-500'}`} />
               <div>
-                <span>Tổng hạn mức phòng ban được cấp: <strong className="text-slate-700 font-mono">{formatQuotaAuto(assignedQuotaBytes)}</strong>. </span>
-                <span>Ngân sách còn lại cho nhân viên: <strong className="text-emerald-600 font-mono">{formatQuotaAuto(remainingForEmployeesBytes)}</strong>.</span>
+                <span>
+                  Tổng hạn mức phòng ban được cấp: <strong className="text-slate-700 font-mono">{formatQuotaAuto(assignedQuotaBytes)}</strong>.{' '}
+                </span>
+                <span>
+                  Giới hạn tối đa cho Trưởng phòng: <strong className="font-mono text-amber-600">{formatQuotaAuto(maxPersonalQuotaBytes)}</strong>{' '}
+                  (50%).{' '}
+                </span>
+                {isOverPersonalQuotaLimit ? (
+                  <span className="font-semibold">Vượt quá giới hạn 50% — vui lòng giảm hạn mức.</span>
+                ) : (
+                  <span>
+                    Ngân sách còn lại cho nhân viên:{' '}
+                    <strong className="text-emerald-600 font-mono">{formatQuotaAuto(remainingForEmployeesBytes)}</strong>.
+                  </span>
+                )}
               </div>
             </div>
           </div>

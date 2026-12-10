@@ -344,7 +344,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
           <DepartmentStorageReportView
             department={departmentInfo}
             members={members}
-            onBackToHub={() => handleNavigateTab('hub')}
+            onBackToHub={() => handleNavigateTab('files')}
             onAddToast={showNotification}
           />
         )}

@@ -1,5 +1,5 @@
-import { DriveItem, FileType } from '@/features/user/types';
-import { formatBytes } from '@/features/user/api/driveApi';
+import { DriveItem, FileType } from '@/features/drive/types';
+import { formatBytes } from '@/features/drive/api/driveApi';
 
 export interface DriveChildrenResponseLike {
   folders?: any[];
@@ -79,7 +79,7 @@ export function mapDriveChildrenToItems(
       starred: false,
       trashed: false,
       sharedWith: [],
-      tags: ['Google Drive'],
+      tags: [],
       metadata: f.metadata ? {
         id: f.metadata.id || '',
         fileEntryId: f.metadata.fileEntryId || f.id,

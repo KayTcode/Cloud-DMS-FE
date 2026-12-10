@@ -150,7 +150,7 @@ export interface StorageProviderItem {
   id: string;
   name: string;
   type: string;
-  status: 'Connected' | 'Degraded' | 'Offline';
+  status: 'Connected' | 'Degraded' | 'Offline' | 'ReconnectRequired';
   storageUsed: string;
   capacity: string;
   latency: string;

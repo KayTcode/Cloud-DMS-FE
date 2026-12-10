@@ -98,7 +98,7 @@ export const QuotaRequestsView: React.FC = () => {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl sm:text-3xl font-extrabold text-amber-700 font-mono">
-              {metrics ? metrics.pendingRequests : pendingCount}
+              {metrics ? metrics.pendingCount : pendingCount}
             </span>
             <span className="text-xs text-slate-400">yêu cầu</span>
           </div>
@@ -118,12 +118,12 @@ export const QuotaRequestsView: React.FC = () => {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 font-mono">
-              {metrics ? metrics.approvedRequests + metrics.partiallyApprovedRequests : 0}
+              {metrics ? metrics.approvedCount + metrics.partiallyApprovedCount : 0}
             </span>
             <span className="text-xs text-slate-400">lượt</span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            {metrics ? `${metrics.approvedRequests} đủ · ${metrics.partiallyApprovedRequests} một phần` : '0 lượt'}
+            {metrics ? `${metrics.approvedCount} đủ · ${metrics.partiallyApprovedCount} một phần` : '0 lượt'}
           </p>
         </div>
 
@@ -137,12 +137,12 @@ export const QuotaRequestsView: React.FC = () => {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl sm:text-3xl font-extrabold text-slate-700 font-mono">
-              {metrics ? metrics.rejectedRequests + metrics.cancelledRequests : 0}
+              {metrics ? metrics.rejectedCount + metrics.cancelledCount : 0}
             </span>
             <span className="text-xs text-slate-400">yêu cầu</span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            {metrics ? `${metrics.rejectedRequests} từ chối · ${metrics.cancelledRequests} hủy` : '0 yêu cầu'}
+            {metrics ? `${metrics.rejectedCount} từ chối · ${metrics.cancelledCount} hủy` : '0 yêu cầu'}
           </p>
         </div>
 
@@ -156,12 +156,12 @@ export const QuotaRequestsView: React.FC = () => {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl sm:text-3xl font-extrabold text-blue-600 font-mono">
-              {metrics ? (Math.round(metrics.averageDecisionTimeHours * 10) / 10) : 0}
+              {metrics ? (Math.round((metrics.averageProcessingTimeHours ?? 0) * 10) / 10) : 0}
             </span>
             <span className="text-xs text-slate-400">giờ</span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            Tổng tiếp nhận: <strong className="text-slate-800">{metrics?.totalRequests ?? 0}</strong> yêu cầu
+            Tổng tiếp nhận: <strong className="text-slate-800">{metrics ? metrics.pendingCount + metrics.approvedCount + metrics.partiallyApprovedCount + metrics.rejectedCount + metrics.cancelledCount : 0}</strong> yêu cầu
           </p>
         </div>
       </div>

@@ -9,20 +9,19 @@ import {
   Building2,
   Layers,
   Activity,
-  Key,
-  SlidersHorizontal
+  AlertTriangle,
 } from 'lucide-react';
 import { StorageProviderItem } from '../types';
 import { ConnectProviderModal } from '../components/ConnectProviderModal';
-import { EditProviderModal } from '../components/EditProviderModal';
-import { EditHeadroomModal } from '../components/EditHeadroomModal';
+import { ReconnectOneDriveModal } from '../components/ReconnectOneDriveModal';
 import {
   getStorageProvidersApi,
   getPendingCloudDeletesApi,
   type PendingCloudDelete,
 } from '../api/systemAdminQueries';
-import { deleteStorageProviderApi } from '../api/systemAdminCommands';
+import { deleteStorageProviderApi, getOneDriveOAuthConfigApi } from '../api/systemAdminCommands';
 import { formatBytes } from '../../department-admin/utils/quotaUtils';
+import { getOneDriveHealth } from '../utils/oneDriveHealth';
 
 interface StorageProvidersViewProps {
   providers: StorageProviderItem[];
@@ -37,17 +36,24 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
 }) => {
   const [providers, setProviders] = useState<StorageProviderItem[]>(initialProviders);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
-  const [editingProvider, setEditingProvider] = useState<StorageProviderItem | null>(null);
-  const [editingHeadroomProvider, setEditingHeadroomProvider] = useState<StorageProviderItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   // Tệp đã yêu cầu xoá vĩnh viễn nhưng cloud chưa xoá xong: vẫn chiếm dung lượng thật. Không
   // hiện ra thì một tệp kẹt có thể nằm im hàng chục giờ mà không ai biết.
   const [pendingDeletes, setPendingDeletes] = useState<PendingCloudDelete[]>([]);
+  const [reconnectProvider, setReconnectProvider] = useState<StorageProviderItem | null>(null);
+  // Secret OAuth Microsoft sắp hết hạn: cảnh báo toàn hệ thống, tách biệt với badge từng dòng.
+  const [secretExpiresOn, setSecretExpiresOn] = useState<string | null>(null);
 
-  // Chạy khi vừa vào màn 
+  // Chạy khi vừa vào màn
   useEffect(() => {
     setProviders(initialProviders);
   }, [initialProviders]);
+
+  useEffect(() => {
+    getOneDriveOAuthConfigApi()
+      .then((cfg) => setSecretExpiresOn(cfg?.secretExpiresOn ?? null))
+      .catch(() => {});
+  }, []);
 
   // Làm mới dữ liệu: nhờ Cha tải lại providers (1 nơi duy nhất) và Con tự tải pendingDeletes
   const fetchProviders = async () => {
@@ -130,6 +136,20 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
         </div>
       </div>
 
+      {/* Secret OAuth Microsoft sắp hết hạn — cảnh báo toàn hệ thống, không phải riêng từng kho */}
+      {secretExpiresOn && (() => {
+        const daysLeft = (new Date(secretExpiresOn).getTime() - Date.now()) / (24 * 60 * 60 * 1000);
+        if (daysLeft >= 30) return null;
+        return (
+          <div className="p-4 bg-rose-50/70 border border-rose-200/80 rounded-2xl flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-rose-900">
+              Client secret Microsoft OAuth sắp hết hạn (còn {Math.max(0, Math.ceil(daysLeft))} ngày). Cần cấp secret mới trước khi hết hạn, nếu không các kho OneDrive sẽ không thể kết nối lại.
+            </p>
+          </div>
+        );
+      })()}
+
       {/* Tệp chưa xoá được trên cloud — vẫn chiếm dung lượng thật */}
       {pendingDeletes.length > 0 && (
         <div className="p-5 bg-amber-50/60 border border-amber-200/80 rounded-2xl">
@@ -193,6 +213,7 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
           const realUsed = externalUsed + systemUsed;
           const showBar = realUsed > 0 && totalBytes > 0;
           const usedPercent = showBar ? Math.min(100, Math.round((realUsed / totalBytes) * 100)) : 0;
+          const health = getOneDriveHealth({ type: p.type, isActive: p.isActive, status: p.status, lastSyncAt: p.lastSyncAt });
 
           return (
             <div
@@ -206,17 +227,22 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
                     <Cloud className="w-5 h-5" />
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {p.status || 'Active'}
-                    </span>
-                    <button
-                      onClick={() => setEditingProvider(p)}
-                      title="Cập nhật Token / Chứng chỉ"
-                      className="p-1.5 rounded-full text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                    >
-                      <Key className="w-4 h-4" />
-                    </button>
+                    {health === 'reconnect' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/60">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        Cần kết nối lại
+                      </span>
+                    ) : health === 'stale' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        Lâu chưa đồng bộ
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        {p.status || 'Active'}
+                      </span>
+                    )}
                     <button
                       onClick={() => handleDeleteProvider(p.id, p.name)}
                       title="Ngắt kết nối kho lưu trữ này"
@@ -313,26 +339,19 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
                 </div>
               </div>
 
-              {/* Card Footer */}
-              <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  onClick={() => setEditingHeadroomProvider(p)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-full border border-indigo-200/60 transition-colors cursor-pointer"
-                  title="Chỉnh khoảng chừa"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>Khoảng chừa</span>
-                </button>
-
-                <button
-                  onClick={() => setEditingProvider(p)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-full border border-blue-200/60 transition-colors cursor-pointer"
-                  title="Cập nhật Token hoặc Credentials"
-                >
-                  <Key className="w-3.5 h-3.5" />
-                  <span>Cập nhật Token</span>
-                </button>
-              </div>
+              {/* Card Footer (OneDrive reconnect) */}
+              {health !== 'ok' && (
+                <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <button
+                    onClick={() => setReconnectProvider(p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-full border border-rose-200/60 transition-colors cursor-pointer"
+                    title="Kết nối lại kho OneDrive"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Kết nối lại</span>
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
@@ -348,22 +367,13 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
         }}
       />
 
-      {/* Edit Provider Modal */}
-      <EditProviderModal
-        isOpen={!!editingProvider}
-        provider={editingProvider}
-        onClose={() => setEditingProvider(null)}
-        onSuccess={(msg) => {
-          if (onAddToast) onAddToast('success', msg);
-          fetchProviders();
-        }}
-      />
-
-      {/* Edit Headroom Modal */}
-      <EditHeadroomModal
-        isOpen={!!editingHeadroomProvider}
-        provider={editingHeadroomProvider}
-        onClose={() => setEditingHeadroomProvider(null)}
+      {/* Reconnect OneDrive Modal */}
+      <ReconnectOneDriveModal
+        isOpen={!!reconnectProvider}
+        onClose={() => setReconnectProvider(null)}
+        providerId={reconnectProvider?.id || ''}
+        providerName={reconnectProvider?.name || ''}
+        accountEmail={reconnectProvider?.accountEmail ?? null}
         onSuccess={(msg) => {
           if (onAddToast) onAddToast('success', msg);
           fetchProviders();

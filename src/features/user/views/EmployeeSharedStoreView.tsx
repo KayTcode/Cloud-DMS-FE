@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { DriveView } from './DriveView';
-import { folderApi } from '../api/folderApi';
-import { FolderDto, BreadcrumbItem } from '../types/folder.types';
-import { DriveItem, UserProfile } from '../types';
-import { driveApi, mapFileEntryToDriveItem } from '../api/driveApi';
+import { DriveView } from '@/features/drive/views/DriveView';
+import { folderApi } from '@/features/drive/api/folderApi';
+import { FolderDto, BreadcrumbItem } from '@/features/drive/types/folder.types';
+import { DriveItem } from '@/features/drive/types';
+import { UserProfile } from '../types';
+import { driveApi, mapFileEntryToDriveItem } from '@/features/drive/api/driveApi';
 import { useAuth } from '@/context/AuthContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
 

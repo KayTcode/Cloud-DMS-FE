@@ -100,6 +100,7 @@ export const API_ENDPOINTS = {
     UNREAD_COUNT: '/notifications/unread-count',
     READ: (id: string) => `/notifications/${id}/read`,
     READ_ALL: '/notifications/read-all',
+    DELETE: (id: string) => `/notifications/${id}`,
   },
   INVITATIONS: {
     PENDING: '/invitations/pending',

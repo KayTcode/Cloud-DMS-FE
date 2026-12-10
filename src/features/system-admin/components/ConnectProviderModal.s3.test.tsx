@@ -41,7 +41,7 @@ function submitForm() {
 }
 
 describe('ConnectProviderModal - Amazon S3', () => {
-  it('hiện tab Amazon S3 và sáu ô nhập', () => {
+  it('hiện tab Amazon S3, sáu ô nhập và nút Lưu & Kích Hoạt', () => {
     openS3Tab();
     expect(screen.getByLabelText('Endpoint')).toBeInTheDocument();
     expect(screen.getByLabelText('Bucket')).toBeInTheDocument();
@@ -49,6 +49,7 @@ describe('ConnectProviderModal - Amazon S3', () => {
     expect(screen.getByLabelText('Access Key ID')).toBeInTheDocument();
     expect(screen.getByLabelText('Secret Access Key')).toBeInTheDocument();
     expect(screen.getByLabelText('Dung lượng trần')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu & Kích Hoạt' })).toBeInTheDocument();
   });
 
   it('lưu gửi đúng payload', async () => {

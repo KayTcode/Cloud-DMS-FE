@@ -23,7 +23,7 @@ it('sends the displayed family name as firstName and middle/given names as lastN
   const onAdd = vi.fn().mockResolvedValue(undefined);
   render(<AddMemberModal isOpen onClose={vi.fn()} departmentName="Department" availableQuotaGB={20} onAdd={onAdd} />);
   const form = fillNames();
-  fireEvent.change(screen.getByPlaceholderText('an.nguyen@company.com'), { target: { value: 'an@example.test' } });
+  fireEvent.change(form.querySelector('input[type="email"]')!, { target: { value: 'an@example.test' } });
   await act(async () => { fireEvent.submit(form); });
   expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ firstName: 'Nguyễn', lastName: 'Văn An' }));
 });
@@ -39,11 +39,10 @@ it('loads and saves explicit existing account name fields without swapping them'
   expect(onUpdate).toHaveBeenCalledWith('user', expect.objectContaining({ firstName: 'Nguyễn', lastName: 'Văn An' }));
 });
 
-it('preserves Vietnamese order when the department-lead form accepts a complete name', async () => {
+it('preserves Vietnamese field mapping in the separate department-lead name inputs', async () => {
   render(<CreateDepartmentUserView onBack={vi.fn()} />);
-  const input = screen.getByPlaceholderText('VD: Nguyễn Văn An');
-  fireEvent.change(input, { target: { value: '  Nguyễn   Văn An  ' } });
-  fireEvent.change(screen.getByPlaceholderText('nguyen.van.an@acme.com'), { target: { value: 'an@example.test' } });
-  await act(async () => { fireEvent.submit(input.closest('form')!); });
+  const form = fillNames();
+  fireEvent.change(form.querySelector('input[type="email"]')!, { target: { value: 'an@example.test' } });
+  await act(async () => { fireEvent.submit(form); });
   await waitFor(() => expect(api.createLead).toHaveBeenCalledWith(expect.objectContaining({ firstName: 'Nguyễn', lastName: 'Văn An' })));
 });

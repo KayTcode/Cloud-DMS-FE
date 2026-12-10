@@ -37,7 +37,7 @@ import {
   downloadTenantFileApi,
   deleteTenantFileApi,
 } from '@/features/tenants/api/fileApi';
-import { driveApi } from '@/features/user/api/driveApi';
+import { driveApi } from '@/features/drive/api/driveApi';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 
