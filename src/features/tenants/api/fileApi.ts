@@ -302,3 +302,18 @@ export async function getMyExpiringFilesApi(
   });
   return response?.value ?? response?.data ?? response;
 }
+
+export interface DepartmentStorageReportDto {
+  summary: { quotaBytes: number; usedBytes: number; availableBytes: number; usagePercentage: number;
+    activeFileCount: number; activeFileBytes: number; providers: { id: string; name: string }[] };
+  files: FileItemDto[];
+  totalCount: number; pageNumber: number; pageSize: number; hasMore: boolean;
+  categoryCounts: Record<string, number>;
+  uploaders: { id: string; name: string }[];
+}
+export async function getDepartmentStorageReportApi(departmentId: string, params: {
+  pageNumber: number; pageSize: number; searchTerm?: string; ownerId?: string; category: string; sortOrder: string;
+}): Promise<DepartmentStorageReportDto> {
+  const response = await apiClient.get<any, any>(`/department/${departmentId}/reports/storage`, { params });
+  return response?.value ?? response?.data ?? response;
+}

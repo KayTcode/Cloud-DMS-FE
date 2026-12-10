@@ -122,8 +122,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           return 'Thùng rác';
         case 'storage-providers':
           return 'Dung lượng lưu trữ';
-        case 'audit-logs':
-          return 'Nhật ký hoạt động';
         case 'settings':
           return 'Hồ sơ & Cài đặt';
         default:
@@ -145,8 +143,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         return 'System Audit Logs';
       case 'dashboard':
         return 'System Dashboard';
-      case 'settings':
-        return 'Platform Settings';
       default:
         return 'SysAdmin Portal';
     }

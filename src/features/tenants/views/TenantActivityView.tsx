@@ -426,13 +426,12 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
                 <th className="py-3 px-4">Hành vi</th>
                 <th className="py-3 px-5">Chi tiết thao tác</th>
                 <th className="py-3 px-3 text-center">Trạng thái</th>
-                <th className="py-3 px-4 font-mono text-[11px]">IP</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     <RefreshCw className="w-7 h-7 mx-auto text-blue-500 mb-2 animate-spin" />
                     <p className="font-semibold text-slate-700 text-xs">Đang tải nhật ký hoạt động doanh nghiệp...</p>
                     <p className="text-[11px] text-slate-400 mt-0.5">Vui lòng chờ trong giây lát</p>
@@ -440,7 +439,7 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     <FileText className="w-8 h-8 mx-auto text-slate-300 mb-2 stroke-[1.5]" />
                     <p className="font-semibold text-slate-600 text-xs">Không tìm thấy bản ghi hoạt động nào</p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
@@ -483,9 +482,6 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
                     </td>
                     <td className="py-3.5 px-3 text-center whitespace-nowrap">
                       {getStatusBadge(log.status)}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-400 text-[11px] whitespace-nowrap">
-                      {log.ipAddress || '127.0.0.1'}
                     </td>
                   </tr>
                 ))

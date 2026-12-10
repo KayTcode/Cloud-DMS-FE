@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { OwnProfileForm } from '@/features/profile/OwnProfileForm';
+import { ChangePasswordForm } from '@/features/profile/ChangePasswordForm';
 import {
-  User,
   Mail,
   Building,
   Clock,
   Shield,
-  Key,
   HardDrive,
   Camera,
   Trash,
@@ -21,6 +20,7 @@ interface ProfileViewProps {
   activities: UserActivity[];
   onShowToast: (message: string, type: 'success' | 'info' | 'error') => void;
   onGoToDrive: () => void;
+  onTabChange: (tab: 'info' | 'activity') => void;
   initialTab?: 'info' | 'storage' | 'security' | 'activity';
 }
 
@@ -30,23 +30,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   activities,
   onShowToast,
   onGoToDrive,
+  onTabChange,
   initialTab = 'info',
 }) => {
-  const [activeTab, setActiveTab] = useState<'info' | 'storage' | 'security' | 'activity'>(initialTab);
+  const activeTab = initialTab;
 
-  React.useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
-    }
-  }, [initialTab]);
 
   const [twoFactor, setTwoFactor] = useState(currentUser.twoFactorEnabled);
   useEffect(() => { setTwoFactor(currentUser.twoFactorEnabled); }, [currentUser.twoFactorEnabled]);
-
-  // Password state
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
 
   // Handle Avatar Change
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,23 +47,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       onUpdateProfile({ avatarUrl: imageUrl });
       onShowToast('Đã cập nhật ảnh đại diện mới!', 'success');
     }
-  };
-
-  // Password submit
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentPassword || !newPassword) {
-      onShowToast('Vui lòng điền đầy đủ thông tin mật khẩu', 'error');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      onShowToast('Mật khẩu mới không trùng khớp', 'error');
-      return;
-    }
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    onShowToast('Đổi mật khẩu tài khoản thành công!', 'success');
   };
 
   const usagePercent = Math.round((currentUser.storageUsedGB / (currentUser.storageQuotaGB || 1)) * 100);
@@ -170,49 +144,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </button>
           </div>
         </div>
-
-        {/* Profile Tabs */}
-        <div className="flex items-center gap-1.5 mt-6 pt-4 border-t border-slate-100 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('info')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'info'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Thông tin cá nhân</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('storage')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'storage'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-          >
-            <HardDrive className="w-3.5 h-3.5" />
-            <span>Bộ nhớ & Dung lượng Drive</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('security')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'security'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-          >
-            <Shield className="w-3.5 h-3.5" />
-            <span>Bảo mật & Đăng nhập</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('activity')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'activity'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Nhật ký hoạt động</span>
-          </button>
+        <div role="tablist" aria-label="Hồ sơ & Cài đặt" className="flex gap-2 mt-6 pt-4 border-t border-slate-100">
+          {([
+            ['info', 'Hồ sơ cá nhân'],
+            ['activity', 'Nhật ký hoạt động'],
+          ] as const).map(([tab, label]) => (
+            <button key={tab} type="button" role="tab" aria-selected={activeTab === tab}
+              onClick={() => onTabChange(tab)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${activeTab === tab
+                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                : 'text-slate-600 hover:bg-slate-100 border border-transparent'}`}>
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -347,69 +291,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </button>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6">
-            <h3 className="text-base font-bold text-slate-900 mb-1">Đổi mật khẩu tài khoản</h3>
-            <p className="text-xs text-slate-500 mb-6">
-              Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ thường và số.
-            </p>
-
-            <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Mật khẩu hiện tại
-                </label>
-                <div className="relative">
-                  <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
-                    placeholder="••••••••"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Mật khẩu mới
-                </label>
-                <div className="relative">
-                  <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
-                    placeholder="••••••••"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Xác nhận mật khẩu mới
-                </label>
-                <div className="relative">
-                  <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
-                    placeholder="••••••••"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-              >
-                Cập nhật mật khẩu
-              </button>
-            </form>
-          </div>
+          <ChangePasswordForm />
         </div>
       )}
 
@@ -459,7 +341,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         <span className="text-blue-600">{act.targetName}</span>
                       </p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        {act.device} · IP: {act.ipAddress}
+                        {act.device}
                       </p>
                     </div>
                   </div>

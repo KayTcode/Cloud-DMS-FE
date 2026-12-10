@@ -4,11 +4,15 @@ import { getMeApi } from '@/features/auth/api/authApi';
 import { mapMe } from '@/features/auth/mapMe';
 import { MeResponse } from '@/types/auth.types';
 import { ProfileFields, saveOwnProfile } from './profileApi';
+import { UserRound, Save, Loader2 } from 'lucide-react';
+import { ChangePasswordForm } from './ChangePasswordForm';
+import { profileButton, profileCard, profileInput, profileLabel } from './profileStyles';
 
 const fields = [
   ['firstName', 'Họ', 100], ['lastName', 'Tên', 100], ['phoneNumber', 'Số điện thoại', 25],
-  ['jobTitle', 'Chức danh', 100], ['location', 'Địa điểm', 100], ['timezone', 'Múi giờ', 64],
+  ['location', 'Địa chỉ', 100],
 ] as const;
+// Keep hidden jobTitle/timezone values in the existing PUT contract; editing visible fields must not clear them.
 const extract = (me: MeResponse): ProfileFields => ({ firstName: me.firstName, lastName: me.lastName,
   phoneNumber: me.phoneNumber ?? null, jobTitle: me.jobTitle ?? null, location: me.location ?? null, timezone: me.timezone ?? null });
 
@@ -46,22 +50,32 @@ export function OwnProfileForm({ onSaved }: { onSaved?: (me: MeResponse) => void
     } catch (e) { setError(e instanceof Error ? e.message : 'Không thể lưu hồ sơ.'); }
     finally { busy.current = false; setSaving(false); }
   };
-  return <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-    <h3 className="text-base font-bold">Hồ sơ cá nhân</h3>
-    {error && <p role="alert" className="text-red-600">{error}</p>}
-    {message && <p role="status" className="text-emerald-700">{message}</p>}
-    {loading ? <p>Đang tải hồ sơ...</p> : !form ? <button onClick={load}>Thử lại</button> :
-      <form onSubmit={save} className="space-y-4">
-        <label className="block text-sm">Email<input className="block w-full border rounded-lg p-2 bg-slate-100" value={me?.email ?? ''} readOnly /></label>
-        <fieldset disabled={saving} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {fields.map(([key, label, max]) => <label key={key} className="block text-sm">{label}
-            <input className="block w-full border rounded-lg p-2" name={key} maxLength={max}
+  return <div className="w-full max-w-3xl space-y-4">
+    <section className={profileCard}>
+      <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3.5">
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><UserRound className="h-4 w-4" /></div>
+        <div><h3 className="text-sm font-bold text-slate-900">Hồ sơ cá nhân</h3>
+          <p className="mt-0.5 text-[11px] text-slate-500">Cập nhật thông tin liên hệ của bạn</p></div>
+      </div>
+      <div className="space-y-3.5 p-4">
+        {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+        {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{message}</p>}
+        {loading ? <p className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" />Đang tải hồ sơ...</p> : !form ? <button type="button" onClick={load} className={profileButton}>Thử lại</button> :
+      <form onSubmit={save} className="space-y-3.5">
+        <fieldset disabled={saving} className="grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className={`${profileLabel} sm:col-span-2 sm:max-w-xs`}>Email<input className={`${profileInput} bg-slate-50 text-slate-500`} value={me?.email ?? ''} readOnly /></label>
+          {fields.map(([key, label, max]) => <label key={key} className={profileLabel}>{label}
+            <input className={profileInput} name={key} maxLength={max}
               required={key === 'firstName' || key === 'lastName'} value={form[key] ?? ''}
-              placeholder={key === 'timezone' ? 'Asia/Ho_Chi_Minh' : undefined}
               onChange={e => { setMessage(''); setForm({ ...form, [key]: key === 'firstName' || key === 'lastName' ? e.target.value : e.target.value || null }); }} />
           </label>)}
         </fieldset>
-        <button type="submit" disabled={saving} className="px-5 py-2 rounded-lg bg-blue-600 text-white disabled:opacity-50">{saving ? 'Đang lưu...' : 'Lưu hồ sơ'}</button>
+        <div className="border-t border-slate-100 pt-3"><button type="submit" disabled={saving} className={profileButton}>
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          {saving ? 'Đang lưu...' : 'Lưu hồ sơ'}</button></div>
       </form>}
-  </section>;
+      </div>
+    </section>
+    <ChangePasswordForm />
+  </div>;
 }

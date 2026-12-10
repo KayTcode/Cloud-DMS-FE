@@ -34,7 +34,8 @@ export interface UseDriveBatchUploadOptions {
 
 /**
  * Hook điều phối thống nhất cho luồng upload file/thư mục của User và Department Admin:
- * kiểm tra trùng tên -> xác nhận thời hạn lưu trữ -> upload (<=25MB qua packages / >25MB qua enqueueLarge)
+ * kiểm tra trùng tên -> xác nhận thời hạn lưu trữ -> định tuyến cả selection qua uploadSelection
+ * (giữ nguyên cây thư mục trong một package khi nằm trong giới hạn hiện hành)
  * -> cập nhật thanh tiến trình & hiển thị Toast kết quả.
  */
 export function useDriveBatchUpload({
@@ -64,7 +65,7 @@ export function useDriveBatchUpload({
     retentionDays: number = DEFAULT_RETENTION_DAYS,
     applyRetentionOnReplace: boolean = false
   ) => {
-    if (!preparedItems || preparedItems.length === 0) return;
+    if (preparedItems.length === 0 && directories.length === 0) return;
 
     try {
       onStartUpload?.(preparedItems.length);
@@ -72,7 +73,7 @@ export function useDriveBatchUpload({
       let queuedCount = 0;
       const failedMessages: string[] = [];
 
-      for (const item of preparedItems) {
+      for (const item of preparedItems.filter(item => item.replaceFileId)) {
         if (item.replaceFileId) {
           const replaceRetentionDays = applyRetentionOnReplace ? retentionDays : undefined;
           if (item.file.size > LARGE_FILE_THRESHOLD_BYTES) {
@@ -80,6 +81,7 @@ export function useDriveBatchUpload({
               await enqueueLarge(item.file, {
                 folderId: targetFolderId,
                 drive,
+                departmentId,
                 replaceFileId: item.replaceFileId,
                 retentionDays: replaceRetentionDays,
               });
@@ -109,52 +111,64 @@ export function useDriveBatchUpload({
               failedMessages.push(err?.message || 'Tải lên tệp tin thất bại.');
             }
           }
-        } else {
-          const result = await uploadSelection(
-            [item.file],
-            directories,
-            { folderId: targetFolderId, drive, departmentId, retentionDays },
-            {
-              uploadZip: async (files, dirs, target) => {
-                const itemHandles = files.map((f) => registerRegularUpload(f));
-                try {
-                  const res = await driveApi.uploadFiles(
-                    files,
-                    target.folderId,
-                    dirs,
-                    (e) => {
-                      if (e.total && e.total > 0) {
-                        itemHandles.forEach((h) => h.onProgress(e.loaded, e.total));
-                      }
-                    },
-                    undefined,
-                    target.drive,
-                    target.departmentId,
-                    target.retentionDays
-                  );
-                  itemHandles.forEach((h) => h.onDone());
-                  return res;
-                } catch (err) {
-                  itemHandles.forEach((h) => h.onError(err));
-                  throw err;
-                }
-              },
-              enqueueLarge,
-              createFolder:
-                createFolder ?? ((name, parentId) => driveApi.createFolder(name, parentId, drive)),
-              reportPendingCount,
-              readHead: readFileHead,
-            }
-          );
+        }
+      }
 
-          const uploadError = getUploadSelectionErrorMessage(result);
-          if (uploadError) {
-            failedMessages.push(uploadError);
-          } else if (result.queued) {
-            queuedCount += 1;
-          } else {
-            successCount += 1;
+      // Route the complete new selection once. Splitting this by file creates partial
+      // folder packages and prevents the router from seeing aggregate size/count limits.
+      const newItems = preparedItems.filter(item => !item.replaceFileId);
+      if (newItems.length > 0 || directories.length > 0) {
+        const result = await uploadSelection(
+          newItems.map(item => item.file),
+          directories,
+          { folderId: targetFolderId, drive, departmentId, retentionDays },
+          {
+            uploadZip: async (files, dirs, target) => {
+              const itemHandles = files.map((f) => registerRegularUpload(f));
+              try {
+                const res = await driveApi.uploadFiles(
+                  files,
+                  target.folderId,
+                  dirs,
+                  (e) => {
+                    if (e.total && e.total > 0) {
+                      const fraction = Math.max(0, Math.min(1, e.loaded / e.total));
+                      itemHandles.forEach((h, index) => h.onProgress(
+                        Math.round(fraction * files[index].size), files[index].size,
+                      ));
+                    }
+                  },
+                  undefined,
+                  target.drive,
+                  target.departmentId,
+                  target.retentionDays
+                );
+                itemHandles.forEach((h) => h.onDone());
+                return res;
+              } catch (err) {
+                itemHandles.forEach((h) => h.onError(err));
+                throw err;
+              }
+            },
+            enqueueLarge,
+            createFolder:
+              createFolder ?? ((name, parentId) => driveApi.createFolder(name, parentId, drive)),
+            reportPendingCount,
+            readHead: readFileHead,
           }
+        );
+
+        const uploadError = getUploadSelectionErrorMessage(result);
+        const completedCount = result.items.filter(item => item.ok).length;
+        if (result.queued) queuedCount += completedCount;
+        else successCount += completedCount;
+        if (uploadError) {
+          const failures = result.items.filter(item => !item.ok);
+          failedMessages.push(...(failures.length > 0
+            ? failures.map(item => item.error?.message || uploadError) : [uploadError]));
+        } else if (newItems.length === 0) {
+          // A directory-only package is still a completed upload.
+          successCount += 1;
         }
       }
 
@@ -176,7 +190,7 @@ export function useDriveBatchUpload({
         const totalOk = successCount + queuedCount;
         onNotify(
           'success',
-          formatSuccessMessage
+          preparedItems.length === 0 ? 'Đã tải lên thư mục trống thành công.' : formatSuccessMessage
             ? formatSuccessMessage(totalOk)
             : `Đã tải lên thành công ${totalOk} tệp tin!`
         );
@@ -207,10 +221,20 @@ export function useDriveBatchUpload({
   });
 
   const handleUploadFiles = async (fileList: FileList | File[], directories: string[] = []) => {
-    const hasFiles = Array.isArray(fileList) ? fileList.length > 0 : fileList?.length > 0;
-    if (!fileList || (!hasFiles && directories.length === 0)) return;
-    pendingDirectoriesRef.current = directories;
-    await inspectAndResolveConflicts(fileList, {
+    if (!fileList) return;
+    const files = Array.from(fileList);
+    if (files.length === 0 && directories.length === 0) return;
+    const directoryPaths = [...directories];
+    // Members of a folder are not siblings of existing top-level files. Resolving
+    // conflicts by basename here can replace unrelated files or strip relative paths.
+    // The server already resolves package-name collisions without changing members.
+    if (directoryPaths.length > 0 || files.some(file => file.webkitRelativePath?.includes('/'))) {
+      pendingDirectoriesRef.current = [];
+      setPendingUploadBatch({ items: files.map(file => ({ file })), directories: directoryPaths });
+      return;
+    }
+    pendingDirectoriesRef.current = directoryPaths;
+    await inspectAndResolveConflicts(files, {
       drive,
       departmentId,
       folderId: targetFolderId,

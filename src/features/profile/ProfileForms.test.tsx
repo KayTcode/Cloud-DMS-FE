@@ -4,10 +4,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { OwnProfileForm } from './OwnProfileForm';
 import { OrganizationInformationForm } from './OrganizationInformationForm';
 
-const api = vi.hoisted(() => ({ getMe: vi.fn(), saveProfile: vi.fn(), getOrg: vi.fn(), saveOrg: vi.fn(), updateUser: vi.fn() }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ updateUser: api.updateUser }) }));
+const api = vi.hoisted(() => ({ getMe: vi.fn(), saveProfile: vi.fn(), getOrg: vi.fn(), saveOrg: vi.fn(), updateUser: vi.fn(), password: vi.fn(), logout: vi.fn() }));
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ updateUser: api.updateUser, logout: api.logout }) }));
 vi.mock('@/features/auth/api/authApi', () => ({ getMeApi: api.getMe }));
-vi.mock('./profileApi', () => ({ saveOwnProfile: api.saveProfile, getOrganizationInformation: api.getOrg, saveOrganizationInformation: api.saveOrg }));
+vi.mock('./profileApi', () => ({ changeOwnPassword: api.password, saveOwnProfile: api.saveProfile, getOrganizationInformation: api.getOrg, saveOrganizationInformation: api.saveOrg }));
 const me = { userId: 'me', email: 'me@example.test', firstName: 'First', lastName: 'Last',
   role: 'Employee', roles: ['Employee'], tenantId: 'tenant', departmentId: 'dept', permissions: [],
   phoneNumber: null, jobTitle: 'Engineer', location: null, timezone: null };
@@ -17,13 +17,27 @@ beforeEach(() => { vi.resetAllMocks(); api.getMe.mockResolvedValue(me); api.save
   api.saveOrg.mockResolvedValue({ id: 'org', code: 'FIXED', name: 'Changed', description: null }); });
 
 describe('own profile form', () => {
+  it.each(['SystemAdmin', 'TenantAdmin', 'DepartmentAdmin', 'Employee'])('simplifies %s profile without clearing hidden values', async role => {
+    api.getMe.mockResolvedValue({ ...me, role, roles: [role], timezone: 'Asia/Ho_Chi_Minh' });
+    render(<OwnProfileForm />);
+    await screen.findByLabelText('Địa chỉ');
+    expect(screen.getByRole('heading', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Chức danh')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Múi giờ')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Địa điểm')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: 'New address' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith(expect.objectContaining({
+      location: 'New address', jobTitle: 'Engineer', timezone: 'Asia/Ho_Chi_Minh',
+    })));
+  });
   it('preserves explicit name fields, saves optional fields and refreshes the shell user', async () => {
     const saved = { ...me, firstName: 'New', phoneNumber: '+84 123', location: 'Hanoi' };
     api.getMe.mockResolvedValueOnce(me).mockResolvedValueOnce(saved);
     const onSaved = vi.fn(); render(<OwnProfileForm onSaved={onSaved} />);
     fireEvent.change(await screen.findByLabelText('Họ'), { target: { value: 'New' } });
     fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '+84 123' } });
-    fireEvent.change(screen.getByLabelText('Địa điểm'), { target: { value: 'Hanoi' } });
+    fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: 'Hanoi' } });
     expect(screen.getByLabelText('Email')).toHaveAttribute('readonly');
     fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
     await screen.findByText('Đã lưu hồ sơ cá nhân.');

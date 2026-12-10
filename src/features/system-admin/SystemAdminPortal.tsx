@@ -25,7 +25,6 @@ import {
   TenantManagementView,
   StorageProvidersView,
   AuditLogsView,
-  SettingsView,
   AdminHubView,
   QuotaRequestsView
 } from './views';
@@ -314,13 +313,6 @@ export const SystemAdminPortal: React.FC = () => {
           error={auditLogsError}
           onRefresh={fetchAuditLogs}
         />
-      )}
-
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 5: Màn hình Cấu hình hệ thống (Settings)                                 */}
-      {/* --------------------------------------------------------------------------------- */}
-      {activeNav === 'settings' && (
-        <SettingsView onAddToast={addToast} />
       )}
 
       {/* --------------------------------------------------------------------------------- */}

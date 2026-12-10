@@ -101,7 +101,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'quota-requests', label: 'Duyệt quota', icon: ClipboardCheck },
         { id: 'storage-providers', label: 'Storage Providers', icon: HardDrive },
         { id: 'audit-logs', label: 'Audit Logs', icon: FileText },
-        { id: 'settings', label: 'Settings', icon: Settings },
       ];
     }
     // Menu cho Quản trị viên Tenant (Công ty / Khách hàng doanh nghiệp)
@@ -142,7 +141,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       { id: 'ai-notebook', label: 'AI Notebook', icon: Sparkles },
       { id: 'trash', label: 'Thùng rác', icon: Trash2 },
       { id: 'storage-providers', label: 'Dung lượng lưu trữ', icon: HardDrive },
-      { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: FileText },
       { id: 'settings', label: 'Hồ sơ & Cài đặt', icon: Settings },
     );
     return employeeItems;
