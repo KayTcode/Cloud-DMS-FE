@@ -81,7 +81,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                First Name *
+                Họ *
               </label>
               <input
                 type="text"
@@ -94,7 +94,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Last Name *
+                Tên đệm và tên *
               </label>
               <input
                 type="text"

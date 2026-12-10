@@ -67,9 +67,9 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
       return;
     }
 
-    const nameParts = trimmedName.split(' ');
-    const firstName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0];
-    const lastName = nameParts.length > 1 ? nameParts[0] : 'Member';
+    const nameParts = trimmedName.split(/\s+/);
+    const firstName = nameParts[0];
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'Member';
 
     const [primary, ...additional] = allocations;
 

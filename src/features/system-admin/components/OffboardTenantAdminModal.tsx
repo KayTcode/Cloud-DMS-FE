@@ -302,24 +302,24 @@ export const OffboardTenantAdminModal: React.FC<OffboardTenantAdminModalProps> =
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[11px] font-semibold text-slate-600">Họ & Tên đệm *</label>
-                      <input
-                        type="text"
-                        required
-                        value={newAdminLastName}
-                        onChange={(e) => setNewAdminLastName(e.target.value)}
-                        placeholder="Nguyễn Văn"
-                        className="mt-1 w-full px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 shadow-2xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-600">Tên *</label>
+                      <label className="text-[11px] font-semibold text-slate-600">Họ *</label>
                       <input
                         type="text"
                         required
                         value={newAdminFirstName}
                         onChange={(e) => setNewAdminFirstName(e.target.value)}
-                        placeholder="An"
+                        placeholder="Nguyễn"
+                        className="mt-1 w-full px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 shadow-2xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-600">Tên đệm và tên *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newAdminLastName}
+                        onChange={(e) => setNewAdminLastName(e.target.value)}
+                        placeholder="Văn An"
                         className="mt-1 w-full px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 shadow-2xs"
                       />
                     </div>

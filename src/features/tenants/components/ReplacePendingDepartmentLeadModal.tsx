@@ -336,25 +336,25 @@ export const ReplacePendingDepartmentLeadModal: React.FC<ReplacePendingDepartmen
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs font-semibold text-slate-700 block mb-1">
-                        Họ & Tên đệm <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={newAdminLastName}
-                        onChange={(e) => setNewAdminLastName(e.target.value)}
-                        placeholder="Nguyễn Văn"
-                        className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-semibold text-slate-700 block mb-1">
-                        Tên <span className="text-rose-500">*</span>
+                        Họ <span className="text-rose-500">*</span>
                       </label>
                       <input
                         type="text"
                         value={newAdminFirstName}
                         onChange={(e) => setNewAdminFirstName(e.target.value)}
-                        placeholder="Bình"
+                        placeholder="Nguyễn"
+                        className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 block mb-1">
+                        Tên đệm và tên <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newAdminLastName}
+                        onChange={(e) => setNewAdminLastName(e.target.value)}
+                        placeholder="Văn Bình"
                         className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                       />
                     </div>

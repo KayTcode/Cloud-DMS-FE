@@ -4,6 +4,8 @@ import { AllocateDepartmentQuotaModal } from './AllocateDepartmentQuotaModal';
 import type { Department } from '@/features/tenants/types';
 
 const mockHandleAllocate = vi.fn();
+const limits = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('../api/tenantQueries', () => ({ getDepartmentQuotaAllocationsApi: limits.get }));
 
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -47,8 +49,8 @@ let mockTenant = {
   ],
 };
 
-vi.mock('@/context/TenantContext', () => ({
-  useTenantContext: () => ({
+vi.mock('@/features/tenants/context/TenantAdminContext', () => ({
+  useTenantAdminContext: () => ({
     tenant: mockTenant,
     handleAllocateDepartmentQuota: mockHandleAllocate,
   }),
@@ -78,6 +80,35 @@ describe('AllocateDepartmentQuotaModal', () => {
 
   beforeEach(() => {
     mockHandleAllocate.mockReset().mockResolvedValue(true);
+    limits.get.mockReset().mockResolvedValue({ departmentId: 'dept-1', totalGrantedBytes: 300 * MB,
+      minimumTotalQuotaBytes: Math.round(153.6 * MB), items: [{ storageProviderId: 'prov-3', grantedBytes: 300 * MB,
+        reducibleBytes: 300 * MB - Math.round(153.6 * MB), minTargetBytes: Math.round(153.6 * MB) }] });
+  });
+
+  it('blocks taking employee and Kho chung commitments back, but permits the exact floor', async () => {
+    limits.get.mockResolvedValue({ departmentId: 'dept-1', totalGrantedBytes: 100 * GB, minimumTotalQuotaBytes: 50 * GB,
+      items: [{ storageProviderId: 'prov-1', grantedBytes: 100 * GB, reducibleBytes: 50 * GB, minTargetBytes: 50 * GB }] });
+    render(<AllocateDepartmentQuotaModal isOpen onClose={vi.fn()} department={{ ...sampleDepartment,
+      storageQuotaBytes: 100 * GB, allocatedStorageGB: 100, storageUsedBytes: 0, allocations: [] }} />);
+    await waitFor(() => expect(limits.get).toHaveBeenCalled());
+    const input = screen.getByRole('spinbutton');
+    fireEvent.change(input, { target: { value: '20' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận cấp Quota/i })).toBeDisabled());
+    expect(mockHandleAllocate).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '50' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận cấp Quota/i })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận cấp Quota/i }));
+    await waitFor(() => expect(mockHandleAllocate).toHaveBeenCalledWith('dept-1', 50 * GB, true, undefined));
+  });
+
+  it('does not permit reductions when the current protected limits cannot be loaded', async () => {
+    limits.get.mockResolvedValue(null);
+    render(<AllocateDepartmentQuotaModal isOpen onClose={vi.fn()} department={{ ...sampleDepartment,
+      storageQuotaBytes: 100 * GB, allocatedStorageGB: 100, storageUsedBytes: 0, allocations: [] }} />);
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '20' } });
+    expect(await screen.findByText('Không tải được giới hạn thu hồi.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xác nhận cấp Quota/i })).toBeDisabled();
+    expect(mockHandleAllocate).not.toHaveBeenCalled();
   });
 
   it('initializes exact MB unit for sub-1GB department quota and lets user select a specific Drive source', async () => {
@@ -133,7 +164,7 @@ describe('AllocateDepartmentQuotaModal', () => {
     });
   });
 
-  it('blocks lowering total quota from a provider that does not hold enough department allocation', () => {
+  it('blocks lowering total quota from a provider that does not hold enough department allocation', async () => {
     render(
       <AllocateDepartmentQuotaModal
         isOpen
@@ -144,6 +175,7 @@ describe('AllocateDepartmentQuotaModal', () => {
 
     // Chọn "Google Drive Primary" (phòng ban hiện có 0 MB trên Drive này)
     const providerSelect = screen.getByLabelText(/Chỉ định Nguồn Lưu Trữ/i);
+    await waitFor(() => expect(limits.get).toHaveBeenCalled());
     fireEvent.change(providerSelect, { target: { value: 'prov-1' } });
 
     // Hạ từ 300 MB xuống 200 MB

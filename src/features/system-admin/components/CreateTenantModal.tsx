@@ -101,8 +101,8 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
 
     const missing: string[] = [];
     if (!tenantName.trim()) missing.push('Tên tổ chức');
-    if (!lastName.trim()) missing.push('Họ');
-    if (!firstName.trim()) missing.push('Tên');
+    if (!firstName.trim()) missing.push('Họ');
+    if (!lastName.trim()) missing.push('Tên đệm và tên');
     if (!email.trim()) missing.push('Email');
     if (missing.length > 0) {
       setErrorMessage(`Vui lòng điền: ${missing.join(', ')}.`);
@@ -356,28 +356,28 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Tên (First Name) *
+                  Họ *
                 </label>
                 <input
                   type="text"
                   required
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Văn A"
+                  placeholder="Nguyễn"
                   className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Họ & Tên đệm (Last Name) *
+                  Tên đệm và tên *
                 </label>
                 <input
                   type="text"
                   required
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Nguyễn"
+                  placeholder="Văn An"
                   className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>

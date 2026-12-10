@@ -417,27 +417,27 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
                     </div>
                     <div>
                       <label className="text-[11px] font-semibold text-slate-700 block mb-1">
-                        Họ & Tên đệm <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={newEmployeeLastName}
-                        onChange={(e) => setNewEmployeeLastName(e.target.value)}
-                        placeholder="Nguyễn Văn"
-                        className="w-full text-xs px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 text-slate-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
-                        Tên <span className="text-rose-500">*</span>
+                        Họ <span className="text-rose-500">*</span>
                       </label>
                       <input
                         type="text"
                         required
                         value={newEmployeeFirstName}
                         onChange={(e) => setNewEmployeeFirstName(e.target.value)}
-                        placeholder="Bình"
+                        placeholder="Nguyễn"
+                        className="w-full text-xs px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                        Tên đệm và tên <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={newEmployeeLastName}
+                        onChange={(e) => setNewEmployeeLastName(e.target.value)}
+                        placeholder="Văn Bình"
                         className="w-full text-xs px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 text-slate-900"
                       />
                     </div>

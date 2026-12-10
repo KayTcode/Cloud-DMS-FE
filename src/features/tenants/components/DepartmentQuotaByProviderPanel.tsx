@@ -35,6 +35,7 @@ export const DepartmentQuotaByProviderPanel: React.FC<DepartmentQuotaByProviderP
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [minimumTotal, setMinimumTotal] = useState(0);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -46,6 +47,7 @@ export const DepartmentQuotaByProviderPanel: React.FC<DepartmentQuotaByProviderP
         return;
       }
       setItems(dto.items);
+      setMinimumTotal(dto.minimumTotalQuotaBytes ?? dto.items.reduce((sum, row) => sum + row.minTargetBytes, 0));
       const initRows: Record<string, RowState> = {};
       for (const item of dto.items) {
         const unit = pickUnit(item.grantedBytes);
@@ -74,7 +76,7 @@ export const DepartmentQuotaByProviderPanel: React.FC<DepartmentQuotaByProviderP
     const newBytes = unitToBytes(val, unit);
     let error: string | null = null;
     if (newBytes < item.minTargetBytes) {
-      error = `Tối thiểu ${formatQuotaAuto(item.minTargetBytes)} (đã cấp cho nhân viên + đã dùng).`;
+      error = `Tối thiểu ${formatQuotaAuto(item.minTargetBytes)} (đã cấp cho nhân viên/Kho chung hoặc đang dùng).`;
     } else if (newBytes > item.maxTargetBytes) {
       error = `Tối đa ${formatQuotaAuto(item.maxTargetBytes)} (hạn mức hiện tại + nguồn còn trống).`;
     }
@@ -87,10 +89,16 @@ export const DepartmentQuotaByProviderPanel: React.FC<DepartmentQuotaByProviderP
 
   const dirtyItems = items.filter((item) => rows[item.storageProviderId]?.dirty);
   const hasErrors = items.some((item) => rows[item.storageProviderId]?.error);
+  const totalCurrentBytes = items.reduce((sum, item) => {
+    const row = rows[item.storageProviderId];
+    return sum + (row ? unitToBytes(row.value, row.unit) : item.grantedBytes);
+  }, 0);
+  const isBelowTotalMinimum = totalCurrentBytes < items.reduce((sum, item) => sum + item.grantedBytes, 0)
+    && totalCurrentBytes < minimumTotal;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (dirtyItems.length === 0 || hasErrors) return;
+    if (dirtyItems.length === 0 || hasErrors || isBelowTotalMinimum) return;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -150,13 +158,11 @@ export const DepartmentQuotaByProviderPanel: React.FC<DepartmentQuotaByProviderP
     );
   }
 
-  const totalCurrentBytes = items.reduce((acc, item) => {
-    const row = rows[item.storageProviderId];
-    return acc + (row ? unitToBytes(row.value, row.unit) : item.grantedBytes);
-  }, 0);
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {isBelowTotalMinimum && <p role="alert" className="text-xs text-rose-700">
+        Không thể giảm tổng hạn mức dưới {formatQuotaAuto(minimumTotal)} vì đã cấp cho nhân viên/Kho chung hoặc đang dùng.
+      </p>}
       {submitError && (
         <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2 text-rose-700 text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -257,7 +263,7 @@ export const DepartmentQuotaByProviderPanel: React.FC<DepartmentQuotaByProviderP
         </button>
         <button
           type="submit"
-          disabled={isSubmitting || dirtyItems.length === 0 || hasErrors}
+          disabled={isSubmitting || dirtyItems.length === 0 || hasErrors || isBelowTotalMinimum}
           className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
         >
           {isSubmitting ? (

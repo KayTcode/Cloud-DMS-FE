@@ -42,6 +42,7 @@ export interface TenantQuotaData {
   storageQuotaBytes: number;
   storageUsedBytes: number; // Số lượng quota tenant còn lại sau khi cấp cho các phòng ban
   allocatedToDepartmentsBytes?: number; // Tổng Quota đã cấp cho các phòng ban
+  minimumQuotaBytes?: number | null;
   unallocatedBytes?: number; // Quota còn lại chưa phân bổ cho phòng ban
   actualStorageUsedBytes?: number; // Dung lượng dữ liệu file thực tế
   availableBytes: number;
@@ -75,6 +76,7 @@ export async function getTenantStorageQuota(tenantId: string): Promise<TenantQuo
         storageQuotaBytes: qBytes,
         storageUsedBytes: uBytes,
         allocatedToDepartmentsBytes: allocDeptsBytes,
+        minimumQuotaBytes: data.minimumQuotaBytes == null ? null : Number(data.minimumQuotaBytes),
         unallocatedBytes: unallocBytes,
         actualStorageUsedBytes: actualUsed,
         availableBytes: availBytes,
@@ -363,6 +365,7 @@ export interface DepartmentQuotaAllocationsDto {
   departmentId: string;
   departmentName: string;
   totalGrantedBytes: number;
+  minimumTotalQuotaBytes?: number;
   items: DepartmentQuotaAllocationItem[];
 }
 
@@ -384,6 +387,7 @@ export async function getDepartmentQuotaAllocationsApi(
         departmentId: data.departmentId,
         departmentName: data.departmentName ?? '',
         totalGrantedBytes: Number(data.totalGrantedBytes || 0),
+        minimumTotalQuotaBytes: data.minimumTotalQuotaBytes == null ? undefined : Number(data.minimumTotalQuotaBytes),
         items: Array.isArray(data.items)
           ? data.items.map((item: any) => ({
               storageProviderId: item.storageProviderId,

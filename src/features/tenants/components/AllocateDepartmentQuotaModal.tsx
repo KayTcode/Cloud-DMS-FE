@@ -11,6 +11,7 @@ import {
   formatQuotaAuto,
 } from '@/utils/quotaUnitUtils';
 import { DepartmentQuotaByProviderPanel } from './DepartmentQuotaByProviderPanel';
+import { getDepartmentQuotaAllocationsApi, type DepartmentQuotaAllocationsDto } from '../api/tenantQueries';
 
 type TabId = 'fifo' | 'by-provider';
 
@@ -32,6 +33,21 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
   const [selectedStorageProviderId, setSelectedStorageProviderId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [limits, setLimits] = useState<{ key: string; data: DepartmentQuotaAllocationsDto } | null>(null);
+  const [limitsError, setLimitsError] = useState(false);
+  const [limitsReload, setLimitsReload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLimits(null); setLimitsError(false);
+    if (!isOpen || !department) return;
+    const key = `${tenant.id}:${department.id}`;
+    void getDepartmentQuotaAllocationsApi(tenant.id, department.id).then(data => {
+      if (!active) return;
+      if (data) setLimits({ key, data }); else setLimitsError(true);
+    }).catch(() => { if (active) setLimitsError(true); });
+    return () => { active = false; };
+  }, [isOpen, department?.id, tenant.id, limitsReload]);
 
   useEffect(() => {
     if (department) {
@@ -92,6 +108,10 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
     ? department.storageQuotaBytes
     : Math.round((department.allocatedStorageGB || 0) * UNIT_BYTES.GB);
   const usedDeptBytes = department.storageUsedBytes || 0;
+  const currentLimits = limits?.key === `${tenant.id}:${department.id}` ? limits.data : null;
+  const localFloor = deptAllocations.reduce((sum, row) => sum + Math.max(row.usedBytes, row.allocatedToChildrenBytes), 0);
+  const minimumTotal = Math.max(usedDeptBytes, localFloor, currentLimits?.minimumTotalQuotaBytes
+    ?? currentLimits?.items.reduce((sum, row) => sum + row.minTargetBytes, 0) ?? 0);
 
   const chosenTenantAlloc = selectedStorageProviderId
     ? tenantAllocations.find((a) => a.storageProviderId === selectedStorageProviderId)
@@ -109,19 +129,23 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
 
   // Khi chỉ định nguồn Drive:
   // - Tăng tối đa = hạn mức hiện tại của phòng + phần còn trống của nguồn Drive đó ở cấp Tenant
-  // - Hạ tối thiểu = max(đã dùng, hạn mức hiện tại - phần phòng ban đang nắm trên nguồn Drive đó)
+  // - Hạ tối thiểu = giới hạn bảo vệ nhân viên/Kho chung hiện tại, trên đúng nguồn được chọn.
   const maxPossibleBytes = selectedStorageProviderId
     ? currentDeptBytes + chosenProviderFreeBytes
     : currentDeptBytes + unallocatedBytes;
 
+  const providerReducible = currentLimits?.items.find(row => row.storageProviderId === selectedStorageProviderId)?.reducibleBytes ?? 0;
   const minPossibleBytes = selectedStorageProviderId
-    ? Math.max(usedDeptBytes, Math.max(0, currentDeptBytes - deptGrantedOnSelectedProvider))
-    : usedDeptBytes;
+    ? Math.max(minimumTotal, currentDeptBytes - providerReducible)
+    : minimumTotal;
 
   const currentQuotaBytes = unitToBytes(quotaValue, quotaUnit);
   const deltaBytes = currentQuotaBytes - currentDeptBytes;
   const isBelowUsed = usedDeptBytes > 0 && currentQuotaBytes < usedDeptBytes;
-  const isBelowProviderMin = !!selectedStorageProviderId && !isBelowUsed && currentQuotaBytes < minPossibleBytes;
+  const isBelowCommitments = deltaBytes < 0 && currentQuotaBytes < minimumTotal;
+  const reductionNeedsLimits = deltaBytes < 0 && !currentLimits;
+  const isBelowProviderMin = !!selectedStorageProviderId && !isBelowUsed && !isBelowCommitments
+    && !reductionNeedsLimits && currentQuotaBytes < minPossibleBytes;
   const isOverMax = currentQuotaBytes > maxPossibleBytes;
 
   const selectedSourceLabel = chosenTenantAlloc?.storageProviderName || 'nguồn tự động (FIFO)';
@@ -149,6 +173,12 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
 
     if (usedDeptBytes > 0 && currentQuotaBytes < usedDeptBytes) {
       setErrorMsg(`Không thể hạ Quota thấp hơn dung lượng phòng ban đã sử dụng (${formatQuotaAuto(usedDeptBytes)}).`);
+      return;
+    }
+
+    if (reductionNeedsLimits || isBelowCommitments) {
+      setErrorMsg(reductionNeedsLimits ? 'Chưa tải được giới hạn thu hồi. Vui lòng tải lại dữ liệu.'
+        : `Không thể thu hồi quota đã cấp cho nhân viên hoặc Kho chung. Hạn mức tối thiểu: ${formatQuotaAuto(minimumTotal)}.`);
       return;
     }
 
@@ -391,13 +421,14 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
               }}
               maxBytes={maxPossibleBytes}
               minBytes={minPossibleBytes}
+              helperText={`Tối thiểu ${formatQuotaAuto(minPossibleBytes)}. Không thu hồi phần đã cấp cho nhân viên/Kho chung hoặc đang dùng.`}
               label="Hạn mức Quota mới"
               required
             />
           </div>
 
           {/* Delta summary hint */}
-          {currentQuotaBytes > 0 && deltaBytes !== 0 && !isBelowUsed && !isBelowProviderMin && !isOverMax && (
+          {currentQuotaBytes > 0 && deltaBytes !== 0 && !isBelowUsed && !isBelowCommitments && !reductionNeedsLimits && !isBelowProviderMin && !isOverMax && (
             <div
               className={`px-3 py-2 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 ${
                 deltaBytes > 0
@@ -436,6 +467,13 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
             </div>
           )}
 
+          {isBelowCommitments && <p role="alert" className="text-xs text-rose-700">
+            Không thể thu hồi quota đã cấp cho nhân viên hoặc Kho chung. Hạn mức tối thiểu: {formatQuotaAuto(minimumTotal)}.
+          </p>}
+          {reductionNeedsLimits && <p role="status" className="text-xs text-slate-600">
+            {limitsError ? 'Không tải được giới hạn thu hồi.' : 'Đang tải giới hạn thu hồi...'}
+            {limitsError && <button type="button" className="ml-2 text-blue-600" onClick={() => setLimitsReload(v => v + 1)}>Thử lại</button>}
+          </p>}
           {/* Cảnh báo không đủ quota trên Drive được chọn để giảm */}
           {isBelowProviderMin && chosenTenantAlloc && (
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-start gap-2 text-amber-800 text-xs">
@@ -488,7 +526,7 @@ export const AllocateDepartmentQuotaModal: React.FC<AllocateDepartmentQuotaModal
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || isBelowUsed || isBelowProviderMin || isOverMax || currentQuotaBytes <= 0}
+              disabled={isSubmitting || isBelowUsed || isBelowCommitments || reductionNeedsLimits || isBelowProviderMin || isOverMax || currentQuotaBytes <= 0}
               className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
             >
               {isSubmitting ? (
