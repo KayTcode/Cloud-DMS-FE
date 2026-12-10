@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FolderOpen, Files, Trash2 } from 'lucide-react';
+import { FolderOpen, Trash2 } from 'lucide-react';
 import { useDepartment } from '../context/DepartmentContext';
 import { useAuth } from '@/context/AuthContext';
+import { useOptionalAppContext } from '@/context/AppContext';
 import { DriveView } from '@/features/drive/views/DriveView';
-import { DriveTrashView } from '@/features/drive/views/DriveTrashView';
 import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
 import { ShareModal, type ShareTarget } from '@/features/drive/components/ShareModal';
 import { MoveFolderModal } from '@/features/drive/components/MoveFolderModal';
@@ -30,8 +30,9 @@ export const SharedStoreView: React.FC = () => {
   const { departmentId } = useDepartment();
   const { user: authUser } = useAuth();
   const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
+  // Thùng rác Kho chung có mục riêng trên sidebar ("Thùng rác phòng ban"); ở đây chỉ dẫn sang.
+  const setActiveNav = useOptionalAppContext()?.setActiveNav;
 
-  const [activeTab, setActiveTab] = useState<'files' | 'trash'>('files');
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [apiFolders, setApiFolders] = useState<FolderDto[]>([]);
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>([]);
@@ -348,105 +349,86 @@ export const SharedStoreView: React.FC = () => {
             <p className="text-xs text-slate-500">Tài liệu và thư mục dùng chung cho toàn bộ phòng ban</p>
           </div>
         </div>
+        {setActiveNav && isDepartmentManager && (
+          <button
+            onClick={() => setActiveNav('trash')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-full text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Thùng rác phòng ban</span>
+          </button>
+        )}
       </div>
 
       {/* Notification */}
       {notification && (
-        <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-semibold animate-in fade-in ${
-          notification.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-          : notification.type === 'error' ? 'bg-rose-50 text-rose-800 border-rose-200'
-          : 'bg-blue-50 text-blue-800 border-blue-200'
-        }`}>
+        <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-semibold animate-in fade-in ${notification.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            : notification.type === 'error' ? 'bg-rose-50 text-rose-800 border-rose-200'
+              : 'bg-blue-50 text-blue-800 border-blue-200'
+          }`}>
           <span>{notification.message}</span>
           <button onClick={() => setNotification(null)} className="ml-4 text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-slate-200">
-        <button
-          onClick={() => setActiveTab('files')}
-          className={`flex items-center gap-1.5 pb-3 px-3 text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'files' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Files className="w-3.5 h-3.5" />
-          Tập tin
-        </button>
-        <button
-          onClick={() => setActiveTab('trash')}
-          className={`flex items-center gap-1.5 pb-3 px-3 text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'trash' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          Thùng rác
-        </button>
-      </div>
-
       {archiveFile && <ArchiveBrowser file={archiveFile} onClose={() => setArchiveFile(null)}
-        onDownloadPackage={() => { void driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind)
-          .catch(() => showNotification('Không thể tải xuống thư mục.', 'error')); }} />}
-      {/* Tab Content */}
-      {activeTab === 'files' && (
-        // TODO: replace with shared-store scoped file listing when BE endpoint available
-        <DriveView
-          items={driveItems}
-          currentUser={currentUser}
-          currentFolderId={currentFolderId}
-          setCurrentFolderId={setCurrentFolderId}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          activeFilter={activeFilter}
-          setActiveFilter={setActiveFilter}
-          onUploadFile={handleUploadFiles}
-          onUploadDirectFile={handleUploadDirectFiles}
-          onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
-          onOpenItem={(item) => {
-            if (item.archiveKind === 'folder' || item.archiveKind === 'batch'
-              || (!item.archiveKind && item.name.toLowerCase().endsWith('.zip'))) setArchiveFile(item);
-            else void driveApi.downloadFile(item.id, item.name, item.archiveKind)
-              .catch(() => showNotification('Không thể tải xuống tệp.', 'error'));
-          }}
-          onToggleStar={() => {}}
-          onDeleteFile={async (id) => {
-            try {
-              await driveApi.moveToTrash(id);
-              await fetchFolders(currentFolderId);
-              showNotification('Đã chuyển tệp vào thùng rác.', 'info');
-            } catch (err: any) {
-              showNotification(apiErrorMessage(err, 'Không thể xoá tệp.'), 'error');
-            }
-          }}
-          onShareItem={(item) => { if (canShare) setShareItem(item); }}
-          onShareFolder={canShare ? (folder) => setShareItem({ id: folder.id, name: folder.name, type: 'folder' }) : undefined}
-          downloadsDisabled={downloadsDisabled}
-          downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
-          onDownloadItem={async (item, confirmUnscanned) => {
-            try {
-              await driveApi.downloadFile(item.id, item.name, item.archiveKind, confirmUnscanned);
-            } catch (error: any) {
-              if (error?.message === UNSCANNED_DOWNLOAD_DISABLED_MESSAGE) setDownloadsDisabled(true);
-              showNotification(error?.message || 'Không thể tải xuống tệp.', 'error');
-            }
-          }}
-          folders={apiFolders}
-          breadcrumb={breadcrumb}
-          onNavigateFolder={handleNavigateFolder}
-          onRenameFolder={handleRenameFolder}
-          onMoveFolder={handleMoveFolder}
-          onTrashFolder={handleTrashFolder}
-          onRenameFile={handleRenameFile}
-          driveKind="DepartmentShared"
-          driveOwnerId={deptId}
-          isReadOnly={isReadOnly || !isDepartmentManager}
-          onRefreshItems={() => fetchFolders(currentFolderId)}
-        />
-      )}
-
-      {activeTab === 'trash' && (
-        <DriveTrashView driveKind="DepartmentShared" driveOwnerId={deptId} />
-      )}
+        onDownloadPackage={() => {
+          void driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind)
+            .catch(() => showNotification('Không thể tải xuống thư mục.', 'error'));
+        }} />}
+      {/* TODO: replace with shared-store scoped file listing when BE endpoint available */}
+      <DriveView
+        items={driveItems}
+        currentUser={currentUser}
+        currentFolderId={currentFolderId}
+        setCurrentFolderId={setCurrentFolderId}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        activeFilter={activeFilter}
+        setActiveFilter={setActiveFilter}
+        onUploadFile={handleUploadFiles}
+        onUploadDirectFile={handleUploadDirectFiles}
+        onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
+        onOpenItem={(item) => {
+          if (item.archiveKind === 'folder' || item.archiveKind === 'batch'
+            || (!item.archiveKind && item.name.toLowerCase().endsWith('.zip'))) setArchiveFile(item);
+          else void driveApi.downloadFile(item.id, item.name, item.archiveKind)
+            .catch(() => showNotification('Không thể tải xuống tệp.', 'error'));
+        }}
+        onToggleStar={() => { }}
+        onDeleteFile={async (id) => {
+          try {
+            await driveApi.moveToTrash(id);
+            await fetchFolders(currentFolderId);
+            showNotification('Đã chuyển tệp vào thùng rác.', 'info');
+          } catch (err: any) {
+            showNotification(apiErrorMessage(err, 'Không thể xoá tệp.'), 'error');
+          }
+        }}
+        onShareItem={(item) => { if (canShare) setShareItem(item); }}
+        onShareFolder={canShare ? (folder) => setShareItem({ id: folder.id, name: folder.name, type: 'folder' }) : undefined}
+        downloadsDisabled={downloadsDisabled}
+        downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
+        onDownloadItem={async (item, confirmUnscanned) => {
+          try {
+            await driveApi.downloadFile(item.id, item.name, item.archiveKind, confirmUnscanned);
+          } catch (error: any) {
+            if (error?.message === UNSCANNED_DOWNLOAD_DISABLED_MESSAGE) setDownloadsDisabled(true);
+            showNotification(error?.message || 'Không thể tải xuống tệp.', 'error');
+          }
+        }}
+        folders={apiFolders}
+        breadcrumb={breadcrumb}
+        onNavigateFolder={handleNavigateFolder}
+        onRenameFolder={handleRenameFolder}
+        onMoveFolder={handleMoveFolder}
+        onTrashFolder={handleTrashFolder}
+        onRenameFile={handleRenameFile}
+        driveKind="DepartmentShared"
+        driveOwnerId={deptId}
+        isReadOnly={isReadOnly || !isDepartmentManager}
+        onRefreshItems={() => fetchFolders(currentFolderId)}
+      />
 
       {shareItem && canShare && (
         <ShareModal key={`${shareItem.type}:${shareItem.id}`} item={shareItem}

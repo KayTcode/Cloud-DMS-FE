@@ -99,6 +99,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           return 'Kho tài liệu & Upload';
         case 'shared-store':
           return 'Kho Chung';
+        case 'trash':
+          return 'Thùng rác phòng ban';
         case 'shared':
           return 'Được chia sẻ';
         case 'ai-notebook':

@@ -33,6 +33,7 @@ import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
 import { PendingQuotaBanner } from '@/features/quota';
 import { DepartmentSharedFilesView } from './views/DepartmentSharedFilesView';
 import { AiNotebookView } from '@/features/ai-chat/views/AiNotebookView';
+import { DriveTrashView } from '@/features/drive/views/DriveTrashView';
 
 const DepartmentAdminPortalContent: React.FC = () => {
   const { user } = useAuth();
@@ -289,21 +290,31 @@ const DepartmentAdminPortalContent: React.FC = () => {
           />
         )}
 
-        {/* 2. CHỨC NĂNG 1: QUẢN LÝ TÀI LIỆU & TẢI TỆP LÊN & THÙNG RÁC PHÒNG BAN */}
-        {(activeTab === 'files' || activeTab === 'trash') && (
+        {/* 2. CHỨC NĂNG 1: TÀI LIỆU CỦA TÔI & UPLOAD (ổ Personal của Trưởng phòng).
+            Tab "Thùng rác cá nhân" nằm bên trong view này, không gắn với nav 'trash'. */}
+        {activeTab === 'files' && (
           <DepartmentFilesView
             department={departmentInfo}
             availableQuotaGB={availableDeptGB}
-            initialTab={activeTab === 'trash' ? 'trash' : 'files'}
+            initialTab="files"
             onQuotaUpdated={refreshData}
             onAddToast={showNotification}
-            onTabChange={(tab) => {
-              if (tab === 'trash') setActiveNav('trash');
-              else setActiveNav('dashboard');
-            }}
             onNavigateToReport={() => handleNavigateTab('report')}
             searchFilter={searchQuery}
             onSearchChange={setSearchQuery}
+          />
+        )}
+
+        {/* THÙNG RÁC PHÒNG BAN = thùng rác của Kho chung (ổ DepartmentShared).
+            Thùng rác cá nhân của từng người do chính họ quản lý, không hiện ở đây. */}
+        {activeTab === 'trash' && departmentId && (
+          <DriveTrashView
+            key={departmentId}
+            driveKind="DepartmentShared"
+            driveOwnerId={departmentId}
+            title={`Thùng rác phòng ban (Kho chung ${departmentInfo.name})`}
+            description="Các tệp và thư mục đã xóa khỏi Kho chung phòng ban. Tự động xóa vĩnh viễn sau 30 ngày."
+            onChanged={refreshData}
           />
         )}
 
