@@ -37,7 +37,7 @@ function setup(size: number, handler?: (n: number, range: [number, number], url:
     sink: { write: async (pos, data) => { writes++; out.set(data, pos); } },
     fetchFn,
   };
-  return { source, out, opts, ranges, fetchFn, writes: () => writes, maxActive: () => maxActive };
+  return { source, out, opts, ranges, calls, fetchFn, writes: () => writes, maxActive: () => maxActive };
 }
 
 const codeOf = async (p: Promise<void>) => {
@@ -106,5 +106,100 @@ describe('downloadRangesParallel', () => {
     ac.abort();
     expect(await codeOf(downloadRangesParallel({ ...t.opts, signal: ac.signal }))).toBe('ABORTED');
     expect(t.writes()).toBe(0);
+  });
+
+  describe('tham so dau vao', () => {
+    const cases: Array<[string, Partial<ParallelRangeOptions>]> = [
+      ['sizeBytes NaN', { sizeBytes: NaN }],
+      ['sizeBytes am', { sizeBytes: -1 }],
+      ['sizeBytes khong nguyen', { sizeBytes: 1.5 }],
+      ['partSizeBytes = 0', { partSizeBytes: 0 }],
+      ['concurrency = 0', { concurrency: 0 }],
+    ];
+    it.each(cases)('%s thi nem PART_FAILED truoc khi fetch/ghi', async (_n, override) => {
+      const t = setup(20);
+      expect(await codeOf(downloadRangesParallel({ ...t.opts, ...override }))).toBe('PART_FAILED');
+      expect(t.fetchFn).not.toHaveBeenCalled();
+      expect(t.writes()).toBe(0);
+    });
+
+    it('sizeBytes = 0 la no-op hop le va goi onProgress(0) mot lan', async () => {
+      const t = setup(0);
+      const onProgress = vi.fn();
+      await downloadRangesParallel({ ...t.opts, onProgress });
+      expect(onProgress.mock.calls).toEqual([[0]]);
+      expect(t.fetchFn).not.toHaveBeenCalled();
+      expect(t.opts.getUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('URL ky het han giua chung', () => {
+    const OLD = 'https://s3/old';
+    it('3 part dong thoi cung 403 thi chi xin URL moi dung 1 lan va retry dung URL moi', async () => {
+      const t = setup(24, (_n, _r, url) => (url === OLD ? new Response('', { status: 403 }) : undefined));
+      await downloadRangesParallel(t.opts);
+      const forced = (t.opts.getUrl as ReturnType<typeof vi.fn>).mock.calls.filter((c) => c[0] === true);
+      expect(forced).toHaveLength(1);
+      expect(t.calls.filter((c) => c.url === OLD)).toHaveLength(3);
+      const after = t.calls.filter((c) => c.url !== OLD);
+      expect(after).toHaveLength(3);
+      expect(after.every((c) => c.url === 'https://s3/new')).toBe(true);
+      expect(Array.from(t.out)).toEqual(Array.from(t.source));
+    });
+
+    it('403 lien tuc thi tieu hao luot thu va ket thuc PART_FAILED', async () => {
+      const t = setup(8, () => new Response('', { status: 403 }));
+      expect(await codeOf(downloadRangesParallel({ ...t.opts, maxRetries: 2 }))).toBe('PART_FAILED');
+      expect(t.fetchFn).toHaveBeenCalledTimes(3);
+      expect(t.writes()).toBe(0);
+    });
+  });
+
+  describe('loi va huy', () => {
+    const flush = async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); };
+
+    it('part loi vinh vien thi huy worker khac va khong ghi sau khi da reject', async () => {
+      const t = setup(24);
+      const signals: AbortSignal[] = [];
+      const real = t.opts.fetchFn!;
+      const fetchFn = vi.fn(async (u: RequestInfo | URL, i?: RequestInit) => {
+        const range = (i?.headers as Record<string, string>).Range;
+        if (range === 'bytes=0-7') return new Response('', { status: 500 });
+        signals.push(i!.signal!);
+        for (let k = 0; k < 20; k++) await Promise.resolve(); // bo qua abort de thu guard truoc khi ghi
+        return real(u, i);
+      }) as unknown as typeof fetch;
+      let rejected = false;
+      let writesAtReject = -1;
+      await downloadRangesParallel({ ...t.opts, fetchFn, maxRetries: 0 }).catch((e) => {
+        rejected = true;
+        writesAtReject = t.writes();
+        expect((e as ParallelDownloadError).code).toBe('PART_FAILED');
+      });
+      expect(rejected).toBe(true);
+      await flush();
+      expect(t.writes()).toBe(writesAtReject);
+      expect(t.writes()).toBe(0);
+      expect(signals.length).toBeGreaterThan(0);
+      expect(signals.every((s) => s.aborted)).toBe(true);
+    });
+
+    it('nguoi dung abort giua chung thi nem ABORTED', async () => {
+      const t = setup(24);
+      const ac = new AbortController();
+      let started = 0;
+      const fetchFn = vi.fn((_u: RequestInfo | URL, i?: RequestInit) => {
+        started++;
+        return new Promise<Response>((_res, rej) => {
+          i!.signal!.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')));
+        });
+      }) as unknown as typeof fetch;
+      const p = downloadRangesParallel({ ...t.opts, fetchFn, signal: ac.signal });
+      await flush();
+      expect(started).toBe(3);
+      ac.abort();
+      expect(await codeOf(p)).toBe('ABORTED');
+      expect(t.writes()).toBe(0);
+    });
   });
 });

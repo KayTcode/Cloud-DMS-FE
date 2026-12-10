@@ -45,6 +45,19 @@ export async function downloadRangesParallel(opts: ParallelRangeOptions): Promis
     maxRetries = 3,
     retryDelayMs = 500,
   } = opts;
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0) {
+    throw new ParallelDownloadError('PART_FAILED', `sizeBytes khong hop le: ${sizeBytes}`);
+  }
+  if (!Number.isSafeInteger(partSizeBytes) || partSizeBytes < 1) {
+    throw new ParallelDownloadError('PART_FAILED', `partSizeBytes khong hop le: ${partSizeBytes}`);
+  }
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
+    throw new ParallelDownloadError('PART_FAILED', `concurrency khong hop le: ${concurrency}`);
+  }
+  if (sizeBytes === 0) {
+    onProgress?.(0);
+    return;
+  }
   const fetchFn = opts.fetchFn ?? fetch;
   const partCount = Math.ceil(sizeBytes / partSizeBytes);
 
