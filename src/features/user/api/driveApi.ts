@@ -3,6 +3,7 @@ import { API_ENDPOINTS } from '@/api/endpoints';
 import { packageForStorage, extractStorageZip } from '@/services/upload/storageZip';
 import { CloudDirectUploader, DirectUploadProgress } from '@/services/upload/CloudDirectUploader';
 import { downloadViaLink } from '@/services/download/linkDownload';
+import { tryParallelS3Download } from '@/services/download/s3ParallelDownload';
 import {
   DriveItem,
   FileType,
@@ -439,6 +440,21 @@ export const driveApi = {
               'Tệp này quá lớn để quét virus. Hệ thống đã chặn các loại tệp thực thi, nhưng không thể đảm bảo tệp an toàn. Chỉ mở nếu bạn tin người gửi.'
             )
           : false);
+
+    if (archiveKind === 'folder' || archiveKind === 'batch') {
+      const outcome = await tryParallelS3Download(fileId, fileName + '.zip', {
+        getReadAccess: async (id) => {
+          const res: any = await apiClient.get(`/files/${id}/read-access`, { params: { purpose: 'download' } });
+          const d = res?.value ?? res?.data ?? res;
+          return { url: d.url, sizeBytes: d.sizeBytes, supportsRange: d.supportsRange };
+        },
+        showSaveFilePicker:
+          typeof window !== 'undefined' && typeof (window as any).showSaveFilePicker === 'function'
+            ? (opts) => (window as any).showSaveFilePicker(opts)
+            : undefined,
+      });
+      if (outcome !== 'unsupported') return;
+    }
 
     {
       try {
