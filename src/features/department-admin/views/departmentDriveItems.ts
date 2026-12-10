@@ -79,7 +79,7 @@ export function mapDriveChildrenToItems(
       starred: false,
       trashed: false,
       sharedWith: [],
-      tags: ['Google Drive'],
+      tags: [],
       metadata: f.metadata ? {
         id: f.metadata.id || '',
         fileEntryId: f.metadata.fileEntryId || f.id,

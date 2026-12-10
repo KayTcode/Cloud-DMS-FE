@@ -74,7 +74,7 @@ export const mapFileEntryToDriveItem = (dto: any, isTrash = false): DriveItem =>
     starred: Boolean(dto.isStarred),
     trashed: isTrash || Boolean(dto.isDeleted),
     sharedWith: dto.isShared ? ['shared'] : (dto.sharedWith || []),
-    tags: [dto.contentType?.split('/')[1]?.toUpperCase() || ext?.toUpperCase() || 'FILE'],
+    tags: [],
     metadata: dto.metadata || null,
     department: dto.departmentName || '',
     authorName: dto.authorName || undefined,
