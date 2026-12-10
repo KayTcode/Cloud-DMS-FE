@@ -752,7 +752,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   <Pencil className="w-3.5 h-3.5" />
                                   Đổi tên
                                 </button>
-                                {onShareFolder && driveKind !== 'DepartmentShared' && !folder.isPendingHandover && (
+                                {onShareFolder && (!folder.isPendingHandover || driveKind === 'DepartmentShared') && (
                                   <button type="button" onClick={(e) => { e.stopPropagation(); setFolderMenuOpenId(null); onShareFolder(folder); }}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700">
                                     <Share2 className="w-3.5 h-3.5" /> Chia sẻ thư mục
@@ -927,7 +927,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 file={file}
                                 docModals={docModals}
                                 onDownload={() => onDownloadItem(file)}
-                                onShare={() => onShareItem(file)}
+                                onShare={isReadOnly ? undefined : () => onShareItem(file)}
                                 onRename={() => {
                                   setRenameFileValue(file.name);
                                   setRenamingFileId(file.id);
@@ -1185,7 +1185,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   file={file}
                                   docModals={docModals}
                                   onDownload={() => onDownloadItem(file)}
-                                  onShare={() => onShareItem(file)}
+                                  onShare={isReadOnly ? undefined : () => onShareItem(file)}
                                   onRename={() => {
                                     setRenameFileValue(file.name);
                                     setRenamingFileId(file.id);

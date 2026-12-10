@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { DriveView } from '@/features/user/views/DriveView';
 import { DriveTrashView } from '@/features/user/views/DriveTrashView';
 import { ArchiveBrowser } from '@/features/user/components/ArchiveBrowser';
+import { ShareModal, type ShareTarget } from '@/features/user/components/ShareModal';
 import { MoveFolderModal } from '@/features/user/components/MoveFolderModal';
 import { folderApi } from '@/features/user/api/folderApi';
 import { mapDriveChildrenToItems } from './departmentDriveItems';
@@ -36,6 +37,7 @@ export const SharedStoreView: React.FC = () => {
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [driveItems, setDriveItems] = useState<DriveItem[]>([]);
   const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
+  const [shareItem, setShareItem] = useState<ShareTarget | null>(null);
   // F7: learned reactively from the first UNSCANNED_DOWNLOAD_DISABLED 403
   // this screen sees — not fetched proactively.
   const [downloadsDisabled, setDownloadsDisabled] = useState(false);
@@ -51,6 +53,8 @@ export const SharedStoreView: React.FC = () => {
   } | null>(null);
 
   const deptId = departmentId || '';
+  const isDepartmentManager = authUser?.role === 'DepartmentAdmin' && authUser.departmentId === deptId;
+  const canShare = isDepartmentManager && !isReadOnly;
   const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => { if (notifTimerRef.current) clearTimeout(notifTimerRef.current); }, []);
@@ -351,7 +355,8 @@ export const SharedStoreView: React.FC = () => {
               showNotification(apiErrorMessage(err, 'Không thể xoá tệp.'), 'error');
             }
           }}
-          onShareItem={() => {}}
+          onShareItem={(item) => { if (canShare) setShareItem(item); }}
+          onShareFolder={canShare ? (folder) => setShareItem({ id: folder.id, name: folder.name, type: 'folder' }) : undefined}
           downloadsDisabled={downloadsDisabled}
           downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
           onDownloadItem={async (item, confirmUnscanned) => {
@@ -371,13 +376,20 @@ export const SharedStoreView: React.FC = () => {
           onRenameFile={handleRenameFile}
           driveKind="DepartmentShared"
           driveOwnerId={deptId}
-          isReadOnly={isReadOnly}
+          isReadOnly={isReadOnly || !isDepartmentManager}
           onRefreshItems={() => fetchFolders(currentFolderId)}
         />
       )}
 
       {activeTab === 'trash' && (
         <DriveTrashView driveKind="DepartmentShared" driveOwnerId={deptId} />
+      )}
+
+      {shareItem && canShare && (
+        <ShareModal key={`${shareItem.type}:${shareItem.id}`} item={shareItem}
+          onClose={() => setShareItem(null)}
+          onShareSuccess={(message) => showNotification(message, 'success')}
+          onChanged={() => { void fetchFolders(currentFolderId); }} />
       )}
 
       {/* New Folder Modal */}
