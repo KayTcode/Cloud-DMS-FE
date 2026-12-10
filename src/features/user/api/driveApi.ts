@@ -446,7 +446,7 @@ export const driveApi = {
         getReadAccess: async (id) => {
           const res: any = await apiClient.get(`/files/${id}/read-access`, { params: { purpose: 'download' } });
           const d = res?.value ?? res?.data ?? res;
-          return { url: d.url, sizeBytes: d.sizeBytes, supportsRange: d.supportsRange };
+          return { url: d.url, sizeBytes: d.sizeBytes, supportsRange: d.supportsRange, documentVersion: d.documentVersion };
         },
         showSaveFilePicker:
           typeof window !== 'undefined' && typeof (window as any).showSaveFilePicker === 'function'

@@ -26,7 +26,7 @@ function setup(size: number, handler?: (n: number, range: [number, number], url:
     active--;
     const custom = handler?.(calls.length, [a, b], String(url));
     if (custom) return custom;
-    return new Response(source.slice(a, b + 1), { status: 206 });
+    return new Response(source.slice(a, b + 1), { status: 206, headers: { 'Content-Range': `bytes ${a}-${b}/${size}` } });
   }) as unknown as typeof fetch;
   const opts: ParallelRangeOptions = {
     sizeBytes: size,
@@ -81,10 +81,36 @@ describe('downloadRangesParallel', () => {
   });
 
   it('part tra thieu byte thi coi la loi PART_FAILED', async () => {
-    const t = setup(8, () => new Response(new Uint8Array(3), { status: 206 }));
+    const t = setup(8, () => new Response(new Uint8Array(3), { status: 206, headers: { 'Content-Range': 'bytes 0-7/8' } }));
     expect(await codeOf(downloadRangesParallel({ ...t.opts, maxRetries: 2 }))).toBe('PART_FAILED');
     expect(t.fetchFn).toHaveBeenCalledTimes(3);
     expect(t.writes()).toBe(0);
+  });
+
+  it('Content-Range co tong khac sizeBytes thi PART_FAILED, khong ghi, khong retry', async () => {
+    const t = setup(8, (_n, [a, b]) => new Response(new Uint8Array(b - a + 1), { status: 206, headers: { 'Content-Range': `bytes ${a}-${b}/999` } }));
+    expect(await codeOf(downloadRangesParallel(t.opts))).toBe('PART_FAILED');
+    expect(t.writes()).toBe(0);
+    expect(t.fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('thieu Content-Range thi PART_FAILED va khong ghi', async () => {
+    const t = setup(8, (_n, [a, b]) => new Response(new Uint8Array(b - a + 1), { status: 206 }));
+    expect(await codeOf(downloadRangesParallel(t.opts))).toBe('PART_FAILED');
+    expect(t.writes()).toBe(0);
+  });
+
+  it('getUrl(true) reject mot lan thi lan thu sau goi lai getUrl va hoan tat', async () => {
+    const t = setup(8, (_n, _r, url) => (url === 'https://s3/old' ? new Response('', { status: 403 }) : undefined));
+    let refreshes = 0;
+    const getUrl = vi.fn(async (force: boolean) => {
+      if (!force) return 'https://s3/old';
+      if (refreshes++ === 0) throw new Error('read-access down');
+      return 'https://s3/new';
+    });
+    await downloadRangesParallel({ ...t.opts, getUrl, maxRetries: 3 });
+    expect(refreshes).toBe(2);
+    expect(Array.from(t.out)).toEqual(Array.from(t.source));
   });
 
   it('loi mang thoang qua duoc thu lai roi thanh cong', async () => {

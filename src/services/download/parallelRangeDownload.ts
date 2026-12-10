@@ -75,9 +75,14 @@ export async function downloadRangesParallel(opts: ParallelRangeOptions): Promis
 
   // Single-flight: workers that saw the same expired URL share one refresh.
   let urlP: Promise<string> | undefined;
-  const currentUrl = () => (urlP ??= getUrl(false));
+  // A rejected shared promise is dropped so the next attempt calls getUrl again.
+  const track = (p: Promise<string>) => {
+    p.catch(() => { if (urlP === p) urlP = undefined; });
+    return p;
+  };
+  const currentUrl = () => (urlP ??= track(getUrl(false)));
   const refreshUrl = (used: Promise<string>) => {
-    if (urlP === used) urlP = getUrl(true);
+    if (urlP === used) urlP = track(getUrl(true));
     return urlP!;
   };
 
@@ -101,6 +106,10 @@ export async function downloadRangesParallel(opts: ParallelRangeOptions): Promis
           continue;
         }
         if (res.status !== 206) { lastReason = `HTTP ${res.status}`; continue; }
+        const total = /\/(\d+)\s*$/.exec(res.headers.get('Content-Range') ?? '')?.[1];
+        if (total === undefined || Number(total) !== sizeBytes) {
+          throw new ParallelDownloadError('PART_FAILED', `Content-Range tong khong khop: ${total ?? 'thieu'}/${sizeBytes}`);
+        }
         const data = new Uint8Array(await res.arrayBuffer());
         if (data.byteLength !== expected) { lastReason = `thieu byte ${data.byteLength}/${expected}`; continue; }
         if (ctrl.signal.aborted) return;

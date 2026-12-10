@@ -1,6 +1,6 @@
-import { downloadRangesParallel } from './parallelRangeDownload';
+import { downloadRangesParallel, ParallelDownloadError } from './parallelRangeDownload';
 
-export interface ReadAccessInfo { url: string; sizeBytes: number; supportsRange: boolean }
+export interface ReadAccessInfo { url: string; sizeBytes: number; supportsRange: boolean; documentVersion: number }
 
 export type FileSystemFileHandleLike = {
   createWritable(): Promise<{
@@ -36,16 +36,29 @@ export async function tryParallelS3Download(
     handle = await deps.showSaveFilePicker({ suggestedName: saveAsName });
   } catch (e: any) {
     if (e?.name === 'AbortError') return 'cancelled';
-    throw e;
+    // A slow read-access can consume the click activation (SecurityError/NotAllowedError); use the ticket path.
+    return 'unsupported';
   }
 
-  const writable = await handle.createWritable();
+  let writable: Awaited<ReturnType<FileSystemFileHandleLike['createWritable']>>;
+  try {
+    writable = await handle.createWritable();
+  } catch {
+    return 'unsupported';
+  }
   let written = 0;
   try {
     await downloadRangesParallel({
       sizeBytes: info.sizeBytes,
       fetchFn: deps.fetchFn,
-      getUrl: async (forceRefresh) => (forceRefresh ? (await deps.getReadAccess(fileId)).url : info.url),
+      getUrl: async (forceRefresh) => {
+        if (!forceRefresh) return info.url;
+        const fresh = await deps.getReadAccess(fileId);
+        if (fresh.documentVersion !== info.documentVersion || fresh.sizeBytes !== info.sizeBytes) {
+          throw new ParallelDownloadError('PART_FAILED', 'File da doi phien ban trong luc tai');
+        }
+        return fresh.url;
+      },
       sink: {
         write: async (position, data) => {
           await writable.write({ type: 'write', position, data });
@@ -57,6 +70,7 @@ export async function tryParallelS3Download(
     return 'done';
   } catch (e) {
     await writable.abort().catch(() => {});
+    // shortcut: early failure leaves a 0-byte file at the chosen path and a second save flow; upgrade by calling handle.remove?.() where supported.
     if (written === 0) return 'unsupported';
     throw e;
   }
