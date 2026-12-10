@@ -9,14 +9,10 @@ import {
   Building2,
   Layers,
   Activity,
-  Key,
-  SlidersHorizontal,
   AlertTriangle,
 } from 'lucide-react';
 import { StorageProviderItem } from '../types';
 import { ConnectProviderModal } from '../components/ConnectProviderModal';
-import { EditProviderModal } from '../components/EditProviderModal';
-import { EditHeadroomModal } from '../components/EditHeadroomModal';
 import { ReconnectOneDriveModal } from '../components/ReconnectOneDriveModal';
 import {
   getStorageProvidersApi,
@@ -40,8 +36,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
 }) => {
   const [providers, setProviders] = useState<StorageProviderItem[]>(initialProviders);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
-  const [editingProvider, setEditingProvider] = useState<StorageProviderItem | null>(null);
-  const [editingHeadroomProvider, setEditingHeadroomProvider] = useState<StorageProviderItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   // Tệp đã yêu cầu xoá vĩnh viễn nhưng cloud chưa xoá xong: vẫn chiếm dung lượng thật. Không
   // hiện ra thì một tệp kẹt có thể nằm im hàng chục giờ mà không ai biết.
@@ -250,13 +244,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
                       </span>
                     )}
                     <button
-                      onClick={() => setEditingProvider(p)}
-                      title="Cập nhật Token / Chứng chỉ"
-                      className="p-1.5 rounded-full text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                    >
-                      <Key className="w-4 h-4" />
-                    </button>
-                    <button
                       onClick={() => handleDeleteProvider(p.id, p.name)}
                       title="Ngắt kết nối kho lưu trữ này"
                       className="p-1.5 rounded-full text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -352,9 +339,9 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
                 </div>
               </div>
 
-              {/* Card Footer */}
-              <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-end gap-2">
-                {health !== 'ok' && (
+              {/* Card Footer (OneDrive reconnect) */}
+              {health !== 'ok' && (
+                <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-end gap-2">
                   <button
                     onClick={() => setReconnectProvider(p)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-full border border-rose-200/60 transition-colors cursor-pointer"
@@ -363,26 +350,8 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Kết nối lại</span>
                   </button>
-                )}
-
-                <button
-                  onClick={() => setEditingHeadroomProvider(p)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-full border border-indigo-200/60 transition-colors cursor-pointer"
-                  title="Chỉnh khoảng chừa"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>Khoảng chừa</span>
-                </button>
-
-                <button
-                  onClick={() => setEditingProvider(p)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-full border border-blue-200/60 transition-colors cursor-pointer"
-                  title="Cập nhật Token hoặc Credentials"
-                >
-                  <Key className="w-3.5 h-3.5" />
-                  <span>Cập nhật Token</span>
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           );
         })}
@@ -392,28 +361,6 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
       <ConnectProviderModal
         isOpen={isConnectModalOpen}
         onClose={() => setIsConnectModalOpen(false)}
-        onSuccess={(msg) => {
-          if (onAddToast) onAddToast('success', msg);
-          fetchProviders();
-        }}
-      />
-
-      {/* Edit Provider Modal */}
-      <EditProviderModal
-        isOpen={!!editingProvider}
-        provider={editingProvider}
-        onClose={() => setEditingProvider(null)}
-        onSuccess={(msg) => {
-          if (onAddToast) onAddToast('success', msg);
-          fetchProviders();
-        }}
-      />
-
-      {/* Edit Headroom Modal */}
-      <EditHeadroomModal
-        isOpen={!!editingHeadroomProvider}
-        provider={editingHeadroomProvider}
-        onClose={() => setEditingHeadroomProvider(null)}
         onSuccess={(msg) => {
           if (onAddToast) onAddToast('success', msg);
           fetchProviders();

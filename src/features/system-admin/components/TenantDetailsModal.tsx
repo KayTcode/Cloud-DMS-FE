@@ -90,7 +90,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
     realQuota, providers, selectedProviderId, selectProvider, quotaValue, quotaUnit, setQuotaValueAndUnit,
     quotaErrorMessage, quotaSuccessMessage, isSavingQuota, isTenantSuspended, providerAvailable,
     availabilityError, availabilityLoading, quotaLoading, validInput, targetQuotaBytes, deltaBytes,
-    isChanged, isAboveMax, canSave, maxAllowedBytes, providerRemainingBytes,
+    isChanged, isAboveMax, isBelowMin, minAllowedBytes, canSave, maxAllowedBytes, providerRemainingBytes,
     handleResetQuota, handleSaveQuota, refreshAvailability, retry, clearQuotaSuccessMessage, clearQuotaErrorMessage,
   } = useTenantQuotaEditor(tenant, onQuotaUpdated);
 
@@ -131,9 +131,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
   const remainingQuotaDisplay = formatBytes(unallocatedBytes);
   const allocatedToDeptsDisplay = formatBytes(allocatedToDeptsBytes);
 
-  // Advisory only: the backend permits reductions below committed/used bytes and applies quota locks.
-  const minRequiredBytes = Math.max(allocatedToDeptsBytes, actualPhysicalUsedBytes);
-  const isBelowCommitments = validInput && targetQuotaBytes !== null && targetQuotaBytes < minRequiredBytes;
   const selectedProvider = providers.find(p => p.id === selectedProviderId);
   const providerRemainingGB = providerRemainingBytes / UNIT_BYTES.GB;
 
@@ -766,19 +763,19 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                     onEmpty={u => setQuotaValueAndUnit(null, u)}
                     preservePrecision
                     required
-                    error={!quotaLoading && !validInput ? 'Vui lòng nhập quota hợp lệ; nhập 0 để thu hồi hạn mức.' : null}
+                    error={!quotaLoading && !validInput ? 'Vui lòng nhập quota hợp lệ, không được để trống.' : null}
                     maxBytes={maxAllowedBytes}
-                    minBytes={0}
+                    minBytes={minAllowedBytes}
                     disabled={isTenantSuspended || isSavingQuota || quotaLoading}
-                    helperText={`Có thể nhập 0. Giảm dưới mức đã dùng/đã phân bổ sẽ áp dụng cơ chế khóa quota. Tối đa hiện tại: ${formatQuotaAuto(maxAllowedBytes)}.`}
+                    helperText={`Tối thiểu: ${formatQuotaAuto(minAllowedBytes)}. Chỉ thu hồi phần chưa cấp cho phòng ban và chưa dùng. Tối đa hiện tại: ${formatQuotaAuto(maxAllowedBytes)}.`}
                   />
                 </div>
 
                 {/* Validation warnings */}
-                {isBelowCommitments && (
+                {isBelowMin && (
                   <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                    <span>Hạn mức thấp hơn phần đã phân bổ/đã dùng. Hệ thống sẽ áp dụng khóa quota theo quy tắc hiện tại; dữ liệu được giữ nguyên.</span>
+                    <span>Không thể lưu dưới {formatQuotaAuto(minAllowedBytes)} vì quota đã được cấp cho phòng ban hoặc đang dùng. Hãy giảm hạn mức phòng ban trước.</span>
                   </div>
                 )}
 

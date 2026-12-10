@@ -55,11 +55,13 @@ describe('tenant quota editing', () => {
     act(() => result.current.handleResetQuota()); expect(result.current.quotaValue).toBe(0);
   });
 
-  it('allows explicit zero below usage and allocations, then awaits pool and parent refresh', async () => {
+  it('allows explicit zero when nothing is used or allocated, then awaits pool and parent refresh', async () => {
+    const empty = (bytes: number) => ({ ...quota(bytes), allocatedToDepartmentsBytes: 0, actualStorageUsedBytes: 0 });
+    api.quota.mockResolvedValue(empty(10 * GB));
     const updated = deferred<void>(), refresh = deferred<ReturnType<typeof pool>>();
     const onUpdated = vi.fn(() => updated.promise);
     const { result } = renderHook(() => useTenantQuotaEditor(tenant('A'), onUpdated)); await ready(result);
-    api.quota.mockResolvedValue(quota(0)); api.available.mockReturnValueOnce(refresh.promise);
+    api.quota.mockResolvedValue(empty(0)); api.available.mockReturnValueOnce(refresh.promise);
     act(() => result.current.setQuotaValueAndUnit(0, 'GB')); expect(result.current.canSave).toBe(true);
     let saving!: Promise<void>; act(() => { saving = result.current.handleSaveQuota(); });
     await waitFor(() => expect(api.available).toHaveBeenCalledTimes(2));
@@ -70,6 +72,29 @@ describe('tenant quota editing', () => {
     await act(async () => { updated.resolve(); await saving; });
     expect(result.current.quotaValue).toBe(0); expect(result.current.providerRemainingBytes).toBe(15 * GB);
     expect(api.save).toHaveBeenCalledWith('A', { storageProviderId: 'P', quotaBytes: 0 });
+  });
+
+  it('blocks 100 GB to 20 GB when 50 GB is already assigned to a department, and allows the exact floor', async () => {
+    api.quota.mockResolvedValue({ ...quota(100 * GB), allocatedToDepartmentsBytes: 50 * GB, actualStorageUsedBytes: 0 });
+    const { result } = renderHook(() => useTenantQuotaEditor(tenant('A'))); await ready(result);
+    act(() => result.current.setQuotaValueAndUnit(20, 'GB'));
+    expect(result.current.minAllowedBytes).toBe(50 * GB);
+    expect(result.current.isBelowMin).toBe(true); expect(result.current.canSave).toBe(false);
+    await act(async () => result.current.handleSaveQuota());
+    expect(api.save).not.toHaveBeenCalled(); expect(result.current.quotaErrorMessage).toContain('phòng ban');
+    act(() => result.current.setQuotaValueAndUnit(50, 'GB')); expect(result.current.canSave).toBe(true);
+    act(() => result.current.setQuotaValueAndUnit(0, 'GB')); expect(result.current.canSave).toBe(false);
+  });
+
+  it('honors the server floor and distinct per-provider commitments rather than only aggregate usage', async () => {
+    api.quota.mockResolvedValue({ ...quota(100 * GB), allocatedToDepartmentsBytes: 0, actualStorageUsedBytes: 30 * GB,
+      minimumQuotaBytes: 70 * GB, allocations: [
+        { usedBytes: 0, allocatedToChildrenBytes: 40 * GB }, { usedBytes: 30 * GB, allocatedToChildrenBytes: 0 },
+      ] });
+    const { result } = renderHook(() => useTenantQuotaEditor(tenant('A'))); await ready(result);
+    expect(result.current.minAllowedBytes).toBe(70 * GB);
+    act(() => result.current.setQuotaValueAndUnit(69, 'GB')); expect(result.current.canSave).toBe(false);
+    act(() => result.current.setQuotaValueAndUnit(70, 'GB')); expect(result.current.canSave).toBe(true);
   });
 
   it('uses exact bytes for limits and preserves an existing fractional quota', async () => {
@@ -85,7 +110,7 @@ describe('tenant quota editing', () => {
     const { result } = renderHook(() => useTenantQuotaEditor(tenant('A')));
     await waitFor(() => expect(result.current.availabilityError).toContain('offline'));
     act(() => result.current.setQuotaValueAndUnit(11, 'GB')); expect(result.current.canSave).toBe(false);
-    act(() => result.current.setQuotaValueAndUnit(0, 'GB')); expect(result.current.canSave).toBe(true);
+    act(() => result.current.setQuotaValueAndUnit(9, 'GB')); expect(result.current.canSave).toBe(true);
   });
 
   it('reports a persisted save separately from a failed refresh and requires reload for increases', async () => {

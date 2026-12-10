@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getAuthClient, AuthRequestError } from '@/api/authClient';
-import { validateInvitationPassword } from '../invitationPassword';
+import { validateInvitationPassword, getPasswordStrength, PASSWORD_MIN, PASSWORD_MAX } from '../invitationPassword';
 import type { InvitationInfo } from '@/api/authClient';
 
 export const AcceptInvitationPage: React.FC = () => {
@@ -36,6 +36,8 @@ export const AcceptInvitationPage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [confirmTouched, setConfirmTouched] = useState(false);
 
   // Xoá query string khỏi URL một lần
   useEffect(() => {
@@ -84,21 +86,21 @@ export const AcceptInvitationPage: React.FC = () => {
 
   const getRoleMeta = (type?: string) => {
     switch (type) {
-      case 'DepartmentAdmin':
+      case 'DepartmentAdminInvitation':
         return {
           title: 'Kích hoạt Quản trị viên Phòng ban',
           subtitle: 'Thiết lập mật khẩu để quản trị và phân quyền phòng ban',
           badge: 'Quản trị viên Phòng ban',
           redirectText: 'Đang chuyển hướng tới Cổng Quản trị Phòng ban...',
         };
-      case 'Employee':
+      case 'EmployeeInvitation':
         return {
           title: 'Kích hoạt Tài khoản Nhân viên',
           subtitle: 'Thiết lập mật khẩu để truy cập tài liệu và làm việc',
           badge: 'Nhân viên',
           redirectText: 'Đang chuyển hướng tới Không gian làm việc...',
         };
-      default:
+      default: // TenantAdminInvitation và các trường hợp khác
         return {
           title: 'Kích hoạt Quản trị viên Tổ chức',
           subtitle: 'Thiết lập mật khẩu bảo mật để truy cập cổng Tenant Admin',
@@ -109,6 +111,10 @@ export const AcceptInvitationPage: React.FC = () => {
   };
 
   const roleMeta = getRoleMeta(invitationInfo?.type);
+  const strength = getPasswordStrength(newPassword);
+  const strengthLabel = ['', 'Rất yếu', 'Yếu', 'Trung bình', 'Mạnh', 'Rất mạnh'][strength.score];
+  const strengthColor = ['', 'bg-red-500', 'bg-orange-500', 'bg-yellow-400', 'bg-blue-500', 'bg-emerald-500'][strength.score];
+  const confirmMismatch = confirmTouched && confirmPassword.length > 0 && confirmPassword !== newPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,7 +242,7 @@ export const AcceptInvitationPage: React.FC = () => {
 
                 <div className="flex items-center gap-1.5 text-xs text-slate-400 pt-1 border-t border-slate-700/50">
                   <Mail className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Email: {invitationInfo?.email}</span>
+                  <span>Email: {invitationInfo?.email?.toLowerCase()}</span>
                 </div>
 
                 {invitationInfo?.expiresAt && (
@@ -258,14 +264,19 @@ export const AcceptInvitationPage: React.FC = () => {
               {/* Password form */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Mật khẩu mới</label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-semibold text-slate-300">Mật khẩu mới</label>
+                    <span className="text-[10px] text-slate-500">{newPassword.length}/{PASSWORD_MAX}</span>
+                  </div>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type={showNew ? 'text' : 'password'}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Tối thiểu 12 ký tự"
+                      onBlur={() => setPasswordTouched(true)}
+                      placeholder={`${PASSWORD_MIN}–${PASSWORD_MAX} ký tự`}
+                      maxLength={PASSWORD_MAX}
                       className="w-full bg-slate-950/80 border border-slate-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-slate-100 text-xs rounded-xl pl-10 pr-10 py-2.5 placeholder:text-slate-500 transition-all outline-none"
                       required
                       disabled={pageState === 'submitting'}
@@ -279,6 +290,41 @@ export const AcceptInvitationPage: React.FC = () => {
                       {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+
+                  {/* Strength bar */}
+                  {newPassword.length > 0 && (
+                    <div className="mt-2 space-y-1.5">
+                      <div className="flex gap-1">
+                        {[1, 2, 3, 4, 5].map((i) => (
+                          <div
+                            key={i}
+                            className={`h-1 flex-1 rounded-full transition-all ${i <= strength.score ? strengthColor : 'bg-slate-700'}`}
+                          />
+                        ))}
+                      </div>
+                      {strengthLabel && (
+                        <p className={`text-[10px] font-medium ${strengthColor.replace('bg-', 'text-')}`}>{strengthLabel}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Requirements checklist */}
+                  {(passwordTouched || newPassword.length > 0) && (
+                    <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                      {([
+                        [strength.checks.length, `${PASSWORD_MIN}–${PASSWORD_MAX} ký tự`],
+                        [strength.checks.uppercase, 'Chữ hoa (A–Z)'],
+                        [strength.checks.lowercase, 'Chữ thường (a–z)'],
+                        [strength.checks.number, 'Chữ số (0–9)'],
+                        [strength.checks.special, 'Ký tự đặc biệt (!@#...)'],
+                      ] as [boolean, string][]).map(([ok, label]) => (
+                        <span key={label} className={`flex items-center gap-1 text-[10px] ${ok ? 'text-emerald-400' : 'text-slate-500'}`}>
+                          <span>{ok ? '✓' : '○'}</span>
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -289,8 +335,14 @@ export const AcceptInvitationPage: React.FC = () => {
                       type={showConfirm ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
+                      onBlur={() => setConfirmTouched(true)}
                       placeholder="Nhập lại mật khẩu"
-                      className="w-full bg-slate-950/80 border border-slate-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-slate-100 text-xs rounded-xl pl-10 pr-10 py-2.5 placeholder:text-slate-500 transition-all outline-none"
+                      maxLength={PASSWORD_MAX}
+                      className={`w-full bg-slate-950/80 border focus:ring-2 text-slate-100 text-xs rounded-xl pl-10 pr-10 py-2.5 placeholder:text-slate-500 transition-all outline-none ${
+                        confirmMismatch
+                          ? 'border-red-500/70 focus:border-red-500 focus:ring-red-500/20'
+                          : 'border-slate-700/80 focus:border-blue-500 focus:ring-blue-500/20'
+                      }`}
                       required
                       disabled={pageState === 'submitting'}
                     />
@@ -303,6 +355,9 @@ export const AcceptInvitationPage: React.FC = () => {
                       {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  {confirmMismatch && (
+                    <p className="mt-1 text-[10px] text-red-400">Mật khẩu xác nhận không khớp.</p>
+                  )}
                 </div>
 
                 <button

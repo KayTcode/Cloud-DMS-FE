@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { SharedFilesView } from '@/features/user/views/SharedFilesView';
-import { ArchiveBrowser } from '@/features/user/components/ArchiveBrowser';
-import { driveApi } from '@/features/user/api/driveApi';
-import { DriveItem } from '@/features/user/types';
+import { SharedFilesView } from '@/features/drive/views/SharedFilesView';
+import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
+import { driveApi } from '@/features/drive/api/driveApi';
+import { DriveItem } from '@/features/drive/types';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 
 interface Props {

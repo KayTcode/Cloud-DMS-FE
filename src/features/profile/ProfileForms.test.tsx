@@ -21,6 +21,8 @@ describe('own profile form', () => {
     api.getMe.mockResolvedValue({ ...me, role, roles: [role], timezone: 'Asia/Ho_Chi_Minh' });
     render(<OwnProfileForm />);
     await screen.findByLabelText('Địa chỉ');
+    expect(screen.getByLabelText('Họ')).toHaveValue('First');
+    expect(screen.getByLabelText('Tên đệm và tên')).toHaveValue('Last');
     expect(screen.getByRole('heading', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Chức danh')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Múi giờ')).not.toBeInTheDocument();

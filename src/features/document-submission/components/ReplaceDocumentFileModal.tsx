@@ -8,7 +8,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
-import { driveApi, formatBytes } from '@/features/user/api/driveApi';
+import { driveApi, formatBytes } from '@/features/drive/api/driveApi';
 import { DEFAULT_RETENTION_DAYS, RetentionSelector } from '@/components/upload/RetentionSelector';
 
 interface ReplaceDocumentFileModalProps {

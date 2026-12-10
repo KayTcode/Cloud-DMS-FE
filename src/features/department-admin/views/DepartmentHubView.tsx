@@ -7,7 +7,6 @@ import {
   HardDrive,
   ShieldCheck,
   ArrowRight,
-  UserPlus,
   FolderTree,
   Sparkles,
   Database,
@@ -139,16 +138,6 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
           </div>
         </div>
 
-        {/* Quick Actions */}
-        <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto">
-          <button
-            onClick={onOpenAddMember}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow-sm transition-all cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Mời nhân viên</span>
-          </button>
-        </div>
       </div>
 
       {/* 2. HÀNG 4 THẺ KPI CHỈ SỐ CỐT LÕI (Chuẩn Google Drive) */}

@@ -20,8 +20,6 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
   availableQuotaGB,
   onAdd,
 }) => {
-  if (!isOpen) return null;
-
   const maxQuotaBytes = Math.max(0, availableQuotaGB * 1024 * 1024 * 1024);
   const defaultInitialQuota = availableQuotaGB >= 5 ? 5 : Math.max(1, Math.floor(availableQuotaGB));
 
@@ -36,11 +34,17 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      setFirstName('');
+      setLastName('');
+      setEmail('');
+      setPhoneNumber('');
       setQuotaValue(defaultInitialQuota);
       setQuotaUnit('GB');
       setErrorMessage(null);
     }
   }, [isOpen, availableQuotaGB]);
+
+  if (!isOpen) return null;
 
   const currentQuotaBytes = unitToBytes(quotaValue, quotaUnit);
 
@@ -127,27 +131,27 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Họ & Tên đệm *
-              </label>
-              <input
-                type="text"
-                required
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                placeholder="Nguyễn Văn"
-                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Tên nhân viên *
+                Họ *
               </label>
               <input
                 type="text"
                 required
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                placeholder="An"
+                placeholder="Nguyễn"
+                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tên đệm và tên *
+              </label>
+              <input
+                type="text"
+                required
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Văn An"
                 className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
@@ -165,7 +169,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="an.nguyen@company.com"
+                placeholder="Nhập email nhân viên..."
                 className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono"
               />
             </div>
@@ -182,7 +186,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                 type="tel"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="0912 345 678"
+                placeholder="Nhập số điện thoại..."
                 className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>

@@ -15,7 +15,7 @@ import {
   Play,
 } from 'lucide-react';
 import { useUploadManager, type UploadTask } from '@/services/upload/large/UploadManagerContext';
-import { formatBytes } from '@/features/user/api/driveApi';
+import { formatBytes } from '@/features/drive/api/driveApi';
 
 /**
  * Trả về icon chuyên biệt theo định dạng đuôi tệp tin trên nền trắng sáng

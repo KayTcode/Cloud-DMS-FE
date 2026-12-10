@@ -145,6 +145,47 @@ describe('DriveTrashView', () => {
     expect(screen.queryByRole('button', { name: /Xoá vĩnh viễn/i })).not.toBeInTheDocument();
   });
 
+  it('hiển thị tiêu đề và mô tả tùy biến (Thùng rác phòng ban = Kho chung)', async () => {
+    vi.mocked(driveTrashApi.getTrash).mockResolvedValue([]);
+
+    render(
+      <DriveTrashView
+        driveKind="DepartmentShared"
+        driveOwnerId="dept-9"
+        title="Thùng rác phòng ban (Kho chung D1)"
+        description="Các tệp đã xóa khỏi Kho chung phòng ban."
+      />
+    );
+
+    expect(await screen.findByText('Thùng rác phòng ban (Kho chung D1)')).toBeInTheDocument();
+    expect(screen.getByText('Các tệp đã xóa khỏi Kho chung phòng ban.')).toBeInTheDocument();
+  });
+
+  it('gọi onChanged sau khi khôi phục thành công (để nạp lại quota)', async () => {
+    vi.mocked(driveTrashApi.getTrash).mockResolvedValue([fileItem()]);
+    vi.mocked(driveApi.restoreFile).mockResolvedValue(undefined);
+    const onChanged = vi.fn();
+
+    render(<DriveTrashView driveKind="DepartmentShared" driveOwnerId="dept-9" onChanged={onChanged} />);
+    await screen.findByText('bao-cao-quy-4.pdf');
+    await userEvent.click(screen.getByRole('button', { name: /Khôi phục/i }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+  });
+
+  it('không gọi onChanged khi khôi phục thất bại', async () => {
+    vi.mocked(driveTrashApi.getTrash).mockResolvedValue([fileItem()]);
+    vi.mocked(driveApi.restoreFile).mockRejectedValue(new Error('fail'));
+    const onChanged = vi.fn();
+
+    render(<DriveTrashView driveKind="DepartmentShared" driveOwnerId="dept-9" onChanged={onChanged} />);
+    await screen.findByText('bao-cao-quy-4.pdf');
+    await userEvent.click(screen.getByRole('button', { name: /Khôi phục/i }));
+
+    await waitFor(() => expect(driveApi.restoreFile).toHaveBeenCalled());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
   it('mục bình thường vẫn hiện số ngày còn lại, không hiện nhãn đang xoá', async () => {
     vi.mocked(driveTrashApi.getTrash).mockResolvedValue([fileItem()]);
 

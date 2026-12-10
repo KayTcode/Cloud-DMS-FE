@@ -1,22 +1,25 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FolderOpen, Files, Trash2 } from 'lucide-react';
+import { FolderOpen, Trash2 } from 'lucide-react';
 import { useDepartment } from '../context/DepartmentContext';
 import { useAuth } from '@/context/AuthContext';
-import { DriveView } from '@/features/user/views/DriveView';
-import { DriveTrashView } from '@/features/user/views/DriveTrashView';
-import { ArchiveBrowser } from '@/features/user/components/ArchiveBrowser';
-import { MoveFolderModal } from '@/features/user/components/MoveFolderModal';
-import { folderApi } from '@/features/user/api/folderApi';
+import { useOptionalAppContext } from '@/context/AppContext';
+import { DriveView } from '@/features/drive/views/DriveView';
+import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
+import { ShareModal, type ShareTarget } from '@/features/drive/components/ShareModal';
+import { MoveFolderModal } from '@/features/drive/components/MoveFolderModal';
+import { folderApi } from '@/features/drive/api/folderApi';
 import { mapDriveChildrenToItems } from './departmentDriveItems';
-import { driveApi, formatBytes } from '@/features/user/api/driveApi';
-import { FolderDto, BreadcrumbItem } from '@/features/user/types/folder.types';
-import { DriveItem, DriveFilter, FileType, UserProfile } from '@/features/user/types';
+import { driveApi, formatBytes } from '@/features/drive/api/driveApi';
+import { FolderDto, BreadcrumbItem } from '@/features/drive/types/folder.types';
+import { DriveCurrentUser, DriveItem, DriveFilter, FileType } from '@/features/drive/types';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager, type UploadTarget } from '@/services/upload/large/UploadManagerContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 import { DEFAULT_RETENTION_DAYS } from '@/components/upload/RetentionSelector';
 import { UploadRetentionConfirmModal } from '@/components/upload/UploadRetentionConfirmModal';
+import { FileConflictModal } from '@/components/upload/FileConflictModal';
+import { useFileConflictResolver, type PreparedUploadItem } from '@/features/file-upload';
 
 async function readFileHead(file: File): Promise<Uint8Array> {
   const buffer = await file.slice(0, 65536).arrayBuffer();
@@ -27,8 +30,9 @@ export const SharedStoreView: React.FC = () => {
   const { departmentId } = useDepartment();
   const { user: authUser } = useAuth();
   const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
+  // Thùng rác Kho chung có mục riêng trên sidebar ("Thùng rác phòng ban"); ở đây chỉ dẫn sang.
+  const setActiveNav = useOptionalAppContext()?.setActiveNav;
 
-  const [activeTab, setActiveTab] = useState<'files' | 'trash'>('files');
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [apiFolders, setApiFolders] = useState<FolderDto[]>([]);
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>([]);
@@ -36,6 +40,7 @@ export const SharedStoreView: React.FC = () => {
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [driveItems, setDriveItems] = useState<DriveItem[]>([]);
   const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
+  const [shareItem, setShareItem] = useState<ShareTarget | null>(null);
   // F7: learned reactively from the first UNSCANNED_DOWNLOAD_DISABLED 403
   // this screen sees — not fetched proactively.
   const [downloadsDisabled, setDownloadsDisabled] = useState(false);
@@ -45,12 +50,18 @@ export const SharedStoreView: React.FC = () => {
   const [newFolderName, setNewFolderName] = useState('');
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [pendingUpload, setPendingUpload] = useState<{
-    files: File[];
+    items: PreparedUploadItem[];
     directories: string[];
     isDirect: boolean;
   } | null>(null);
+  const pendingSharedContextRef = useRef<{ directories: string[]; isDirect: boolean }>({
+    directories: [],
+    isDirect: false,
+  });
 
   const deptId = departmentId || '';
+  const isDepartmentManager = authUser?.role === 'DepartmentAdmin' && authUser.departmentId === deptId;
+  const canShare = isDepartmentManager && !isReadOnly;
   const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => { if (notifTimerRef.current) clearTimeout(notifTimerRef.current); }, []);
@@ -181,25 +192,74 @@ export const SharedStoreView: React.FC = () => {
   });
 
   const executeSharedUpload = async (
-    filesArray: File[],
+    preparedItems: PreparedUploadItem[],
     directories: string[],
     isDirect: boolean,
     retentionDays: number = DEFAULT_RETENTION_DAYS
   ) => {
     const deps = createUploadDepsWithProgress();
     try {
-      const result = await uploadSelection(
-        filesArray,
-        directories,
-        { folderId: currentFolderId, drive: 'shared', departmentId: deptId, retentionDays },
-        deps
-      );
-      if (!result.queued) await fetchFolders(currentFolderId);
-      if (result.error) {
-        showNotification(result.error.message, 'error');
-      } else if (result.queued) {
+      let allQueued = true;
+      let anyFailed = false;
+      let anyErrorMessage: string | null = null;
+
+      for (const item of preparedItems) {
+        if (item.replaceFileId) {
+          const LARGE_FILE_THRESHOLD_BYTES = 25 * 1024 * 1024;
+          if (item.file.size > LARGE_FILE_THRESHOLD_BYTES) {
+            await enqueueLarge(item.file, {
+              folderId: currentFolderId,
+              drive: 'shared',
+              departmentId: deptId,
+              replaceFileId: item.replaceFileId,
+              retentionDays,
+            });
+          } else {
+            allQueued = false;
+            const handle = registerRegularUpload(item.file);
+            try {
+              await driveApi.uploadFiles(
+                [item.file],
+                currentFolderId,
+                [],
+                (e) => {
+                  if (e.total && e.total > 0) handle.onProgress(e.loaded, e.total);
+                },
+                item.replaceFileId,
+                'shared',
+                deptId,
+                retentionDays
+              );
+              handle.onDone();
+            } catch (err) {
+              handle.onError(err);
+              throw err;
+            }
+          }
+          continue;
+        }
+
+        const result = await uploadSelection(
+          [item.file],
+          directories,
+          { folderId: currentFolderId, drive: 'shared', departmentId: deptId, retentionDays },
+          deps
+        );
+        if (!result.queued) allQueued = false;
+        if (result.error) {
+          anyFailed = true;
+          anyErrorMessage = result.error.message;
+        } else if (result.items.some((i) => !i.ok)) {
+          anyFailed = true;
+        }
+      }
+
+      if (!allQueued) await fetchFolders(currentFolderId);
+      if (anyErrorMessage) {
+        showNotification(anyErrorMessage, 'error');
+      } else if (allQueued && !anyFailed) {
         showNotification('Tệp đang được tải lên nền. Bạn có thể tiếp tục làm việc.', 'info');
-      } else if (result.items.some((i) => !i.ok)) {
+      } else if (anyFailed) {
         showNotification(isDirect ? 'Một số tệp tải lên trực tiếp thất bại.' : 'Một số tệp tải lên thất bại.', 'error');
       } else {
         showNotification(isDirect ? 'Tải lên trực tiếp thành công!' : 'Tải lên tệp thành công!', 'success');
@@ -212,16 +272,36 @@ export const SharedStoreView: React.FC = () => {
     }
   };
 
+  const { inspectAndResolveConflicts, conflictModalProps } = useFileConflictResolver({
+    onReadyToUpload: (prepared) => {
+      const ctx = pendingSharedContextRef.current;
+      setPendingUpload({ items: prepared, directories: ctx.directories, isDirect: ctx.isDirect });
+    },
+    onError: (err: any) => {
+      showNotification(err?.response?.data?.message || err?.message || 'Không thể kiểm tra trùng tên tệp.', 'error');
+    },
+  });
+
   const handleUploadFiles = async (fileList: FileList, directories: string[] = []) => {
     const filesArray = Array.from(fileList);
     if (filesArray.length === 0 && directories.length === 0) return;
-    setPendingUpload({ files: filesArray, directories, isDirect: false });
+    pendingSharedContextRef.current = { directories, isDirect: false };
+    await inspectAndResolveConflicts(filesArray, {
+      drive: 'shared',
+      departmentId: deptId,
+      folderId: currentFolderId,
+    });
   };
 
   const handleUploadDirectFiles = async (fileList: FileList) => {
     const filesArray = Array.from(fileList);
     if (filesArray.length === 0) return;
-    setPendingUpload({ files: filesArray, directories: [], isDirect: true });
+    pendingSharedContextRef.current = { directories: [], isDirect: true };
+    await inspectAndResolveConflicts(filesArray, {
+      drive: 'shared',
+      departmentId: deptId,
+      folderId: currentFolderId,
+    });
   };
 
   const handleCreateFolder = async () => {
@@ -242,22 +322,10 @@ export const SharedStoreView: React.FC = () => {
     }
   };
 
-  const currentUser: UserProfile = {
+  const currentUser: DriveCurrentUser = {
     id: authUser?.id || '',
     fullName: authUser?.fullName || 'Trưởng phòng',
     email: authUser?.email || '',
-    jobTitle: 'DepartmentAdmin',
-    department: '',
-    role: authUser?.role || 'DepartmentAdmin',
-    phone: '',
-    location: '',
-    timezone: 'Asia/Ho_Chi_Minh',
-    avatarUrl: '',
-    storageQuotaGB: 0,
-    storageUsedGB: 0,
-    twoFactorEnabled: false,
-    joinedDate: '',
-    lastLogin: '',
   };
 
   if (!deptId) {
@@ -281,103 +349,92 @@ export const SharedStoreView: React.FC = () => {
             <p className="text-xs text-slate-500">Tài liệu và thư mục dùng chung cho toàn bộ phòng ban</p>
           </div>
         </div>
+        {setActiveNav && isDepartmentManager && (
+          <button
+            onClick={() => setActiveNav('trash')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-full text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Thùng rác phòng ban</span>
+          </button>
+        )}
       </div>
 
       {/* Notification */}
       {notification && (
-        <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-semibold animate-in fade-in ${
-          notification.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-          : notification.type === 'error' ? 'bg-rose-50 text-rose-800 border-rose-200'
-          : 'bg-blue-50 text-blue-800 border-blue-200'
-        }`}>
+        <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-semibold animate-in fade-in ${notification.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            : notification.type === 'error' ? 'bg-rose-50 text-rose-800 border-rose-200'
+              : 'bg-blue-50 text-blue-800 border-blue-200'
+          }`}>
           <span>{notification.message}</span>
           <button onClick={() => setNotification(null)} className="ml-4 text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-slate-200">
-        <button
-          onClick={() => setActiveTab('files')}
-          className={`flex items-center gap-1.5 pb-3 px-3 text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'files' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Files className="w-3.5 h-3.5" />
-          Tập tin
-        </button>
-        <button
-          onClick={() => setActiveTab('trash')}
-          className={`flex items-center gap-1.5 pb-3 px-3 text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'trash' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          Thùng rác
-        </button>
-      </div>
-
       {archiveFile && <ArchiveBrowser file={archiveFile} onClose={() => setArchiveFile(null)}
-        onDownloadPackage={() => { void driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind)
-          .catch(() => showNotification('Không thể tải xuống thư mục.', 'error')); }} />}
-      {/* Tab Content */}
-      {activeTab === 'files' && (
-        // TODO: replace with shared-store scoped file listing when BE endpoint available
-        <DriveView
-          items={driveItems}
-          currentUser={currentUser}
-          currentFolderId={currentFolderId}
-          setCurrentFolderId={setCurrentFolderId}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          activeFilter={activeFilter}
-          setActiveFilter={setActiveFilter}
-          onUploadFile={handleUploadFiles}
-          onUploadDirectFile={handleUploadDirectFiles}
-          onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
-          onOpenItem={(item) => {
-            if (item.archiveKind === 'folder' || item.archiveKind === 'batch'
-              || (!item.archiveKind && item.name.toLowerCase().endsWith('.zip'))) setArchiveFile(item);
-            else void driveApi.downloadFile(item.id, item.name, item.archiveKind)
-              .catch(() => showNotification('Không thể tải xuống tệp.', 'error'));
-          }}
-          onToggleStar={() => {}}
-          onDeleteFile={async (id) => {
-            try {
-              await driveApi.moveToTrash(id);
-              await fetchFolders(currentFolderId);
-              showNotification('Đã chuyển tệp vào thùng rác.', 'info');
-            } catch (err: any) {
-              showNotification(apiErrorMessage(err, 'Không thể xoá tệp.'), 'error');
-            }
-          }}
-          onShareItem={() => {}}
-          downloadsDisabled={downloadsDisabled}
-          downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
-          onDownloadItem={async (item, confirmUnscanned) => {
-            try {
-              await driveApi.downloadFile(item.id, item.name, item.archiveKind, confirmUnscanned);
-            } catch (error: any) {
-              if (error?.message === UNSCANNED_DOWNLOAD_DISABLED_MESSAGE) setDownloadsDisabled(true);
-              showNotification(error?.message || 'Không thể tải xuống tệp.', 'error');
-            }
-          }}
-          folders={apiFolders}
-          breadcrumb={breadcrumb}
-          onNavigateFolder={handleNavigateFolder}
-          onRenameFolder={handleRenameFolder}
-          onMoveFolder={handleMoveFolder}
-          onTrashFolder={handleTrashFolder}
-          onRenameFile={handleRenameFile}
-          driveKind="DepartmentShared"
-          driveOwnerId={deptId}
-          isReadOnly={isReadOnly}
-          onRefreshItems={() => fetchFolders(currentFolderId)}
-        />
-      )}
+        onDownloadPackage={() => {
+          void driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind)
+            .catch(() => showNotification('Không thể tải xuống thư mục.', 'error'));
+        }} />}
+      {/* TODO: replace with shared-store scoped file listing when BE endpoint available */}
+      <DriveView
+        items={driveItems}
+        currentUser={currentUser}
+        currentFolderId={currentFolderId}
+        setCurrentFolderId={setCurrentFolderId}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        activeFilter={activeFilter}
+        setActiveFilter={setActiveFilter}
+        onUploadFile={handleUploadFiles}
+        onUploadDirectFile={handleUploadDirectFiles}
+        onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
+        onOpenItem={(item) => {
+          if (item.archiveKind === 'folder' || item.archiveKind === 'batch'
+            || (!item.archiveKind && item.name.toLowerCase().endsWith('.zip'))) setArchiveFile(item);
+          else void driveApi.downloadFile(item.id, item.name, item.archiveKind)
+            .catch(() => showNotification('Không thể tải xuống tệp.', 'error'));
+        }}
+        onToggleStar={() => { }}
+        onDeleteFile={async (id) => {
+          try {
+            await driveApi.moveToTrash(id);
+            await fetchFolders(currentFolderId);
+            showNotification('Đã chuyển tệp vào thùng rác.', 'info');
+          } catch (err: any) {
+            showNotification(apiErrorMessage(err, 'Không thể xoá tệp.'), 'error');
+          }
+        }}
+        onShareItem={(item) => { if (canShare) setShareItem(item); }}
+        onShareFolder={canShare ? (folder) => setShareItem({ id: folder.id, name: folder.name, type: 'folder' }) : undefined}
+        downloadsDisabled={downloadsDisabled}
+        downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
+        onDownloadItem={async (item, confirmUnscanned) => {
+          try {
+            await driveApi.downloadFile(item.id, item.name, item.archiveKind, confirmUnscanned);
+          } catch (error: any) {
+            if (error?.message === UNSCANNED_DOWNLOAD_DISABLED_MESSAGE) setDownloadsDisabled(true);
+            showNotification(error?.message || 'Không thể tải xuống tệp.', 'error');
+          }
+        }}
+        folders={apiFolders}
+        breadcrumb={breadcrumb}
+        onNavigateFolder={handleNavigateFolder}
+        onRenameFolder={handleRenameFolder}
+        onMoveFolder={handleMoveFolder}
+        onTrashFolder={handleTrashFolder}
+        onRenameFile={handleRenameFile}
+        driveKind="DepartmentShared"
+        driveOwnerId={deptId}
+        isReadOnly={isReadOnly || !isDepartmentManager}
+        onRefreshItems={() => fetchFolders(currentFolderId)}
+      />
 
-      {activeTab === 'trash' && (
-        <DriveTrashView driveKind="DepartmentShared" driveOwnerId={deptId} />
+      {shareItem && canShare && (
+        <ShareModal key={`${shareItem.type}:${shareItem.id}`} item={shareItem}
+          onClose={() => setShareItem(null)}
+          onShareSuccess={(message) => showNotification(message, 'success')}
+          onChanged={() => { void fetchFolders(currentFolderId); }} />
       )}
 
       {/* New Folder Modal */}
@@ -417,19 +474,21 @@ export const SharedStoreView: React.FC = () => {
         onMove={handleConfirmMove}
       />
 
+      <FileConflictModal {...conflictModalProps} />
+
       <UploadRetentionConfirmModal
         isOpen={pendingUpload !== null}
-        fileCount={pendingUpload?.files.length ?? 0}
+        fileCount={pendingUpload?.items.length ?? 0}
         directoryCount={pendingUpload?.directories.length ?? 0}
-        totalBytes={pendingUpload?.files.reduce((sum, f) => sum + f.size, 0) ?? 0}
-        fileNames={pendingUpload?.files.map((f) => f.name) ?? []}
+        totalBytes={pendingUpload?.items.reduce((sum, i) => sum + i.file.size, 0) ?? 0}
+        fileNames={pendingUpload?.items.map((i) => i.file.name) ?? []}
         targetLabel="Kho chung phòng ban"
         onCancel={() => setPendingUpload(null)}
         onConfirm={(retentionDays) => {
           const batch = pendingUpload;
           setPendingUpload(null);
           if (batch) {
-            void executeSharedUpload(batch.files, batch.directories, batch.isDirect, retentionDays);
+            void executeSharedUpload(batch.items, batch.directories, batch.isDirect, retentionDays);
           }
         }}
       />

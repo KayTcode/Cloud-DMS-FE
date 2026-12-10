@@ -9,7 +9,7 @@ import { ChangePasswordForm } from './ChangePasswordForm';
 import { profileButton, profileCard, profileInput, profileLabel } from './profileStyles';
 
 const fields = [
-  ['firstName', 'Họ', 100], ['lastName', 'Tên', 100], ['phoneNumber', 'Số điện thoại', 25],
+  ['firstName', 'Họ', 100], ['lastName', 'Tên đệm và tên', 100], ['phoneNumber', 'Số điện thoại', 25],
   ['location', 'Địa chỉ', 100],
 ] as const;
 // Keep hidden jobTitle/timezone values in the existing PUT contract; editing visible fields must not clear them.

@@ -19,7 +19,6 @@ import { DepartmentDetail, DepartmentMember } from '@/features/tenants/types';
 import { getDepartmentDetail } from '@/features/tenants/api/tenantQueries';
 import { ReplacePendingDepartmentLeadModal } from '../components';
 import { TransferEmployeeDepartmentModal } from '@/features/tenants/components/TransferEmployeeDepartmentModal';
-import { PendingInvitationsTable } from '@/features/invitations/components/PendingInvitationsTable';
 
 interface TenantDepartmentDetailViewProps {
   tenantId?: string;
@@ -369,21 +368,6 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
           </div>
         )}
       </div>
-
-      {/* 3. Lời mời đang chờ */}
-      {tenantId && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
-          <h3 className="text-sm font-bold text-slate-900">
-            {`Lời mời đang chờ (${detail?.name ?? ''})`}
-          </h3>
-          <PendingInvitationsTable
-            tenantId={tenantId}
-            departmentId={departmentId}
-            onResent={(r) => showToast('success', r.message || 'Đã gửi lại lời mời.')}
-            onCancelled={(r) => showToast('success', r.message || 'Đã hủy lời mời.')}
-          />
-        </div>
-      )}
 
       {/* Modal Thay thế Trưởng phòng đang chờ kích hoạt */}
       {isReplaceModalOpen && (

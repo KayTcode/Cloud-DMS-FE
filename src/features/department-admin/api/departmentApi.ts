@@ -165,7 +165,15 @@ export const getSharedStoreQuotaApi = (deptId: string): Promise<{
   usedBytes: number;
   uploadableBytes?: number;
 }> =>
-  apiClient.get(API_ENDPOINTS.DEPARTMENT.SHARED_QUOTA(deptId));
+  apiClient.get(API_ENDPOINTS.DEPARTMENT.SHARED_QUOTA(deptId))
+    .then((r: any) => {
+      const d = r?.value ?? r?.data ?? r;
+      return {
+        quotaBytes: d.sharedQuotaBytes ?? d.quotaBytes ?? 0,
+        usedBytes: d.sharedUsedBytes ?? d.usedBytes ?? 0,
+        uploadableBytes: d.uploadableBytes,
+      };
+    });
 
 // PUT /department/{deptId}/quota/shared
 export const setSharedStoreQuotaApi = (deptId: string, quotaBytes: number): Promise<void> =>

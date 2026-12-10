@@ -1,4 +1,4 @@
-import { pickDirectory } from '@/features/user/api/pickDirectory';
+import { pickDirectory } from '@/features/drive/api/pickDirectory';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
@@ -42,16 +42,16 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { DepartmentInfo } from '../types';
-import { DriveItem, FileType } from '@/features/user/types';
-import { ArchiveBrowser } from '@/features/user/components/ArchiveBrowser';
-import { ShareModal } from '@/features/user/components/ShareModal';
+import { DriveItem, FileType } from '@/features/drive/types';
+import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
+import { ShareModal } from '@/features/drive/components/ShareModal';
 import {
   downloadTenantFileApi,
   deleteTenantFileApi,
 } from '@/features/tenants/api/fileApi';
-import { driveApi, formatBytes, detectFileType } from '@/features/user/api/driveApi';
-import { driveTrashApi } from '@/features/user/api/driveTrashApi';
-import { folderApi } from '@/features/user/api/folderApi';
+import { driveApi, formatBytes, detectFileType } from '@/features/drive/api/driveApi';
+import { driveTrashApi } from '@/features/drive/api/driveTrashApi';
+import { folderApi } from '@/features/drive/api/folderApi';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 import { mapDriveChildrenToItems, mapBreadcrumb, BreadcrumbCrumb } from './departmentDriveItems';
 import { DocumentModalsContainer, useDocumentModals, DocumentContextMenu } from '@/features/document-submission';
@@ -222,12 +222,12 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       setItems(mapDriveChildrenToItems(res));
       setApiBreadcrumb(mapBreadcrumb(res));
     } catch (err: any) {
-      console.error('Lỗi khi tải danh sách tệp của phòng ban:', err);
+      console.error('Lỗi khi tải danh sách tài liệu cá nhân:', err);
       const msg = err?.response?.data?.detail
         || err?.response?.data?.error
         || err?.response?.data?.message
         || err?.message
-        || 'Lỗi khi tải danh sách tệp của phòng ban.';
+        || 'Lỗi khi tải danh sách tài liệu cá nhân.';
       setErrorMessage(msg);
       if (onAddToast) onAddToast('error', msg);
       setItems([]);
@@ -280,8 +280,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       setTrashTotalCount(mapped.length);
       setTrashTotalSizeBytes(mapped.reduce((sum, item) => sum + (item.size || 0), 0));
     } catch (err) {
-      console.error('Lỗi khi tải thùng rác phòng ban:', err);
-      if (onAddToast) onAddToast('error', 'Không thể tải danh sách thùng rác phòng ban.');
+      console.error('Lỗi khi tải thùng rác cá nhân:', err);
+      if (onAddToast) onAddToast('error', 'Không thể tải danh sách thùng rác cá nhân.');
     } finally {
       setIsLoadingTrash(false);
     }
@@ -530,7 +530,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   const { handleUploadFiles: batchUploadFiles, conflictModalProps, retentionModalProps } = useDriveBatchUpload({
     existingItems: items,
     targetFolderId: currentFolderId && !currentFolderId.startsWith('drive-') ? currentFolderId : null,
-    targetLabel: `Kho phòng ban ${department.name}`,
+    targetLabel: 'Tài liệu của tôi',
     drive: 'personal',
     departmentId: department.id,
     createFolder: (name, parentId) => driveApi.createFolder(name, parentId, 'personal'),
@@ -539,7 +539,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       if (onQuotaUpdated) onQuotaUpdated();
     },
     onNotify: (type, message) => onAddToast?.(type, message),
-    formatSuccessMessage: (count) => `Đã tải lên ${count} tệp tin vào phòng ban ${department.name} thành công.`,
+    formatSuccessMessage: (count) => `Đã tải lên ${count} tệp tin vào Tài liệu của tôi thành công.`,
     onResetInputs: () => {
       if (fileInputRef.current) fileInputRef.current.value = '';
       if (directFileInputRef.current) directFileInputRef.current.value = '';
@@ -699,7 +699,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
             <Upload className="w-8 h-8 stroke-[2.2]" />
           </div>
           <p className="text-xl font-bold text-blue-900">
-            Thả tệp vào đây để tải lên Google Drive của phòng {department.name}
+            Thả tệp vào đây để tải lên Tài liệu của tôi
           </p>
           <p className="text-sm text-blue-600 mt-1.5 font-medium">
             Tự động quét virus ClamAV, kiểm tra Quota & mã băm SHA-256
@@ -709,7 +709,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
 
       {/* TOP NAVIGATION & GOOGLE DRIVE HEADER */}
       <div className="flex flex-col gap-4">
-        {/* Row 1.5: Segmented Navigation: Tài liệu phòng ban VS Thùng rác phòng ban */}
+        {/* Row 1.5: Segmented Navigation: Tài liệu của tôi VS Thùng rác cá nhân (ổ Personal của Trưởng phòng).
+            Thùng rác phòng ban = thùng rác Kho chung, nằm ở nav "Thùng rác phòng ban". */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <button
@@ -720,7 +721,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 }`}
             >
               <FolderLock className="w-4 h-4" />
-              <span>Tài liệu phòng ban</span>
+              <span>Tài liệu của tôi</span>
             </button>
 
             <button
@@ -731,7 +732,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 }`}
             >
               <Trash2 className="w-4 h-4 text-rose-500" />
-              <span>Thùng rác phòng ban</span>
+              <span>Thùng rác cá nhân</span>
               {trashTotalCount > 0 && (
                 <span className="ml-1 px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">
                   {trashTotalCount}
@@ -739,19 +740,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               )}
             </button>
 
-            {onNavigateToReport && (
-              <button
-                onClick={onNavigateToReport}
-                className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition-all cursor-pointer shadow-2xs"
-                title="Xem Báo cáo Lưu trữ & Quản lý Tệp tin của các User trong phòng"
-              >
-                <Layers className="w-4 h-4 text-indigo-600" />
-                <span>Báo cáo & Đối soát Tệp tin</span>
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-600 text-white font-bold">
-                  Mới
-                </span>
-              </button>
-            )}
           </div>
 
           <div className="text-xs text-slate-500 flex items-center gap-1.5">
@@ -761,7 +749,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               </span>
             ) : (
               <span>
-                {items.length} tài liệu trong phòng ban
+                {items.length} tài liệu của tôi
               </span>
             )}
           </div>
@@ -780,14 +768,14 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                    <span>Thùng rác phòng {department.name}</span>
+                    <span>Thùng rác cá nhân</span>
                     {trashTotalCount > 0 && (
                       <span className="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-xs font-bold">
                         {trashTotalCount} mục
                       </span>
                     )}
                   </h3>
-                  <p className="text-[11px] text-slate-500">Các tệp đã xóa của phòng ban sẵn sàng khôi phục hoặc xóa dọn dẹp</p>
+                  <p className="text-[11px] text-slate-500">Các tệp bạn đã xóa khỏi Tài liệu của tôi, sẵn sàng khôi phục hoặc xóa vĩnh viễn</p>
                 </div>
               </div>
             ) : (
@@ -838,7 +826,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder={activeTab === 'trash' ? "Tìm trong thùng rác phòng ban..." : "Tìm theo tên, từ khóa, tóm tắt, mô tả..."}
+                placeholder={activeTab === 'trash' ? "Tìm trong thùng rác cá nhân..." : "Tìm theo tên, từ khóa, tóm tắt, mô tả..."}
                 className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-blue-500 rounded-full text-slate-900 placeholder:text-slate-500 focus:outline-none transition-all"
               />
               {searchQuery && (
@@ -916,116 +904,28 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           </div>
         </div>
 
-        {/* Row 3: Google Drive Capsule Filter Pills */}
-        {activeTab === 'files' && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none pt-1">
-            {/* Type ▾ Filter */}
-            <div className="relative drive-menu-trigger shrink-0">
-              <button
-                onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${selectedTypeFilter !== 'all'
-                  ? 'border-blue-500 bg-blue-50/70 text-blue-700 font-semibold'
-                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
-                  }`}
-              >
-                <span>
-                  {selectedTypeFilter === 'all'
-                    ? 'Loại tệp'
-                    : selectedTypeFilter === 'docs'
-                      ? 'Tài liệu'
-                      : selectedTypeFilter === 'sheets'
-                        ? 'Bảng tính'
-                        : selectedTypeFilter === 'pdfs'
-                          ? 'Tệp PDF'
-                          : selectedTypeFilter === 'images'
-                            ? 'Hình ảnh'
-                            : 'Thư mục'}
-                </span>
-                <ChevronDown className="w-3 h-3 text-slate-400" />
-              </button>
 
-              {isTypeDropdownOpen && (
-                <div className="absolute left-0 top-full mt-1 w-44 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-30 drive-menu-dropdown text-xs font-medium">
-                  {[
-                    { id: 'all', label: 'Tất cả loại tệp' },
-                    { id: 'docs', label: 'Tài liệu (Docs)' },
-                    { id: 'sheets', label: 'Bảng tính (Sheets)' },
-                    { id: 'pdfs', label: 'Tệp PDF' },
-                    { id: 'images', label: 'Hình ảnh' },
-                    { id: 'folder', label: 'Chỉ thư mục' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      onClick={() => {
-                        setSelectedTypeFilter(opt.id);
-                        setIsTypeDropdownOpen(false);
-                      }}
-                      className={`w-full px-3 py-1.5 text-left flex items-center justify-between hover:bg-slate-100 ${selectedTypeFilter === opt.id ? 'text-blue-600 font-bold bg-blue-50/50' : 'text-slate-700'
-                        }`}
-                    >
-                      <span>{opt.label}</span>
-                      {selectedTypeFilter === opt.id && <Check className="w-3.5 h-3.5 text-blue-600" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* People ▾ Filter Pill */}
-            <button
-              onClick={() => {
-                if (onAddToast) onAddToast('info', 'Đang lọc tài liệu theo người sở hữu trong phòng.');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer shrink-0"
+        {/* Row 4: Sort Bar */}
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3 pt-1">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span>Sắp xếp:</span>
+            <select
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value as 'name' | 'updatedAt' | 'size')}
+              className="bg-white border border-slate-200 text-slate-700 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
             >
-              <span>Người sở hữu</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-
-            {/* Modified ▾ Filter Pill */}
+              <option value="updatedAt">Ngày đăng</option>
+              <option value="name">Tên tệp (A-Z)</option>
+              <option value="size">Kích thước</option>
+            </select>
             <button
-              onClick={() => {
-                setSortField('updatedAt');
-                setSortAsc(!sortAsc);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer shrink-0"
+              onClick={() => setSortAsc(!sortAsc)}
+              className="p-1 hover:bg-slate-100 rounded text-slate-600 cursor-pointer"
+              title="Đảo chiều sắp xếp"
             >
-              <span>Ngày sửa đổi</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <ArrowUpDown className="w-3.5 h-3.5" />
             </button>
-
-            {/* Source ▾ Filter Pill */}
-            <button
-              onClick={() => {
-                if (onAddToast) onAddToast('info', 'Nguồn lưu trữ: Google Drive Primary kết nối trực tiếp.');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer shrink-0"
-            >
-              <span>Nguồn lưu trữ</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-
-            {/* Reset Filters */}
-            {selectedTypeFilter !== 'all' && (
-              <button
-                onClick={() => setSelectedTypeFilter('all')}
-                className="text-xs text-blue-600 hover:underline font-semibold ml-2 shrink-0 cursor-pointer"
-              >
-                Đặt lại bộ lọc
-              </button>
-            )}
           </div>
-        )}
-
-        {/* Row 4: Google Drive Sort Bar "Tên ↑" */}
-        <div className="flex items-center justify-between text-xs text-slate-600 pt-1 pb-1">
-          <button
-            onClick={() => setSortAsc(!sortAsc)}
-            className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-slate-900 cursor-pointer"
-          >
-            <span>Tên</span>
-            <ArrowUpDown className={`w-3.5 h-3.5 transition-transform ${sortAsc ? '' : 'rotate-180'}`} />
-          </button>
 
           <span className="text-[11px] text-slate-400">
             {activeTab === 'trash'
@@ -1043,7 +943,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               <AlertTriangle className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs font-bold text-red-900">Không thể tải kho tài liệu phòng ban</p>
+              <p className="text-xs font-bold text-red-900">Không thể tải Tài liệu của tôi</p>
               <p className="text-xs text-red-700 mt-1 leading-relaxed">{errorMessage}</p>
             </div>
           </div>
@@ -1069,10 +969,10 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               </div>
               <div>
                 <p className="font-bold text-rose-950 text-sm">
-                  Thùng rác phòng {department.name} đang chứa {trashTotalCount} tài liệu · Tổng dung lượng: {formatBytes(trashTotalSizeBytes)}
+                  Thùng rác cá nhân đang chứa {trashTotalCount} tài liệu · Tổng dung lượng: {formatBytes(trashTotalSizeBytes)}
                 </p>
                 <p className="text-[11px] text-rose-700 mt-0.5">
-                  Các tệp trong thùng rác có thể được khôi phục về danh mục phòng ban ban đầu hoặc xóa vĩnh viễn để giải phóng hạn mức Quota lưu trữ.
+                  Các tệp trong thùng rác có thể được khôi phục về vị trí ban đầu trong Tài liệu của tôi hoặc xóa vĩnh viễn để giải phóng hạn mức Quota cá nhân.
                 </p>
               </div>
             </div>
@@ -1091,8 +991,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           {isLoadingTrash && (
             <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500">
               <Loader2 className="w-9 h-9 animate-spin text-rose-600" />
-              <p className="text-sm font-semibold text-slate-700">Đang tải danh sách thùng rác phòng {department.name}...</p>
-              <p className="text-xs text-slate-400">Kiểm tra các tệp đã xóa thuộc phạm vi quyền quản trị</p>
+              <p className="text-sm font-semibold text-slate-700">Đang tải danh sách thùng rác cá nhân...</p>
+              <p className="text-xs text-slate-400">Kiểm tra các tệp bạn đã xóa</p>
             </div>
           )}
 
@@ -1103,12 +1003,12 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 <Trash2 className="w-8 h-8 stroke-[1.8]" />
               </div>
               <h3 className="text-base font-bold text-slate-900 mb-1">
-                {searchQuery.trim() ? `Không tìm thấy tài liệu phù hợp trong thùng rác` : 'Thùng rác phòng ban rỗng'}
+                {searchQuery.trim() ? `Không tìm thấy tài liệu phù hợp trong thùng rác` : 'Thùng rác cá nhân rỗng'}
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                 {searchQuery.trim()
                   ? `Không có tệp nào khớp với từ khóa "${searchQuery}". Hãy thử tìm kiếm với từ khóa khác.`
-                  : `Hiện không có tài liệu nào bị xóa trong phòng ban ${department.name}.`}
+                  : 'Hiện không có tài liệu nào bị xóa trong Tài liệu của tôi.'}
               </p>
             </div>
           )}
@@ -1161,7 +1061,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                         {/* Card Body Document Preview */}
                         <div className="bg-white mx-3 mb-2 rounded-xl p-3 shadow-2xs border border-slate-200/90 h-36 overflow-hidden flex flex-col justify-start relative select-none">
                           <div className="text-[10px] text-slate-600 line-clamp-5 whitespace-pre-line">
-                            {file.contentSnippet || 'Tài liệu đã xóa thuộc kho lưu trữ phòng ban.'}
+                            {file.contentSnippet || 'Tài liệu đã xóa khỏi Tài liệu của tôi.'}
                           </div>
                           <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-white to-transparent pointer-events-none" />
                         </div>
@@ -1190,7 +1090,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                                   onClick={() => handleRestoreFile(file.id, file.name, isFolder ? 'folder' : 'file')}
                                   disabled={isProcessingAction}
                                   className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                  title="Khôi phục về phòng ban"
+                                  title="Khôi phục về Tài liệu của tôi"
                                 >
                                   <RotateCcw className="w-3.5 h-3.5" />
                                   <span className="hidden sm:inline">Khôi phục</span>
@@ -1676,7 +1576,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           {isLoading && (
             <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500">
               <Loader2 className="w-9 h-9 animate-spin text-blue-600" />
-              <p className="text-sm font-semibold text-slate-700">Đang đồng bộ kho lưu trữ phòng {department.name}...</p>
+              <p className="text-sm font-semibold text-slate-700">Đang đồng bộ Tài liệu của tôi...</p>
               <p className="text-xs text-slate-400">Kiểm tra phân quyền và tải danh sách tệp tin an toàn</p>
             </div>
           )}
@@ -1688,10 +1588,10 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 <Upload className="w-8 h-8 stroke-[1.8]" />
               </div>
               <h3 className="text-base font-bold text-slate-900 mb-1">
-                Chưa có tài liệu nào trong phòng {department.name}
+                Chưa có tài liệu nào trong Tài liệu của tôi
               </h3>
               <p className="text-xs text-slate-500 mb-5 leading-relaxed">
-                Kho lưu trữ của phòng ban hiện chưa có tệp tin nào. Kéo thả tệp từ máy tính của bạn vào đây hoặc bấm nút "Mới" để tải tài liệu lên.
+                Tài liệu của tôi hiện chưa có tệp tin nào. Kéo thả tệp từ máy tính của bạn vào đây hoặc bấm nút "Mới" để tải tài liệu lên.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <button
@@ -1732,11 +1632,11 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
             </h3>
             <p className="text-xs text-slate-600 mb-4 leading-relaxed">
               Bạn có chắc chắn muốn xóa vĩnh viễn {confirmPermanentItem.type === 'folder' ? 'thư mục' : 'tài liệu'}{' '}
-              <span className="font-bold text-slate-900">"{confirmPermanentItem.name}"</span> ({confirmPermanentItem.sizeFormatted}) khỏi phòng ban {department.name}?
+              <span className="font-bold text-slate-900">"{confirmPermanentItem.name}"</span> ({confirmPermanentItem.sizeFormatted}) khỏi thùng rác cá nhân?
               <strong className="block text-rose-700 mt-2 font-semibold">
                 {confirmPermanentItem.type === 'folder'
                   ? 'Thao tác này sẽ xóa vĩnh viễn thư mục cùng toàn bộ nội dung bên trong, giải phóng dung lượng Quota và KHÔNG THỂ hoàn tác lại.'
-                  : 'Thao tác này sẽ xóa tệp vĩnh viễn, giải phóng dung lượng Quota của phòng ban và KHÔNG THỂ hoàn tác lại.'}
+                  : 'Thao tác này sẽ xóa tệp vĩnh viễn, giải phóng dung lượng Quota cá nhân và KHÔNG THỂ hoàn tác lại.'}
               </strong>
             </p>
             <div className="flex items-center justify-end gap-2.5">

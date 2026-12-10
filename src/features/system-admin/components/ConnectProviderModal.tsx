@@ -743,7 +743,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
               >
                 {googleOAuthSaved ? 'Đóng' : 'Hủy bỏ'}
               </button>
-              {providerType === 3 || (providerType === 1 && googleInputMode !== 'oauth') && (
+              {(providerType === 3 || (providerType === 1 && googleInputMode !== 'oauth')) && (
                 <button
                   type="submit"
                   disabled={isSaving || isTesting}

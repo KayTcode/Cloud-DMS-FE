@@ -4,6 +4,7 @@ import { getStorageProvidersApi, getStorageProviderAvailableQuotaApi } from '../
 import { allocateTenantStorageQuotaApi } from '../api/systemAdminCommands';
 import { StorageProviderItem, SystemTenant } from '../types';
 import { formatQuotaAuto, QuotaUnit, UNIT_BYTES, unitToBytes } from '@/utils/quotaUnitUtils';
+import { minimumTenantQuotaBytes } from './tenantQuotaLimits';
 
 type Availability = { totalCapacityBytes: number; cloudFreeBytes: number; alreadyAllocatedBytes: number; availableToAllocateBytes: number };
 const emptyProvider = '00000000-0000-0000-0000-000000000000';
@@ -87,7 +88,10 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
   const providerRemainingBytes = providerAvailable?.availableToAllocateBytes ?? 0;
   const maxAllowedBytes = Math.min(Number.MAX_SAFE_INTEGER, quotaBytes + providerRemainingBytes);
   const isAboveMax = deltaBytes > 0 && !!providerAvailable && deltaBytes > providerRemainingBytes;
+  const minAllowedBytes = minimumTenantQuotaBytes(realQuota);
+  const isBelowMin = deltaBytes < 0 && targetQuotaBytes !== null && targetQuotaBytes < minAllowedBytes;
   const canSave = !!realQuota && validInput && isChanged && !isSavingQuota && !isTenantSuspended
+    && !isBelowMin
     && (deltaBytes < 0 || !needsReload && !!selectedProviderId && !!providerAvailable && !availabilityLoading && !isAboveMax);
   const setQuotaValueAndUnit = (value: number | null, unit: QuotaUnit) => {
     setInput({ tenantId, value, unit }); setQuotaErrorMessage(null); setQuotaSuccessMessage(null);
@@ -97,7 +101,9 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
   const handleSaveQuota = async () => {
     if (busy.current) return;
     if (!canSave || targetQuotaBytes === null) {
-      setQuotaErrorMessage(!validInput ? 'Vui lòng nhập quota hợp lệ; nhập 0 để thu hồi toàn bộ hạn mức.' : 'Dữ liệu quota chưa sẵn sàng hoặc vượt dung lượng khả dụng.'); return;
+      setQuotaErrorMessage(!validInput ? 'Vui lòng nhập quota hợp lệ, không được để trống.'
+        : isBelowMin ? `Không thể thu hồi quota đã cấp cho phòng ban hoặc đang dùng. Hạn mức tối thiểu: ${formatQuotaAuto(minAllowedBytes)}. Hãy giảm hạn mức phòng ban trước.`
+        : 'Dữ liệu quota chưa sẵn sàng hoặc vượt dung lượng khả dụng.'); return;
     }
     const id = tenantId, target = targetQuotaBytes, generation = quotaSequence.current;
     const providerId = selectedProviderId || realQuota?.storageProviderId || emptyProvider;
@@ -129,7 +135,7 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
   return { realQuota, providers, selectedProviderId, selectProvider, quotaValue, quotaUnit, setQuotaValueAndUnit,
     quotaErrorMessage, quotaSuccessMessage, isSavingQuota, isTenantSuspended, providerAvailable, availabilityError,
     availabilityLoading, quotaLoading: !!tenantId && !realQuota, validInput, targetQuotaBytes, deltaBytes,
-    isChanged, isAboveMax, canSave, maxAllowedBytes, providerRemainingBytes,
+    isChanged, isAboveMax, isBelowMin, minAllowedBytes, canSave, maxAllowedBytes, providerRemainingBytes,
     handleResetQuota, handleSaveQuota, refreshAvailability,
     clearQuotaSuccessMessage: () => setQuotaSuccessMessage(null), clearQuotaErrorMessage: () => setQuotaErrorMessage(null), retry: () => setReload(v => v + 1) };
 }

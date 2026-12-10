@@ -95,13 +95,6 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
 
         {/* Nút hành động nhanh dạng viên thuốc */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            onClick={onOpenCreateDepartmentUser}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-xs hover:shadow-sm transition-all cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4 stroke-[2.5]" />
-            <span>Thêm Nhân viên</span>
-          </button>
         </div>
       </div>
 

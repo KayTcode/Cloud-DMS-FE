@@ -21,6 +21,12 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 interface DriveTrashViewProps {
   driveKind: 'Personal' | 'DepartmentShared';
   driveOwnerId: string;
+  /** Tiêu đề hiển thị; mặc định "Thùng rác". */
+  title?: string;
+  /** Mô tả dưới tiêu đề; mặc định nhắc thời hạn tự xoá 30 ngày. */
+  description?: string;
+  /** Gọi sau khi khôi phục / xoá vĩnh viễn / dọn sạch thành công (vd. nạp lại quota). */
+  onChanged?: () => void;
 }
 
 type TrashDisplayItem = DriveTrashItem;
@@ -75,7 +81,13 @@ const DaysLeftBadge: React.FC<{ days: number }> = ({ days }) => {
   );
 };
 
-export const DriveTrashView: React.FC<DriveTrashViewProps> = ({ driveKind, driveOwnerId }) => {
+export const DriveTrashView: React.FC<DriveTrashViewProps> = ({
+  driveKind,
+  driveOwnerId,
+  title = 'Thùng rác',
+  description = 'Các mục trong thùng rác sẽ tự động bị xoá vĩnh viễn sau 30 ngày.',
+  onChanged,
+}) => {
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<TrashDisplayItem[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -124,6 +136,7 @@ export const DriveTrashView: React.FC<DriveTrashViewProps> = ({ driveKind, drive
         await driveApi.restoreFile(item.id);
       }
       showNotification(`Đã khôi phục "${item.name}" thành công!`, 'success');
+      onChanged?.();
       await loadTrash();
     } catch (e: any) {
       showNotification(e?.response?.data?.message || 'Khôi phục thất bại.', 'error');
@@ -140,6 +153,7 @@ export const DriveTrashView: React.FC<DriveTrashViewProps> = ({ driveKind, drive
         await driveApi.deletePermanently(confirmPurgeItem.id);
       }
       showNotification(`Đã xoá vĩnh viễn "${confirmPurgeItem.name}".`, 'success');
+      onChanged?.();
       await loadTrash();
     } catch (e: any) {
       showNotification(e?.response?.data?.message || 'Xoá vĩnh viễn thất bại.', 'error');
@@ -155,6 +169,7 @@ export const DriveTrashView: React.FC<DriveTrashViewProps> = ({ driveKind, drive
       // DELETE api/drive/trash dọn cả thư mục và tệp của ổ đĩa trong một lệnh.
       await driveTrashApi.emptyTrash(driveKind, driveOwnerId);
       showNotification('Đã dọn sạch thùng rác!', 'success');
+      onChanged?.();
       await loadTrash();
     } catch (e: any) {
       showNotification(e?.response?.data?.message || 'Dọn sạch thùng rác thất bại.', 'error');
@@ -185,16 +200,14 @@ export const DriveTrashView: React.FC<DriveTrashViewProps> = ({ driveKind, drive
         <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Trash2 className="w-5 h-5 text-rose-500" />
-            <span>Thùng rác</span>
+            <span>{title}</span>
             {items.length > 0 && (
               <span className="text-xs font-semibold bg-rose-50 text-rose-700 px-2.5 py-0.5 rounded-full border border-rose-200/60">
                 {items.length} mục
               </span>
             )}
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Các mục trong thùng rác sẽ tự động bị xoá vĩnh viễn sau 30 ngày.
-          </p>
+          <p className="text-xs text-slate-500 mt-0.5">{description}</p>
         </div>
         <button
           disabled={items.length === 0 || actionLoading}

@@ -36,9 +36,7 @@ export const DepartmentTabs: React.FC<DepartmentTabsProps> = ({
       <div className="flex items-center gap-1.5 pb-2 min-w-max">
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const isActive =
-            activeTab === tab.id ||
-            (tab.id === 'files' && activeTab === 'trash');
+          const isActive = activeTab === tab.id;
 
           return (
             <button

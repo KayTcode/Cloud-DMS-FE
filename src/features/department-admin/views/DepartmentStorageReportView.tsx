@@ -37,7 +37,7 @@ import {
   downloadTenantFileApi,
   deleteTenantFileApi,
 } from '@/features/tenants/api/fileApi';
-import { driveApi } from '@/features/user/api/driveApi';
+import { driveApi } from '@/features/drive/api/driveApi';
 import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 
@@ -247,7 +247,9 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
 
     try {
       await deleteTenantFileApi(fileToDelete.id);
-      toast('success', `Đã chuyển tệp tin "${fileToDelete.name}" vào thùng rác phòng ban.`);
+      // Xóa mềm không đổi ổ chứa: tệp nằm trong thùng rác cá nhân của người sở hữu
+      // (họ tự quản lý), không vào Thùng rác phòng ban (chỉ dành cho Kho chung).
+      toast('success', `Đã chuyển tệp tin "${fileToDelete.name}" vào thùng rác của ${fileToDelete.ownerName || 'nhân viên sở hữu'}.`);
       setFiles((prev) => prev.filter((f) => f.id !== fileToDelete.id));
       setTotalFilesCount((prev) => Math.max(0, prev - 1));
       setFileToDelete(null);
@@ -890,7 +892,7 @@ export const DepartmentStorageReportView: React.FC<DepartmentStorageReportViewPr
               </div>
               <div>
                 <h3 className="font-bold text-slate-900 text-sm">Xác nhận xóa tệp tin?</h3>
-                <p className="text-xs text-slate-400">Thao tác này sẽ chuyển tệp vào thùng rác phòng ban</p>
+                <p className="text-xs text-slate-400">Tệp sẽ được chuyển vào thùng rác cá nhân của nhân viên sở hữu</p>
               </div>
             </div>
 

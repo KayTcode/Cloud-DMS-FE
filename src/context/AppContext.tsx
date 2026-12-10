@@ -60,6 +60,7 @@ export interface AppContextType {
   loadMoreNotifications: () => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
+  deleteNotification: (id: string) => Promise<void>;
 
   // Click vào thông báo → điều hướng đến màn liên quan
   navigateFromNotification: (notif: NotificationDto) => boolean;
@@ -235,6 +236,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [addToast]);
 
+  const deleteNotification = useCallback(async (id: string) => {
+    // Xoá lạc quan — rollback nếu API lỗi
+    const removed = notifications.find((n) => n.id === id);
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    if (removed && !removed.isRead) {
+      setNotificationCount((prev) => Math.max(0, prev - 1));
+    }
+    try {
+      await notificationApi.deleteOne(id);
+    } catch {
+      if (removed) {
+        setNotifications((prev) => [removed, ...prev]);
+        if (!removed.isRead) setNotificationCount((prev) => prev + 1);
+      }
+      addToast('error', 'Không thể xoá thông báo.');
+    }
+  }, [notifications, addToast]);
+
   // ── QUOTA BADGE + QUOTA REFRESH TRIGGER ─────────────────────
   const [pendingQuotaCount, setPendingQuotaCount] = useState(0);
   const [quotaRefreshVersion, setQuotaRefreshVersion] = useState(0);
@@ -403,6 +422,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         loadMoreNotifications,
         markNotificationRead,
         markAllNotificationsRead,
+        deleteNotification,
         navigateFromNotification,
         // Toast
         toasts,

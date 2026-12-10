@@ -5,7 +5,7 @@
  */
 import React, { useRef, useState } from 'react';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
-import { formatBytes } from '@/features/user/api/driveApi';
+import { formatBytes } from '@/features/drive/api/driveApi';
 import { abortSession, type UploadSessionStatus } from '@/services/upload/large/largeUploadApi';
 
 function earlierExpiry(session: UploadSessionStatus): string {

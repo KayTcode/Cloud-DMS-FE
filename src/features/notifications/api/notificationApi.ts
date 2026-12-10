@@ -22,4 +22,8 @@ export const notificationApi = {
     const res: any = await apiClient.post(API_ENDPOINTS.NOTIFICATIONS.READ_ALL);
     return res?.value ?? res?.data ?? res;
   },
+
+  async deleteOne(id: string): Promise<void> {
+    await apiClient.delete(API_ENDPOINTS.NOTIFICATIONS.DELETE(id));
+  },
 };

@@ -8,6 +8,7 @@ import {
   Minus,
 } from 'lucide-react';
 import { StorageProviderItem, AdminUserDto, QuotaAllocationPartDto } from '../types';
+import { minimumTenantQuotaBytes, type TenantQuotaCommitments } from './tenantQuotaLimits';
 import { addTenantQuotaApi, reduceTenantQuotaApi } from '../api/systemAdminCommands';
 import { QuotaUnitInput } from '@/components/common';
 import { QuotaUnit, unitToBytes, formatQuotaWithUnit, formatQuotaAuto } from '@/utils/quotaUnitUtils';
@@ -42,11 +43,11 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Current quota state
-  const [currentQuota, setCurrentQuota] = useState<{
+  const [currentQuota, setCurrentQuota] = useState<({
     storageQuotaBytes: number;
     storageUsedBytes: number;
     storageProviderName?: string;
-  } | null>(null);
+  } & TenantQuotaCommitments) | null>(null);
 
   // Available quota state of selected provider
   const [providerAvailable, setProviderAvailable] = useState<{
@@ -163,13 +164,25 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
   }, [selectedProviderId]);
 
   if (!isOpen || !tenantUser) return null;
+  const minimumQuota = minimumTenantQuotaBytes(currentQuota);
+  const reducibleBytes = currentQuota ? Math.max(0, currentQuota.storageQuotaBytes - minimumQuota) : 0;
+  const reductionBytes = unitToBytes(reduceGB, 'GB');
+  const validReduction = Number.isSafeInteger(reductionBytes) && reductionBytes > 0 && reductionBytes <= reducibleBytes;
 
   const handleReduce = async (_allocationId: string) => {
     if (!tenantUser.tenantId) return;
     setIsReducing(true);
     setReduceError(null);
     try {
-      await reduceTenantQuotaApi(tenantUser.tenantId, { bytes: reduceGB * 1024 * 1024 * 1024 });
+      const fresh = await getTenantStorageQuotaApi(tenantUser.tenantId);
+      if (!fresh || !Number.isSafeInteger(reductionBytes) || reductionBytes <= 0)
+        throw new Error('Không thể tải quota hiện tại hoặc dung lượng giảm không hợp lệ.');
+      setCurrentQuota(fresh);
+      const minimum = minimumTenantQuotaBytes(fresh);
+      if (fresh.storageQuotaBytes - reductionBytes < minimum)
+        throw new Error(`Không thể thu hồi quota đã cấp cho phòng ban hoặc đang dùng. Hạn mức tối thiểu: ${formatQuotaAuto(minimum)}.`);
+      await reduceTenantQuotaApi(tenantUser.tenantId, { bytes: reductionBytes });
+      setCurrentQuota(await getTenantStorageQuotaApi(tenantUser.tenantId));
       setReducingId(null);
       setReduceGB(1);
       await reloadAllocations();
@@ -269,6 +282,11 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
                 Phân bổ hiện tại
               </label>
 
+              {currentQuota && <p className="text-[11px] text-slate-500">
+                Có thể thu hồi tối đa {formatQuotaAuto(reducibleBytes)}. Hạn mức tối thiểu: {formatQuotaAuto(minimumQuota)};
+                quota đã cấp cho phòng ban hoặc đang dùng được giữ nguyên.
+              </p>}
+
               {isLoadingAllocations || (isLoading && allocations.length === 0) ? (
                 <div className="flex items-center justify-center p-6 text-slate-400 gap-2 text-xs">
                   <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
@@ -301,6 +319,7 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
                             <td className="px-3 py-2.5 text-right">
                               <button
                                 type="button"
+                                disabled={isLoading || isLoadingAllocations || reducibleBytes === 0}
                                 onClick={() => {
                                   setReducingId(reducingId === alloc.allocationId ? null : alloc.allocationId);
                                   setReduceGB(1);
@@ -328,7 +347,7 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
                                   <span className="text-[11px] text-slate-500">GB</span>
                                   <button
                                     type="button"
-                                    disabled={isReducing || reduceGB <= 0}
+                                    disabled={isReducing || !validReduction}
                                     onClick={() => handleReduce(alloc.allocationId)}
                                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer disabled:opacity-50"
                                   >
