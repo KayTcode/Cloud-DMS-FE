@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   X,
   UserX,
@@ -52,6 +52,8 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<OffboardEmployeeResultDto | null>(null);
+  const inFlight = useRef(false);
+  const replay = useRef<{ payload: string; key: string } | null>(null);
 
   if (!isOpen || !employee) return null;
 
@@ -62,6 +64,7 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current || result) return;
     setError(null);
 
     if (!department.id) {
@@ -103,6 +106,7 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
       }
     }
 
+    inFlight.current = true;
     setIsLoading(true);
     try {
       const payload: OffboardEmployeePayload = {
@@ -126,7 +130,10 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
         handoverReason: handoverReason.trim() || null,
       };
 
-      const res = await departmentApi.offboardEmployee(department.id, payload);
+      const fingerprint = JSON.stringify({ departmentId: department.id, payload });
+      if (replay.current?.payload !== fingerprint)
+        replay.current = { payload: fingerprint, key: crypto.randomUUID() };
+      const res = await departmentApi.offboardEmployee(department.id, payload, replay.current.key);
       setResult(res);
       onSuccess(res);
     } catch (err: any) {
@@ -139,6 +146,7 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
         'Đã xảy ra lỗi trong quá trình vô hiệu hóa và bàn giao dữ liệu nhân viên.';
       setError(msg);
     } finally {
+      inFlight.current = false;
       setIsLoading(false);
     }
   };

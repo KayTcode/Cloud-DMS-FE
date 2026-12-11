@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { aiChatApi } from '../api/aiChatApi';
 import {
@@ -26,6 +27,74 @@ import { SelectDriveFilesModal } from '../components/SelectDriveFilesModal';
 
 interface AiNotebookViewProps {
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
+}
+
+/** Badge trạng thái lập chỉ mục AI — dùng indexStatus (T005+), fallback về isIndexReady cũ. */
+function IndexStatusBadge({ src }: { src: AiNotebookSourceDto }) {
+  const status = src.indexStatus;
+
+  if (status === 'Ready' || (!status && src.isIndexReady)) {
+    return (
+      <span className="inline-flex items-center gap-1 text-emerald-700">
+        <CheckCircle2 className="w-3 h-3" /> Sẵn sàng
+      </span>
+    );
+  }
+  if (status === 'Partial') {
+    return (
+      <span className="inline-flex items-center gap-1 text-blue-600">
+        <CheckCircle2 className="w-3 h-3" /> Một phần
+      </span>
+    );
+  }
+  if (status === 'Indexing') {
+    return (
+      <span className="inline-flex items-center gap-1 text-indigo-600">
+        <Loader2 className="w-3 h-3 animate-spin" /> Đang lập chỉ mục…
+      </span>
+    );
+  }
+  if (status === 'Queued') {
+    return (
+      <span className="inline-flex items-center gap-1 text-amber-700">
+        <Clock className="w-3 h-3" /> Đang chờ lập chỉ mục…
+      </span>
+    );
+  }
+  if (status === 'NoText') {
+    return (
+      <span className="inline-flex items-center gap-1 text-gray-500">
+        <FileText className="w-3 h-3" /> Không có văn bản
+      </span>
+    );
+  }
+  if (status === 'TooLarge') {
+    return (
+      <span className="inline-flex items-center gap-1 text-orange-600">
+        <AlertCircle className="w-3 h-3" /> Quá 25 MB
+      </span>
+    );
+  }
+  if (status === 'Failed') {
+    return (
+      <span className="inline-flex items-center gap-1 text-red-600">
+        <AlertCircle className="w-3 h-3" /> Lỗi lập chỉ mục
+      </span>
+    );
+  }
+  if (status === 'NotClean' || src.indexStatusCode === 'AI_FILE_NOT_CLEAN') {
+    return (
+      <span className="inline-flex items-center gap-1 text-gray-500">
+        <AlertCircle className="w-3 h-3" /> Chưa Clean
+      </span>
+    );
+  }
+  // fallback: hiện "Đang index" như trước
+  return (
+    <span className="inline-flex items-center gap-1 text-amber-700">
+      <Clock className="w-3 h-3" /> Đang index
+    </span>
+  );
 }
 
 export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) => {
@@ -50,6 +119,16 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
 
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  // Ref lưu timer polling; dùng ref để cleanup không tạo dependency loop
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
 
   const loadNotebooks = useCallback(async () => {
     try {
@@ -94,6 +173,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
   useEffect(() => {
     setStreamError(null);
     setSkippedWarning(null);
+    stopPolling();
     if (activeNotebook) {
       void loadNotebookDetails(activeNotebook.id);
     } else {
@@ -103,7 +183,32 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       setMessages([]);
       setActiveCitations([]);
     }
-  }, [activeNotebook?.id, loadNotebookDetails]);
+  }, [activeNotebook?.id, loadNotebookDetails, stopPolling]);
+
+  // Polling 3s khi có nguồn Queued/Indexing (REQ-AIM-21)
+  useEffect(() => {
+    stopPolling();
+    if (!activeNotebook) return;
+
+    const needsPoll = sources.some(
+      (s) => s.indexStatus === 'Queued' || s.indexStatus === 'Indexing',
+    );
+    if (!needsPoll) return;
+
+    pollTimerRef.current = setTimeout(async () => {
+      try {
+        const updated = await aiChatApi.getSources(activeNotebook.id);
+        setSources(Array.isArray(updated) ? updated : []);
+      } catch {
+        // lỗi mạng tạm thời: bỏ qua, lần tiếp theo sẽ thử lại
+      }
+    }, 3000);
+
+    return () => stopPolling();
+  }, [sources, activeNotebook?.id, stopPolling]);
+
+  // Dọn timer khi unmount
+  useEffect(() => () => stopPolling(), [stopPolling]);
 
   useEffect(() => {
     setStreamError(null);
@@ -388,15 +493,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
                       <span className="truncate">{src.displayName}</span>
                     </div>
                     <div className="mt-1 flex items-center gap-1.5 text-[11px]">
-                      {src.isIndexReady ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700">
-                          <CheckCircle2 className="w-3 h-3" /> Sẵn sàng
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-amber-700">
-                          <Clock className="w-3 h-3" /> {src.indexStatusCode === 'AI_FILE_NOT_CLEAN' ? 'Chưa Clean' : 'Đang index'}
-                        </span>
-                      )}
+                      <IndexStatusBadge src={src} />
                     </div>
                   </div>
                   <button

@@ -44,7 +44,7 @@ import {
 } from 'lucide-react';
 import { DepartmentInfo } from '../types';
 import { DriveItem, FileType } from '@/features/drive/types';
-import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
+import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import { ShareModal } from '@/features/drive/components/ShareModal';
 import {
   downloadTenantFileApi,
@@ -658,6 +658,10 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   };
 
   return (
+    <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)} rootLabel="My Drive"
+      onPackageUpdated={() => { void fetchDepartmentFiles(); onQuotaUpdated?.(); }}
+      parentBreadcrumb={apiBreadcrumb} onNavigateParent={navigateToFolder}
+      onDownloadPackage={() => archiveFile ? handleDownload(archiveFile) : undefined}>
     <div
       onDragOver={(e) => {
         e.preventDefault();
@@ -1757,8 +1761,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       )}
 
       {/* Modal: Mở / Tải xuống tài liệu (FilePreviewModal) */}
-      {archiveFile && <ArchiveBrowser key={archiveFile.id} file={archiveFile}
-        onClose={() => setArchiveFile(null)} onDownloadPackage={() => void handleDownload(archiveFile)} />}
 
       {/* Modal: Chia sẻ tài liệu */}
       {shareItem && (
@@ -1790,6 +1792,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
         onConfirm={() => resolveUnscannedDialog(true)}
       />
     </div>
+    </ArchiveExplorerBoundary>
   );
 };
 

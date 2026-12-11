@@ -4,7 +4,7 @@ import { useDepartment } from '../context/DepartmentContext';
 import { useAuth } from '@/context/AuthContext';
 import { useOptionalAppContext } from '@/context/AppContext';
 import { DriveView } from '@/features/drive/views/DriveView';
-import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
+import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import { ShareModal, type ShareTarget } from '@/features/drive/components/ShareModal';
 import { MoveFolderModal } from '@/features/drive/components/MoveFolderModal';
 import { folderApi } from '@/features/drive/api/folderApi';
@@ -27,7 +27,7 @@ async function readFileHead(file: File): Promise<Uint8Array> {
 }
 
 export const SharedStoreView: React.FC = () => {
-  const { departmentId } = useDepartment();
+  const { departmentId, refreshData } = useDepartment();
   const { user: authUser } = useAuth();
   const { enqueueLarge, reportPendingCount, registerRegularUpload } = useUploadManager();
   // Thùng rác Kho chung có mục riêng trên sidebar ("Thùng rác phòng ban"); ở đây chỉ dẫn sang.
@@ -371,13 +371,13 @@ export const SharedStoreView: React.FC = () => {
         </div>
       )}
 
-      {archiveFile && <ArchiveBrowser file={archiveFile} onClose={() => setArchiveFile(null)}
-        onDownloadPackage={() => {
-          void driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind)
-            .catch(() => showNotification('Không thể tải xuống thư mục.', 'error'));
-        }} />}
+      <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)} rootLabel="Kho chung"
+        onPackageUpdated={() => { void fetchFolders(currentFolderId); void refreshData(); }}
+        parentBreadcrumb={breadcrumb} onNavigateParent={handleNavigateFolder}
+        onDownloadPackage={() => archiveFile ? driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind) : undefined}>
       {/* TODO: replace with shared-store scoped file listing when BE endpoint available */}
       <DriveView
+        rootLabel="Kho chung"
         items={driveItems}
         currentUser={currentUser}
         currentFolderId={currentFolderId}
@@ -429,6 +429,7 @@ export const SharedStoreView: React.FC = () => {
         isReadOnly={isReadOnly || !isDepartmentManager}
         onRefreshItems={() => fetchFolders(currentFolderId)}
       />
+      </ArchiveExplorerBoundary>
 
       {shareItem && canShare && (
         <ShareModal key={`${shareItem.type}:${shareItem.id}`} item={shareItem}

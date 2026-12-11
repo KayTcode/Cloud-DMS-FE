@@ -633,6 +633,24 @@ export const driveApi = {
     }
   },
 
+  getArchiveUploadContext: async (fileId: string): Promise<ArchiveUploadContext> =>
+    apiClient.get(`/files/${fileId}/archive/upload-context`) as unknown as Promise<ArchiveUploadContext>,
+
+  addArchiveFiles: async (fileId: string, files: File[], directories: string[], path: string,
+    expectedVersion: number, conflict: ArchiveConflict, key: string, onProgress?: (percent: number) => void): Promise<ArchiveUpdateStatus> => {
+    const form = new FormData();
+    for (const file of files) { form.append('files', file); form.append('relativePaths', file.webkitRelativePath || file.name); }
+    for (const directory of directories) form.append('directories', directory);
+    form.append('path', path); form.append('expectedVersion', String(expectedVersion)); form.append('conflict', conflict);
+    return apiClient.post(`/files/${fileId}/archive/files`, form, { timeout: 0,
+      headers: { 'Idempotency-Key': key },
+      onUploadProgress: event => { if (event.total) onProgress?.(Math.round(event.loaded * 100 / event.total)); },
+    }) as unknown as Promise<ArchiveUpdateStatus>;
+  },
+  getArchiveUpdate: async (id: string): Promise<ArchiveUpdateStatus> =>
+    apiClient.get(`/files/archive-updates/${id}`) as unknown as Promise<ArchiveUpdateStatus>,
+  cancelArchiveUpdate: async (id: string): Promise<void> => { await apiClient.delete(`/files/archive-updates/${id}`); },
+
   getArchiveTree: async (fileId: string): Promise<ArchiveMember[]> => {
     const res: any = await apiClient.get(`/files/${fileId}/archive`);
     return res?.value ?? res?.data ?? res;
@@ -752,4 +770,11 @@ export interface ArchiveMember {
   name: string;
   isDirectory: boolean;
   sizeBytes: number;
+}
+
+export type ArchiveConflict = 'keepBoth' | 'skip' | 'replace';
+export interface ArchiveUploadContext { documentVersion: number; canUpload: boolean; maxBytes: number; }
+export interface ArchiveUpdateStatus {
+  id: string; status: 'Preparing' | 'Queued' | 'Running' | 'Completed' | 'Failed' | 'Cancelled';
+  failureCode?: string | null; documentVersion?: number | null;
 }

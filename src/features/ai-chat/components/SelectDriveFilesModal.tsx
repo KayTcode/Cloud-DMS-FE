@@ -191,8 +191,14 @@ export const SelectDriveFilesModal: React.FC<SelectDriveFilesModalProps> = ({
       await onConfirm(Array.from(selected.values()).map((v) => v.input));
       onClose();
     } catch (err: any) {
-      const detail = err?.response?.data?.detail || err?.message || 'Không thể gắn tệp vào Notebook.';
-      setError(detail);
+      // AI_FILE_TOO_LARGE: thông báo rõ ràng bằng tiếng Việt
+      const code = err?.response?.data?.code ?? err?.code;
+      if (code === 'AI_FILE_TOO_LARGE') {
+        setError('Tệp vượt quá 25 MB, AI chưa hỗ trợ đọc. Vui lòng chọn tệp nhỏ hơn.');
+      } else {
+        const detail = err?.response?.data?.detail || err?.message || 'Không thể gắn tệp vào Notebook.';
+        setError(detail);
+      }
     } finally {
       setSubmitting(false);
     }

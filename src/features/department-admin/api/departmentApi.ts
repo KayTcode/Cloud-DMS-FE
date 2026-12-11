@@ -111,11 +111,13 @@ export const departmentApi = {
    */
   offboardEmployee: async (
     departmentId: string,
-    payload: OffboardEmployeePayload
+    payload: OffboardEmployeePayload,
+    idempotencyKey?: string
   ): Promise<OffboardEmployeeResultDto> => {
     const res: any = await apiClient.post(
       API_ENDPOINTS.DEPARTMENT.EMPLOYEES_OFFBOARD(departmentId),
-      payload
+      payload,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
     );
     return res?.value ?? res?.data ?? res;
   },

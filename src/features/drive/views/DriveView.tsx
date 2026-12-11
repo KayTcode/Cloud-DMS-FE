@@ -41,6 +41,11 @@ import { RetentionBadge } from '@/components/upload/RetentionSelector';
 import { DriveNewMenu } from '@/features/file-upload';
 
 interface DriveViewProps {
+  /** Archive members have browse/download capabilities only, never ordinary resource IDs. */
+  virtualContents?: boolean;
+  virtualUploadActions?: React.ReactNode;
+  navigationHeader?: React.ReactNode;
+  rootLabel?: string;
   items: DriveItem[];
   currentUser: DriveCurrentUser;
   currentFolderId: string | null;
@@ -91,6 +96,10 @@ interface DriveViewProps {
 type SortField = 'name' | 'updatedAt' | 'size';
 
 export const DriveView: React.FC<DriveViewProps> = ({
+  virtualContents = false,
+  virtualUploadActions,
+  navigationHeader,
+  rootLabel,
   items,
   currentUser,
   currentFolderId,
@@ -119,12 +128,13 @@ export const DriveView: React.FC<DriveViewProps> = ({
   onShareFolder,
   driveKind,
   driveOwnerId,
-  isReadOnly = false,
+  isReadOnly: suppliedReadOnly = false,
   readOnlyBannerText,
   onConfirmHandover,
   onRenameFile,
   onRefreshItems,
 }) => {
+  const isReadOnly = virtualContents || suppliedReadOnly;
   // F7 fix round 1: real UnscannedDownloadDialog owned here (instead of a
   // native window.confirm) and exposed to the download handler as a
   // `confirmUnscanned` closure matching the shape driveApi.downloadFile /
@@ -143,8 +153,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
   };
   const [folderError, setFolderError] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortField, setSortField] = useState<SortField>('updatedAt');
-  const [sortAsc, setSortAsc] = useState<boolean>(false);
+  const [sortField, setSortField] = useState<SortField>(virtualContents ? 'name' : 'updatedAt');
+  const [sortAsc, setSortAsc] = useState<boolean>(virtualContents);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   // Quản lý tập trung toàn bộ Modals phân hệ Document Submission
@@ -186,9 +196,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
     }
   };
 
-  const visibleFolders = effectiveSearchQuery.trim()
+  const matchingFolders = effectiveSearchQuery.trim()
     ? apiFolders.filter((f) => f.name.toLowerCase().includes(effectiveSearchQuery.toLowerCase()))
     : apiFolders;
+  const visibleFolders = virtualContents
+    ? [...matchingFolders].sort((a, b) => (sortAsc ? 1 : -1) * a.name.localeCompare(b.name))
+    : matchingFolders;
 
   // Find current folder hierarchy
   const currentFolder = items.find((i) => i.id === currentFolderId && i.type === 'folder');
@@ -280,7 +293,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
   const plainFiles = files.filter((f) => !isArchivePackage(f));
 
   const handleDragOver = (e: React.DragEvent) => {
-    if (isReadOnly) return;
+    if (isReadOnly && !(virtualContents && onUploadFile)) return;
     e.preventDefault();
     setIsDraggingOver(true);
   };
@@ -291,7 +304,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
   };
 
   const handleDrop = (e: React.DragEvent) => {
-    if (isReadOnly) return;
+    if (isReadOnly && !(virtualContents && onUploadFile)) return;
     e.preventDefault();
     setIsDraggingOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0 && onUploadFile) {
@@ -383,7 +396,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
       )}
 
       {/* Read-only banner (F2) */}
-      {isReadOnly && (
+      {isReadOnly && !virtualContents && (
         <div className="flex items-center gap-2.5 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800">
           <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
           <span>{readOnlyBannerText ?? 'Thư mục bàn giao chưa được xác nhận. Bạn chỉ có thể xem và tải tệp.'}</span>
@@ -422,8 +435,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Breadcrumb Path */}
         <div className="flex items-center gap-2 text-sm">
-          {onNavigateFolder ? (
-            <FolderBreadcrumb breadcrumb={breadcrumb} onNavigate={onNavigateFolder} />
+          {navigationHeader ?? (onNavigateFolder ? (
+            <FolderBreadcrumb rootLabel={rootLabel} breadcrumb={breadcrumb} onNavigate={onNavigateFolder} />
           ) : (
             <>
               <button
@@ -441,7 +454,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                 </>
               )}
             </>
-          )}
+          ))}
 
           {effectiveSearchQuery && (
             <span className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full font-medium ml-2">Tìm kiếm: "{effectiveSearchQuery}"</span>
@@ -457,7 +470,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
               type="text"
               value={effectiveSearchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Tìm theo tên, từ khóa, tóm tắt..."
+              placeholder={virtualContents ? 'Tìm theo tên trong thư mục...' : 'Tìm theo tên, từ khóa, tóm tắt...'}
               className="w-full pl-9 pr-8 py-2 text-xs bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-blue-500 rounded-full text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all"
             />
             {effectiveSearchQuery && (
@@ -472,6 +485,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
             )}
           </div>
 
+          {virtualContents && virtualUploadActions}
           {!isReadOnly && (
             <>
               {/* Nút Nộp tài liệu */}
@@ -525,7 +539,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
       {/* Filter Tabs Bar */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-3 gap-2 overflow-x-auto">
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
+          {!virtualContents && <button
             onClick={() => {
               setActiveFilter('all');
               setCurrentFolderId(null);
@@ -537,18 +551,19 @@ export const DriveView: React.FC<DriveViewProps> = ({
             }`}
           >
             Tất cả tài liệu
-          </button>
+          </button>}
         </div>
 
         {/* Sort Trigger */}
         <div className="flex items-center gap-2 text-xs text-slate-500 shrink-0">
           <span>Sắp xếp:</span>
           <select
+            aria-label="Sắp xếp tài liệu"
             value={sortField}
             onChange={(e) => setSortField(e.target.value as SortField)}
             className="bg-white border border-slate-200 text-slate-700 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
           >
-            <option value="updatedAt">Ngày đăng</option>
+            {!virtualContents && <option value="updatedAt">Ngày đăng</option>}
             <option value="name">Tên tệp (A-Z)</option>
             <option value="size">Kích thước</option>
           </select>
@@ -574,7 +589,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
           <p className="text-xs text-slate-500 mt-1 max-w-md">
             {effectiveSearchQuery.trim()
               ? 'Hãy thử kiểm tra lại chính tả hoặc tìm kiếm bằng từ khóa ngắn hơn.'
-              : 'Kéo thả tệp từ máy tính của bạn vào đây hoặc nhấn vào nút "Tải tệp lên" để bắt đầu.'}
+              : virtualContents ? 'Thư mục này chưa có nội dung.' : 'Kéo thả tệp từ máy tính của bạn vào đây hoặc nhấn vào nút "Tải tệp lên" để bắt đầu.'}
           </p>
           {effectiveSearchQuery.trim() && (
             <button
@@ -616,6 +631,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
                     <div className="flex items-center justify-between">
                       <div
                         onClick={() => onNavigateFolder && onNavigateFolder(folder.id)}
+                        role={virtualContents ? 'button' : undefined}
+                        tabIndex={virtualContents ? 0 : undefined}
+                        aria-label={virtualContents ? `Mở thư mục ${folder.name}` : undefined}
+                        onKeyDown={virtualContents ? (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigateFolder?.(folder.id); }
+                        } : undefined}
                         className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
                       >
                         <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 group-hover:bg-amber-500 group-hover:text-white transition-colors">
@@ -665,7 +686,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               )}
                             </div>
                           )}
-                          <p className="text-[11px] text-slate-400">{new Date(folder.createdAt).toLocaleDateString('vi-VN')}</p>
+                          <p className="text-[11px] text-slate-400">{virtualContents ? '—' : new Date(folder.createdAt).toLocaleDateString('vi-VN')}</p>
                         </div>
                       </div>
                       {/* Action menu — cho phép trong Kho chung khi không bị chỉ đọc (EARS-25: quản lý được thao tác thư mục bàn giao) */}
@@ -880,7 +901,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
 
                             {/* Actions Menu */}
                             <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <DocumentContextMenu
+                              {virtualContents ? <button type="button" disabled={downloadsDisabled} title="Tải về"
+                                aria-label={`Tải ${file.name}`} onClick={() => onDownloadItem(file)}
+                                className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-blue-600 disabled:opacity-40">
+                                <Download className="w-4 h-4" />
+                              </button> : <DocumentContextMenu
                                 file={file}
                                 docModals={docModals}
                                 onDownload={() => onDownloadItem(file)}
@@ -891,12 +916,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 }}
                                 onToggleStar={() => onToggleStar(file.id)}
                                 onDelete={() => onDeleteFile(file.id)}
-                              />
+                              />}
                             </div>
                           </div>
 
                           {/* Middle: Keywords Tags */}
-                          <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                          {!virtualContents && <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                             {keywordsList.length > 0 ? (
                               <>
                                 <Tag className="w-3 h-3 text-blue-500 shrink-0" />
@@ -917,7 +942,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 Chưa có từ khóa
                               </span>
                             )}
-                          </div>
+                          </div>}
                         </div>
 
                         {/* Footer: Size • Date • Badges */}
@@ -976,7 +1001,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                             <td className="py-3.5 px-4 text-center font-mono text-slate-500 font-medium text-xs">{index + 1}</td>
                             <td className="py-3.5 px-6">
                               <div className="flex items-center gap-3">
-                                <button
+                                {!virtualContents && <button
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     onToggleStar(file.id);
@@ -984,7 +1009,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   className="text-slate-300 hover:text-amber-500 cursor-pointer"
                                 >
                                   <Star className={`w-4 h-4 ${file.starred ? 'fill-amber-400 text-amber-500' : ''}`} />
-                                </button>
+                                </button>}
                                 <div className="shrink-0">{getFileIcon(file.fileType)}</div>
                                 <div>
                                   {renamingFileId === file.id ? (
@@ -1075,7 +1100,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               <span className="font-medium text-slate-700">{file.owner.name}</span>
                               {file.deletedBy && <span className="block text-[10px] text-rose-600">Người xóa: {file.deletedBy}</span>}
                             </td>
-                            <td className="py-3.5 px-6 text-slate-500">{file.deletedAt || file.updatedAt}</td>
+                            <td className="py-3.5 px-6 text-slate-500">{file.deletedAt || file.updatedAt || (virtualContents ? '—' : '')}</td>
                             <td className="py-3.5 px-6 text-slate-600 font-mono">{file.sizeFormatted}</td>
                             <td className="py-3.5 px-6 text-right">
                               <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1">
@@ -1115,6 +1140,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                     if (!downloadsDisabled) onDownloadItem(file, confirmUnscanned);
                                   }}
                                   disabled={downloadsDisabled}
+                                  aria-label={virtualContents ? `Tải ${file.name}` : undefined}
                                   className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-blue-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                   title={downloadsDisabled ? downloadsDisabledReason : 'Tải về'}
                                 >
@@ -1129,7 +1155,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                     <Trash2 className="w-4 h-4" />
                                   </button>
                                 )}
-                                <DocumentContextMenu
+                                {!virtualContents && <DocumentContextMenu
                                   file={file}
                                   docModals={docModals}
                                   onDownload={() => onDownloadItem(file)}
@@ -1140,7 +1166,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   }}
                                   onToggleStar={() => onToggleStar(file.id)}
                                   onDelete={() => onDeleteFile(file.id)}
-                                />
+                                />}
                               </div>
                             </td>
                           </tr>
@@ -1156,12 +1182,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
       )}
 
       {/* Bộ Modals quản lý tài liệu và thông tin tệp tập trung */}
-      <DocumentModalsContainer
+      {!virtualContents && <DocumentModalsContainer
         parentFolderId={currentFolderId && !currentFolderId.startsWith('drive-') ? currentFolderId : null}
         drive={driveKind === 'DepartmentShared' ? 'shared' : 'personal'}
         departmentId={driveKind === 'DepartmentShared' ? driveOwnerId : undefined}
         {...docModals.containerProps}
-      />
+      />}
     </div>
   );
 };

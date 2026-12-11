@@ -3,6 +3,7 @@ export async function pickDirectory(
   fallback: () => void,
   selected: (files: FileList, directories: string[]) => void,
   failed: (message: string) => void,
+  maxBytes = 100 * 1024 * 1024,
 ): Promise<void> {
   const picker = (window as any).showDirectoryPicker;
   if (!picker) { fallback(); return; }
@@ -20,7 +21,7 @@ export async function pickDirectory(
         else {
           const file: File = await handle.getFile();
           total += file.size;
-          if (transfer.files.length >= 1000 || total > 100 * 1024 * 1024) throw new Error('Gói ZIP giới hạn 1000 tệp và 100 MiB dữ liệu.');
+          if (transfer.files.length >= 1000 || total > maxBytes) throw new Error('Lựa chọn vượt giới hạn số tệp hoặc dung lượng tải lên.');
           const withPath = new File([file], file.name, { type: file.type, lastModified: file.lastModified });
           Object.defineProperty(withPath, 'webkitRelativePath', { value: relative });
           transfer.items.add(withPath);
