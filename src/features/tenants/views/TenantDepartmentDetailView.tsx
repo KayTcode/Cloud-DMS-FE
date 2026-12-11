@@ -31,7 +31,6 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
   tenantId: tenantIdProp,
   departmentId,
   onBack,
-  onCreateUser,
 }) => {
   const { user } = useAuth();
   const tenantId = tenantIdProp || user?.tenantId || '';
@@ -183,15 +182,6 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Làm mới</span>
             </button>
-            {onCreateUser && (
-              <button
-                onClick={onCreateUser}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Thêm nhân viên</span>
-              </button>
-            )}
           </div>
         </div>
 
@@ -313,7 +303,7 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
 
         {detail.employees.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-            Phòng chưa có nhân viên nào. Bấm &quot;Thêm nhân viên&quot; ở trên để bắt đầu thêm nhân sự.
+            Phòng chưa có nhân viên nào.
           </div>
         ) : filteredEmployees.length === 0 ? (
           <div className="py-10 text-center text-xs text-slate-400">

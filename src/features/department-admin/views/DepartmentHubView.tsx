@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   ArrowRight,
   FolderTree,
-  Sparkles,
   Database,
   Crown,
   Layers,
@@ -309,41 +308,6 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
               </div>
             );
           })}
-        </div>
-      </div>
-
-      {/* 4. PHÍM TẮT NHANH PHÍA DƯỚI */}
-      <div className="p-4 rounded-2xl bg-white border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 shadow-2xs">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
-            <Sparkles className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="font-semibold text-slate-800 text-xs">
-              Thao tác nhanh cho Trưởng phòng ban
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={() => onNavigateTab('files')}
-            className="px-3.5 py-1.5 rounded-full bg-white border border-slate-200/80 hover:bg-slate-50 hover:text-blue-600 text-slate-700 font-semibold transition-colors cursor-pointer shadow-2xs"
-          >
-            Kho Tài liệu
-          </button>
-          <button
-            onClick={() => onNavigateTab('staff')}
-            className="px-3.5 py-1.5 rounded-full bg-white border border-slate-200/80 hover:bg-slate-50 hover:text-blue-600 text-slate-700 font-semibold transition-colors cursor-pointer shadow-2xs"
-          >
-            Xem Nhân viên
-          </button>
-          <button
-            onClick={() => onNavigateTab('quota')}
-            className="px-3.5 py-1.5 rounded-full bg-white border border-slate-200/80 hover:bg-slate-50 hover:text-blue-600 text-slate-700 font-semibold transition-colors cursor-pointer shadow-2xs"
-          >
-            Duyệt Quota
-          </button>
         </div>
       </div>
     </div>
