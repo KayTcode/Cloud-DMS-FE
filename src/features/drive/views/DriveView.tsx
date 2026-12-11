@@ -1,4 +1,5 @@
 import { pickDirectory } from '../api/pickDirectory';
+import { isArchivePackage, isOpenableArchive, displayFileName } from '@/features/drive/utils/archiveItem';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
@@ -275,6 +276,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
 
   const folders = sortedItems.filter((i) => i.type === 'folder');
   const files = sortedItems.filter((i) => i.type === 'file');
+  const packageFiles = files.filter(isArchivePackage);
+  const plainFiles = files.filter((f) => !isArchivePackage(f));
 
   const handleDragOver = (e: React.DragEvent) => {
     if (isReadOnly) return;
@@ -778,9 +781,9 @@ export const DriveView: React.FC<DriveViewProps> = ({
           )}
 
           {/* Files Section */}
-          {files.length > 0 && (
-            <div>
-              <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Tệp tin ({files.length})</h3>
+          {([['Thư mục tải lên', packageFiles], ['Tệp tin', plainFiles]] as const).map(([sectionTitle, files]) => files.length > 0 && (
+            <div key={sectionTitle}>
+              <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">{sectionTitle} ({files.length})</h3>
 
               {viewMode === 'grid' ? (
                 /* GRID VIEW (Document Preview Cards) */
@@ -799,9 +802,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                       <div
                         key={file.id}
                         onClick={() =>
-                          file.archiveKind === 'folder' ||
-                          file.archiveKind === 'batch' ||
-                          (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))
+                          isOpenableArchive(file)
                             ? onOpenItem(file)
                             : void onDownloadItem(file)
                         }
@@ -855,9 +856,9 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   <div>
                                     <h4
                                       className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors leading-snug"
-                                      title={file.metadata?.title || file.name}
+                                      title={file.metadata?.title || displayFileName(file)}
                                     >
-                                      {file.metadata?.title || file.name}
+                                      {file.metadata?.title || displayFileName(file)}
                                     </h4>
                                     {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                       <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
@@ -1036,9 +1037,9 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                     <div>
                                       <span
                                         className="font-semibold text-blue-600 hover:text-blue-800 hover:underline transition-colors cursor-pointer block truncate"
-                                        title={file.metadata?.title || file.name}
+                                        title={file.metadata?.title || displayFileName(file)}
                                       >
-                                        {file.metadata?.title || file.name}
+                                        {file.metadata?.title || displayFileName(file)}
                                       </span>
                                       {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                         <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
@@ -1150,7 +1151,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                 </div>
               )}
             </div>
-          )}
+          ))}
         </div>
       )}
 

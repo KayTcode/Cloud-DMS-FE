@@ -1,4 +1,5 @@
 import { pickDirectory } from '@/features/drive/api/pickDirectory';
+import { isArchivePackage, isOpenableArchive, displayFileName } from '@/features/drive/utils/archiveItem';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
@@ -466,6 +467,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
 
   const folders = sortedItems.filter((i) => i.type === 'folder');
   const files = sortedItems.filter((i) => i.type === 'file');
+  const packageFiles = files.filter(isArchivePackage);
+  const plainFiles = files.filter((f) => !isArchivePackage(f));
 
   // Sort trash items
   const sortedTrashItems = [...trashItems].sort((a, b) => {
@@ -1027,7 +1030,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                         key={file.id}
                         onClick={() => {
                           if (isFolder) return;
-                          if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                          if (isOpenableArchive(file)) {
                             setArchiveFile(file);
                           } else {
                             void handleDownload(file);
@@ -1042,9 +1045,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                             <div className="min-w-0 flex-1">
                               <h4
                                 className="text-xs font-bold text-slate-900 truncate group-hover:text-rose-700 transition-colors"
-                                title={file.metadata?.title || file.name}
+                                title={file.metadata?.title || displayFileName(file)}
                               >
-                                {file.metadata?.title || file.name}
+                                {file.metadata?.title || displayFileName(file)}
                               </h4>
                               {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                 <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
@@ -1133,7 +1136,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                             key={file.id}
                             onClick={() => {
                               if (isFolder) return;
-                              if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                              if (isOpenableArchive(file)) {
                                 setArchiveFile(file);
                               } else {
                                 void handleDownload(file);
@@ -1147,9 +1150,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                                 <div className="min-w-0">
                                   <span
                                     className="font-semibold text-slate-800 group-hover:text-rose-700 transition-colors block truncate"
-                                    title={file.metadata?.title || file.name}
+                                    title={file.metadata?.title || displayFileName(file)}
                                   >
-                                    {file.metadata?.title || file.name}
+                                    {file.metadata?.title || displayFileName(file)}
                                   </span>
                                   {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                     <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
@@ -1346,8 +1349,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           {/* ========================================================================= */}
           {/* 2. GOOGLE DRIVE FILES SECTION (VISUAL DOCUMENT PREVIEWS)                 */}
           {/* ========================================================================= */}
-          {files.length > 0 && (
-            <div className="space-y-3 pt-2">
+          {([['Thư mục tải lên', packageFiles], ['Tệp tin', plainFiles]] as const).map(([sectionTitle, files]) => files.length > 0 && (
+            <div key={sectionTitle} className="space-y-3 pt-2">
+              {packageFiles.length > 0 && <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">{sectionTitle} ({files.length})</h3>}
               {viewMode === 'grid' ? (
                 /* GRID VIEW (Document Preview Cards) */
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1359,7 +1363,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                     return (
                       <div
                         key={file.id}
-                        onClick={() => ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) ? setArchiveFile(file) : void handleDownload(file))}
+                        onClick={() => (isOpenableArchive(file) ? setArchiveFile(file) : void handleDownload(file))}
                         className="group relative bg-white hover:bg-slate-50/80 border border-slate-200/90 hover:border-blue-300 rounded-xl p-3.5 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer"
                       >
                         {/* Header: File Icon + Title/Name + Actions */}
@@ -1372,9 +1376,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                               <div className="min-w-0 flex-1">
                                 <h4
                                   className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors leading-snug"
-                                  title={file.metadata?.title || file.name}
+                                  title={file.metadata?.title || displayFileName(file)}
                                 >
-                                  {file.metadata?.title || file.name}
+                                  {file.metadata?.title || displayFileName(file)}
                                 </h4>
                                 {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                   <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
@@ -1483,7 +1487,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                       {files.map((file) => (
                         <tr
                           key={file.id}
-                          onClick={() => ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) ? setArchiveFile(file) : void handleDownload(file))}
+                          onClick={() => (isOpenableArchive(file) ? setArchiveFile(file) : void handleDownload(file))}
                           className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
                         >
                           <td className="py-3 px-4">
@@ -1492,9 +1496,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                               <div className="min-w-0">
                                 <span
                                   className="font-semibold text-slate-800 group-hover:text-blue-600 transition-colors block truncate"
-                                  title={file.metadata?.title || file.name}
+                                  title={file.metadata?.title || displayFileName(file)}
                                 >
-                                  {file.metadata?.title || file.name}
+                                  {file.metadata?.title || displayFileName(file)}
                                 </span>
                                 {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                   <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
@@ -1570,7 +1574,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 </div>
               )}
             </div>
-          )}
+          ))}
 
           {/* Loading Skeleton / Spinner */}
           {isLoading && (
