@@ -443,6 +443,7 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
       <SharedFolderBrowser key={`${activeSubTab}:${debouncedSearch}`} onFolderChange={setActiveSharedFolder}
         onOpenFile={handlePreview}
         onDownloadFile={handleDownload}
+        viewMode={viewMode}
       />
 
       <div hidden={Boolean(activeSharedFolder)}>

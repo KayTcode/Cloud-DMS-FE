@@ -39,3 +39,22 @@ it('keeps standalone files at the root and hides them while browsing a shared fo
   fireEvent.click(screen.getByRole('button', { name: 'Thư mục được chia sẻ' }));
   await waitFor(() => expect(screen.getByText('Independent.txt')).toBeVisible());
 });
+
+it('switches shared folder browser layout between grid and list when toggling viewMode in SharedFilesView', async () => {
+  vi.mocked(driveApi.getSharedFiles).mockResolvedValue({ items: [], totalCount: 0, pageNumber: 1, pageSize: 16 });
+  vi.mocked(driveApi.getSharedChildren).mockImplementation(async id => ({
+    folders: id ? [] : [{ id: 'root', name: 'Work' }],
+    totalFolders: id ? 0 : 1,
+    files: { items: id ? [{ id: 'nested', name: 'Nested.txt' }] : [], totalCount: id ? 1 : 0 },
+  }) as any);
+
+  render(<SharedFilesView />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Work' }));
+  const fileBtn = await screen.findByRole('button', { name: 'Nested.txt' });
+  const gridContainer = fileBtn.closest('div.grid');
+  expect(gridContainer).toBeInTheDocument();
+
+  fireEvent.click(screen.getByTitle('Xem dạng danh sách'));
+  const listContainer = screen.getByRole('button', { name: 'Nested.txt' }).closest('div.divide-y');
+  expect(listContainer).toBeInTheDocument();
+});
