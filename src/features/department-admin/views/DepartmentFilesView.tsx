@@ -18,7 +18,6 @@ import {
   Search,
   Grid,
   List,
-  Info,
   ChevronDown,
   Plus,
   X,
@@ -167,7 +166,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   const [isRenamingFolder, setIsRenamingFolder] = useState<boolean>(false);
   const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
   const [shareItem, setShareItem] = useState<DriveItem | null>(null);
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
 
   // DepartmentFilesView has its own bespoke file tables (doesn't go through
   // DriveView), so it needs its own unscanned-download confirmation dialog
@@ -895,16 +893,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 <Grid className="w-4 h-4" />
               </button>
             </div>
-
-            {/* Info Button (i) */}
-            <button
-              onClick={() => setIsInfoOpen(!isInfoOpen)}
-              className={`p-2 rounded-full border border-slate-300 transition-colors cursor-pointer ${isInfoOpen ? 'bg-blue-50 text-blue-600 border-blue-400' : 'bg-white text-slate-600 hover:bg-slate-100'
-                }`}
-              title="Thông tin chi tiết"
-            >
-              <Info className="w-4 h-4" />
-            </button>
           </div>
         </div>
 
