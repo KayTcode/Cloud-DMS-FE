@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { SharedFileItem } from '@/features/drive/types';
 
-vi.mock('@/features/drive/api/driveApi', () => ({ driveApi: {
+vi.mock('@/features/drive/api/driveApi', async original => ({ ...await original<typeof import('@/features/drive/api/driveApi')>(), driveApi: {
   getSharedFiles: vi.fn(), getSharedChildren: vi.fn(), downloadFile: vi.fn(),
-  getArchiveTree: vi.fn(), downloadArchiveMember: vi.fn(),
+  getArchiveTree: vi.fn(), downloadArchiveMember: vi.fn(), getArchiveUploadContext: vi.fn(),
 } }));
-vi.mock('@/features/document-submission', () => ({ DocumentDetailsModal: () => null }));
+vi.mock('@/features/document-submission', () => ({ DocumentDetailsModal: () => null,
+  useDocumentModals: () => ({ containerProps: {} }), DocumentModalsContainer: () => null,
+  DocumentContextMenu: () => null }));
 
 import { driveApi } from '@/features/drive/api/driveApi';
 import { DepartmentSharedFilesView } from './DepartmentSharedFilesView';
@@ -28,6 +30,7 @@ describe('Department Manager shared files and folders', () => {
   const toast = vi.fn();
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(driveApi.getArchiveUploadContext).mockResolvedValue({ documentVersion: 1, canUpload: false, maxBytes: 1000 });
     vi.mocked(driveApi.getSharedFiles).mockResolvedValue(list());
     vi.mocked(driveApi.getSharedChildren).mockResolvedValue({ folders: [], totalFolders: 0, files: list() });
     vi.mocked(driveApi.downloadFile).mockResolvedValue(undefined);

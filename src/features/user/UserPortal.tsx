@@ -1,5 +1,5 @@
 import type { ShareTarget } from '@/features/drive/components/ShareModal';
-import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
+import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getMeApi } from '@/features/auth/api/authApi';
 import {
@@ -149,6 +149,7 @@ export const UserPortal: React.FC = () => {
 
   // Modals state
   const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
+  useEffect(() => { setArchiveFile(null); }, [activeTab, authUser?.id]);
   const [shareItem, setShareItem] = useState<ShareTarget | null>(null);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [isAdjustQuotaOpen, setIsAdjustQuotaOpen] = useState(false);
@@ -536,6 +537,12 @@ export const UserPortal: React.FC = () => {
       )}
 
       {/* Main Tab View */}
+      <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)}
+        onPackageUpdated={() => { void fetchDriveItems(currentFolderId); void fetchPersonalQuota(); }}
+        rootLabel={activeTab === 'shared' ? 'Được chia sẻ' : 'Drive của tôi'}
+        parentBreadcrumb={activeTab === 'documents' ? breadcrumb : []}
+        onNavigateParent={activeTab === 'documents' ? handleNavigateFolder : undefined}
+        onDownloadPackage={() => archiveFile ? handleDownloadItem(archiveFile) : undefined}>
       <div className="tab-content-area">
         {activeTab === 'documents' && <PendingUploadsSection />}
 
@@ -620,9 +627,9 @@ export const UserPortal: React.FC = () => {
         )}
       </div>
 
+      </ArchiveExplorerBoundary>
+
       {/* Modals */}
-      {archiveFile && <ArchiveBrowser key={archiveFile.id} file={archiveFile}
-        onClose={() => setArchiveFile(null)} onDownloadPackage={() => void handleDownloadItem(archiveFile)} />}
 
       <ShareModal
         key={shareItem?.id}

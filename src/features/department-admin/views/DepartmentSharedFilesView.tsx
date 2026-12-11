@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { SharedFilesView } from '@/features/drive/views/SharedFilesView';
-import { ArchiveBrowser } from '@/features/drive/components/ArchiveBrowser';
+import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import { driveApi } from '@/features/drive/api/driveApi';
 import { DriveItem } from '@/features/drive/types';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
@@ -30,9 +30,8 @@ export const DepartmentSharedFilesView: React.FC<Props> = ({ onShowToast }) => {
     }
   };
 
-  return <>
+  return <ArchiveExplorerBoundary file={archive} rootLabel="Được chia sẻ"
+    onClose={() => setArchive(null)} onDownloadPackage={() => archive ? download(archive) : undefined}>
     <SharedFilesView onOpenItem={open} onDownloadItem={download} onShowToast={onShowToast} />
-    {archive && <ArchiveBrowser key={archive.id} file={archive}
-      onClose={() => setArchive(null)} onDownloadPackage={() => void download(archive)} />}
-  </>;
+  </ArchiveExplorerBoundary>;
 };

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { randomUUID } from 'node:crypto';
 
 const compile = source => ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
@@ -23,6 +24,7 @@ async function submitScenario(scenario, overrides = {}) {
   const errors = [];
   const context = {
     scenario, department: { id: 'department' }, employee: { id: 'departing' },
+    inFlight: { current: false }, replay: { current: null }, result: null, crypto: { randomUUID },
     custodianUserId: 'department-admin', targetUserId: 'colleague', currentUser: { id: 'department-admin' },
     newEmployeeEmail: ' replacement@example.test ', newEmployeeFirstName: ' New ',
     newEmployeeLastName: ' Employee ', newEmployeePhoneNumber: '', handoverReason: ' Leaving ',
@@ -60,11 +62,13 @@ const api = { get: async (url, options) => {
       totalCount: 1, pageNumber: 2, pageSize: 20, hasMore: false } } };
 } };
 const exports = {};
-vm.runInNewContext(compile(fs.readFileSync('src/features/user/api/driveApi.ts', 'utf8')), {
+vm.runInNewContext(compile(fs.readFileSync('src/features/drive/api/driveApi.ts', 'utf8')), {
   exports, require: name => {
     if (name === '@/api/axiosClient') return { default: api };
     if (name === '@/services/upload/CloudDirectUploader') return {};
     if (name === '@/services/upload/storageZip') return {};
+    if (name === '@/services/download/linkDownload') return {};
+    if (name === '@/api/endpoints') return { API_ENDPOINTS: {} };
     throw new Error(`Unexpected runtime import: ${name}`);
   }, console,
 });

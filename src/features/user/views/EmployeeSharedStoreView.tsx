@@ -7,6 +7,7 @@ import { UserProfile } from '../types';
 import { driveApi, mapFileEntryToDriveItem } from '@/features/drive/api/driveApi';
 import { useAuth } from '@/context/AuthContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
+import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 
 interface EmployeeSharedStoreViewProps {
   currentUser: UserProfile;
@@ -26,6 +27,8 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [downloadsDisabled, setDownloadsDisabled] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [archive, setArchive] = useState<DriveItem | null>(null);
+  useEffect(() => { setArchive(null); }, [departmentId]);
 
   // Giu callback trong ref de no khong lot vao deps cua fetch (tranh vong lap fetch).
   const toastRef = useRef(onShowToast);
@@ -74,7 +77,11 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
 
   return (
     <div className="space-y-4">
+      <ArchiveExplorerBoundary file={archive} rootLabel="Kho chung" parentBreadcrumb={breadcrumb}
+        onNavigateParent={handleNavigateFolder} onClose={() => setArchive(null)}
+        onDownloadPackage={() => archive ? handleDownloadItem(archive) : undefined}>
       <DriveView
+        rootLabel="Kho chung"
         items={driveItems}
         currentUser={currentUser}
         currentFolderId={currentFolderId}
@@ -84,7 +91,11 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
         activeFilter="all"
         setActiveFilter={() => {}}
         onOpenNewFolderModal={() => {}}
-        onOpenItem={() => {}}
+        onOpenItem={item => {
+          if (item.archiveKind === 'folder' || item.archiveKind === 'batch'
+            || (!item.archiveKind && item.name.toLowerCase().endsWith('.zip'))) setArchive(item);
+          else void handleDownloadItem(item);
+        }}
         onToggleStar={() => {}}
         onDeleteFile={() => {}}
         onShareItem={() => {}}
@@ -98,6 +109,7 @@ export const EmployeeSharedStoreView: React.FC<EmployeeSharedStoreViewProps> = (
         downloadsDisabled={downloadsDisabled}
         downloadsDisabledReason={UNSCANNED_DOWNLOAD_DISABLED_MESSAGE}
       />
+      </ArchiveExplorerBoundary>
     </div>
   );
 };

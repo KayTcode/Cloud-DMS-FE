@@ -3,11 +3,12 @@ import { ChevronRight } from 'lucide-react';
 import { BreadcrumbItem } from '../types/folder.types';
 
 interface FolderBreadcrumbProps {
+  rootLabel?: string;
   breadcrumb: BreadcrumbItem[];
   onNavigate: (id: string | null) => void;
 }
 
-export const FolderBreadcrumb: React.FC<FolderBreadcrumbProps> = ({ breadcrumb, onNavigate }) => {
+export const FolderBreadcrumb: React.FC<FolderBreadcrumbProps> = ({ breadcrumb, onNavigate, rootLabel = 'Drive của tôi' }) => {
   return (
     <div className="flex items-center gap-1 text-xs overflow-x-auto whitespace-nowrap py-1">
       <button
@@ -18,7 +19,7 @@ export const FolderBreadcrumb: React.FC<FolderBreadcrumbProps> = ({ breadcrumb, 
             : 'text-blue-600 hover:text-blue-800 hover:underline'
         }`}
       >
-        Drive của tôi
+        {rootLabel}
       </button>
       {breadcrumb.map((item, index) => {
         const isLast = index === breadcrumb.length - 1;
