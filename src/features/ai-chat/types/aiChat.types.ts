@@ -23,6 +23,8 @@ export interface AiNotebookSourceDto {
   isIndexReady: boolean;
   indexStatusCode?: string | null;
   addedAt: string;
+  // trạng thái lập chỉ mục AI (T005+): NotClean|TooLarge|Ready|Partial|NoText|Indexing|Queued|Failed
+  indexStatus?: 'NotClean' | 'TooLarge' | 'Ready' | 'Partial' | 'NoText' | 'Indexing' | 'Queued' | 'Failed' | string;
 }
 
 export interface AiThreadDto {
