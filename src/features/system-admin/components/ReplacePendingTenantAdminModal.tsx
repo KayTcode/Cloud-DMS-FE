@@ -36,8 +36,6 @@ export const ReplacePendingTenantAdminModal: React.FC<ReplacePendingTenantAdminM
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [note, setNote] = useState('');
-
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ReplacePendingTenantAdminResultDto | null>(null);
@@ -64,7 +62,6 @@ export const ReplacePendingTenantAdminModal: React.FC<ReplacePendingTenantAdminM
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         phoneNumber: phoneNumber.trim() || undefined,
-        note: note.trim() || undefined,
       });
 
       setResult(res);
@@ -86,7 +83,6 @@ export const ReplacePendingTenantAdminModal: React.FC<ReplacePendingTenantAdminM
     setLastName('');
     setEmail('');
     setPhoneNumber('');
-    setNote('');
     setError(null);
     setResult(null);
     onClose();
@@ -234,19 +230,6 @@ export const ReplacePendingTenantAdminModal: React.FC<ReplacePendingTenantAdminM
                     className="w-full pl-8.5 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-slate-700 block mb-1">
-                  Ghi chú nội bộ (tùy chọn)
-                </label>
-                <textarea
-                  rows={2}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Ghi chú lý do thay thế nhân sự..."
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs"
-                />
               </div>
 
               {error && (

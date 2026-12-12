@@ -186,6 +186,7 @@ export const TenantUsersView: React.FC<TenantUsersViewProps> = ({
           Lời mời đang chờ
         </h3>
         <PendingInvitationsTable
+          roleName="DepartmentAdmin"
           reloadToken={invitationReloadToken}
           onReplaceRequested={(inv) => {
             if (inv.roleName === 'DepartmentAdmin' && inv.departmentId) {
