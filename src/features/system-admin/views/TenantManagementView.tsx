@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, ShieldAlert, Building2, Clock, MailCheck, UserX, Loader2, RefreshCw, AlertCircle, UserCheck, UserPlus } from 'lucide-react';
 import { AdminUserDto, SystemTenant } from '../types';
 import { quotaApi } from '@/features/quota';
-import { resendVacantTenantAdminInvitationApi } from '../api/systemAdminCommands';
+import { resendVacantTenantAdminInvitationApi, cancelVacantTenantAdminInvitationApi } from '../api/systemAdminCommands';
 import { getSystemTenantsApi } from '../api/systemAdminQueries';
 import { OffboardTenantAdminModal } from '../components/OffboardTenantAdminModal';
 import { ReplacePendingTenantAdminModal } from '../components/ReplacePendingTenantAdminModal';
@@ -54,6 +54,8 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
   const [offboardTargetTenant, setOffboardTargetTenant] = useState<SystemTenant | null>(null);
   const [replaceTargetTenant, setReplaceTargetTenant] = useState<SystemTenant | null>(null);
   const [resendingTenantId, setResendingTenantId] = useState<string | null>(null);
+  // v2.1.0 (EARS-26/27): HardDelete cancel cho tenant mới chưa vận hành
+  const [cancellingTenantId, setCancellingTenantId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [invitationsReloadToken, setInvitationsReloadToken] = useState(0);
@@ -182,6 +184,34 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
     } finally {
       setResendingTenantId(null);
       setTimeout(() => setActionNotice(null), 5000);
+    }
+  };
+
+  // v2.1.0 (EARS-26/27): Hủy và xóa hẳn lời mời Quản trị viên Doanh nghiệp mới (HardDelete)
+  const handleCancelNewTenantAdmin = async (tenantId: string, tenantName: string) => {
+    const confirmed = window.confirm(
+      `Hủy lời mời Quản trị viên của "${tenantName}"?\n\n` +
+      'Hệ thống sẽ XÓA HẲN tài khoản và dọn sạch dữ liệu Tenant (Smart Cleanup).\n' +
+      'Hành động này không thể hoàn tác.'
+    );
+    if (!confirmed) return;
+
+    const actionKey = tenantId;
+    try {
+      setCancellingTenantId(actionKey);
+      await cancelVacantTenantAdminInvitationApi(tenantId);
+      setActionNotice({ type: 'success', message: 'Đã hủy lời mời và xóa sạch tài khoản thành công (Smart Cleanup).' });
+      setInvitationsReloadToken((t) => t + 1);
+      if (onRefreshTenants) onRefreshTenants();
+      if (onRefreshUsers) onRefreshUsers();
+    } catch (err: any) {
+      setActionNotice({
+        type: 'error',
+        message: err?.response?.data?.message || err?.response?.data?.error || err.message || 'Lỗi khi hủy lời mời.',
+      });
+    } finally {
+      setCancellingTenantId(null);
+      setTimeout(() => setActionNotice(null), 6000);
     }
   };
 
@@ -488,24 +518,28 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
                                 <span>Gửi lại</span>
                               </button>
 
-                              <button
-                                onClick={() => openPendingAdminReplacement(item.tenantId, item.tenantName)}
-                                disabled={resendingTenantId === actionKey}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-                                title="Hủy lời mời"
-                                aria-label="Hủy lời mời (admin)"
-                              >
-                                <span>Hủy</span>
-                              </button>
-
-                              <button
-                                onClick={() => openPendingAdminReplacement(item.tenantId, item.tenantName)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                                title="Thay thế Quản trị viên đang chờ kích hoạt bằng Email mới"
-                              >
-                                <UserPlus className="w-3.5 h-3.5 text-amber-600" />
-                                <span>Thay thế Admin</span>
-                              </button>
+                              {/* v2.1.0 (EARS-33): chỉ hiện 1 nút tùy adminInvitationCancelMode */}
+                              {(item as any).rawTenant?.adminInvitationCancelMode === 'ReplaceRequired' ? (
+                                <button
+                                  onClick={() => openPendingAdminReplacement(item.tenantId, item.tenantName)}
+                                  disabled={resendingTenantId === actionKey}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                                  title="Thay thế Quản trị viên đang chờ kích hoạt bằng Email mới"
+                                >
+                                  <UserPlus className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>Thay thế Admin</span>
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handleCancelNewTenantAdmin(item.tenantId, item.tenantName)}
+                                  disabled={resendingTenantId === actionKey || cancellingTenantId === actionKey}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                                  title="Hủy lời mời và xóa sạch tài khoản (Smart Cleanup)"
+                                  aria-label="Hủy lời mời (admin)"
+                                >
+                                  <span>{cancellingTenantId === actionKey ? 'Đang hủy...' : 'Hủy'}</span>
+                                </button>
+                              )}
                             </>
                           ) : (
                             <div className="flex items-center gap-1.5">

@@ -18,6 +18,8 @@ export interface PendingInvitationDto {
   lastInvitationSentAt: string | null;
   tokenExpiresAt: string;
   isExpired: boolean;
+  // v2.1.0 (EARS-32): "HardDelete" | "ReplaceRequired"
+  cancelMode?: 'HardDelete' | 'ReplaceRequired';
 }
 
 export interface ResendInvitationResultDto {
@@ -37,6 +39,7 @@ export interface CancelInvitationResultDto {
 export interface GetPendingInvitationsFilter {
   tenantId?: string;
   departmentId?: string;
+  roleName?: string;
   searchTerm?: string;
   pageNumber?: number;
   pageSize?: number;

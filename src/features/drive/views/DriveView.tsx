@@ -620,11 +620,13 @@ export const DriveView: React.FC<DriveViewProps> = ({
           {activeFilter !== 'trash' && visibleFolders.length > 0 && (
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Thư mục ({visibleFolders.length})</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4' : 'flex flex-col gap-2'}>
                 {visibleFolders.map((folder) => (
                   <div
                     key={folder.id}
-                    className={`bg-white rounded-xl p-4 border hover:shadow-sm transition-all group flex flex-col gap-2 relative ${
+                    className={`bg-white rounded-xl border hover:shadow-sm transition-all group flex flex-col gap-2 relative ${
+                      viewMode === 'list' ? 'px-4 py-2.5' : 'p-4'
+                    } ${
                       folder.isPendingHandover ? 'border-orange-300 bg-orange-50/30' : 'border-slate-200/90 hover:border-amber-400'
                     }`}
                   >
@@ -779,12 +781,14 @@ export const DriveView: React.FC<DriveViewProps> = ({
           {folders.length > 0 && (
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Thư mục ({folders.length})</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4' : 'flex flex-col gap-2'}>
                 {folders.map((folder) => (
                   <div
                     key={folder.id}
                     onDoubleClick={() => setCurrentFolderId(folder.id)}
-                    className="bg-white rounded-xl p-4 border border-slate-200/90 hover:border-blue-400 hover:shadow-sm transition-all cursor-pointer group flex items-center justify-between"
+                    className={`bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 hover:shadow-sm transition-all cursor-pointer group flex items-center justify-between ${
+                      viewMode === 'list' ? 'px-4 py-2.5' : 'p-4'
+                    }`}
                   >
                     <div onClick={() => setCurrentFolderId(folder.id)} className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">

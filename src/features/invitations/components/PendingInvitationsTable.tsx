@@ -16,6 +16,7 @@ import { CancelInvitationModal } from './CancelInvitationModal';
 interface PendingInvitationsTableProps {
   tenantId?: string;
   departmentId?: string;
+  roleName?: string;
   /**
    * When supplied, the host drives the confirmation and the table opens no modal of its own.
    * When omitted, the table renders CancelInvitationModal itself.
@@ -48,6 +49,7 @@ const cooldownMs = (inv: PendingInvitationDto, now: Date) =>
 export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = ({
   tenantId,
   departmentId,
+  roleName,
   onCancelRequested,
   onReplaceRequested,
   onResent,
@@ -68,7 +70,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
     reload,
     resend,
     cancel,
-  } = usePendingInvitations({ tenantId, departmentId });
+  } = usePendingInvitations({ tenantId, departmentId, roleName });
 
   // Sync loaded items with host view
   useEffect(() => {
@@ -122,14 +124,9 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
   const [invitationToCancel, setInvitationToCancel] = useState<PendingInvitationDto | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
+  // v2.1.0: Redirect sang Replace đã được xử lý tại tầng render (cancelMode === 'ReplaceRequired').
+  // handleCancelClick chỉ được gọi khi cancelMode = HardDelete → luôn hủy thật.
   const handleCancelClick = (inv: PendingInvitationDto) => {
-    if (
-      onReplaceRequested &&
-      (inv.roleName === 'DepartmentAdmin' || inv.roleName === 'TenantAdmin')
-    ) {
-      onReplaceRequested(inv);
-      return;
-    }
     if (onCancelRequested) onCancelRequested(inv);
     else setInvitationToCancel(inv);
   };
@@ -249,9 +246,20 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
                         >
                           {remainingSec > 0 ? `Gửi lại (${remainingSec}s)` : 'Gửi lại'}
                         </Button>
-                        <Button size="sm" variant="danger" onClick={() => handleCancelClick(inv)}>
-                          Hủy lời mời
-                        </Button>
+                        {/* v2.1.0 (EARS-33): Hiện nút "Thay thế" khi ReplaceRequired, "Hủy" khi HardDelete */}
+                        {inv.cancelMode === 'ReplaceRequired' && onReplaceRequested ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onReplaceRequested(inv)}
+                          >
+                            Thay thế
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="danger" onClick={() => handleCancelClick(inv)}>
+                            Hủy lời mời
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -11,7 +11,7 @@ import type {
 const PAGE_SIZE = 20;
 
 export function usePendingInvitations(initial: GetPendingInvitationsFilter = {}) {
-  const { tenantId, departmentId } = initial;
+  const { tenantId, departmentId, roleName } = initial;
 
   const [items, setItems] = useState<PendingInvitationDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -34,6 +34,7 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
       const res = await invitationsApi.getPending({
         tenantId,
         departmentId,
+        roleName,
         searchTerm: debouncedSearch,
         pageNumber,
         pageSize: PAGE_SIZE,
@@ -48,7 +49,7 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
     } finally {
       if (id === requestId.current) setIsLoading(false);
     }
-  }, [tenantId, departmentId, debouncedSearch, pageNumber]);
+  }, [tenantId, departmentId, roleName, debouncedSearch, pageNumber]);
 
   useEffect(() => {
     // While a debounce is pending, wait: the fetch that carries the new term is the only one we want.

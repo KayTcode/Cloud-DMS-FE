@@ -33,11 +33,12 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
   };
 
   const totalQuotaGB = formatBytesToGB(tenant.storageQuotaBytes) || (tenant.diskAllocatedTB ? tenant.diskAllocatedTB * 1024 : 100);
-  const usedStorageGB = formatBytesToGB(tenant.storageUsedBytes) || (tenant.diskUsedTB ? tenant.diskUsedTB * 1024 : 0);
+  const actualUsedBytes = tenant.storageUsedBytes ?? 0;
+  const totalQuotaBytes = tenant.storageQuotaBytes && tenant.storageQuotaBytes > 0 ? tenant.storageQuotaBytes : totalQuotaGB * 1024 ** 3;
   const allocatedToDeptsGB = formatBytesToGB(tenant.allocatedToDepartmentsBytes) || 0;
   const availablePoolGB = formatBytesToGB(tenant.availableBytes) || Math.max(0, totalQuotaGB - allocatedToDeptsGB);
 
-  const percentUsed = totalQuotaGB > 0 ? Math.min(100, Math.round((usedStorageGB / totalQuotaGB) * 100)) : 0;
+  const percentUsed = totalQuotaBytes > 0 ? Math.min(100, Math.round((actualUsedBytes / totalQuotaBytes) * 100)) : 0;
   const percentAllocated = totalQuotaGB > 0 ? Math.min(100, Math.round((allocatedToDeptsGB / totalQuotaGB) * 100)) : 0;
 
   const handleRequestCreated = () => {
@@ -127,7 +128,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
             </div>
           </div>
           <p className="text-2xl font-extrabold text-slate-900">
-            {usedStorageGB} <span className="text-xs font-semibold text-slate-500">GB</span>
+            {formatBytesDetail(actualUsedBytes)}
             <span className="text-xs font-semibold text-slate-400 ml-2">({percentUsed}%)</span>
           </p>
           <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">

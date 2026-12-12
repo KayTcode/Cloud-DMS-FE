@@ -38,6 +38,12 @@ describe('invitationsApi', () => {
     expect(mockGet.mock.calls[0][1].params.searchTerm).toBeUndefined();
   });
 
+  it('getPending sends roleName when specified', async () => {
+    mockGet.mockResolvedValue({ items: [], totalCount: 0 });
+    await invitationsApi.getPending({ roleName: 'DepartmentAdmin' });
+    expect(mockGet.mock.calls[0][1].params.roleName).toBe('DepartmentAdmin');
+  });
+
   it('resend posts to the resend route', async () => {
     mockPost.mockResolvedValue({ targetUserId: 'u1' });
     await invitationsApi.resend('u1');

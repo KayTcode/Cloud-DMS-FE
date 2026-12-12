@@ -43,8 +43,6 @@ export const ReplacePendingDepartmentLeadModal: React.FC<ReplacePendingDepartmen
   const [newAdminFirstName, setNewAdminFirstName] = useState('');
   const [newAdminLastName, setNewAdminLastName] = useState('');
   const [newAdminPhoneNumber, setNewAdminPhoneNumber] = useState('');
-  const [note, setNote] = useState('');
-
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ReplacePendingDepartmentLeadResultDto | null>(null);
@@ -143,7 +141,6 @@ export const ReplacePendingDepartmentLeadModal: React.FC<ReplacePendingDepartmen
         newAdminFirstName: mode === 'INVITE_EMAIL' ? newAdminFirstName.trim() : null,
         newAdminLastName: mode === 'INVITE_EMAIL' ? newAdminLastName.trim() : null,
         newAdminPhoneNumber: mode === 'INVITE_EMAIL' && newAdminPhoneNumber.trim() ? newAdminPhoneNumber.trim() : null,
-        note: note.trim() || null,
       };
 
       const res = await replacePendingDepartmentLeadApi(tenantId, department.id, payload);
@@ -167,7 +164,6 @@ export const ReplacePendingDepartmentLeadModal: React.FC<ReplacePendingDepartmen
     setNewAdminFirstName('');
     setNewAdminLastName('');
     setNewAdminPhoneNumber('');
-    setNote('');
     setMode('INTERNAL_PROMOTION');
     onClose();
   };
@@ -387,19 +383,6 @@ export const ReplacePendingDepartmentLeadModal: React.FC<ReplacePendingDepartmen
                   </div>
                 </div>
               )}
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
-                  Ghi chú nội bộ (tùy chọn):
-                </label>
-                <textarea
-                  rows={2}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Ghi chú lý do thay thế nhân sự..."
-                  className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                />
-              </div>
 
               {error && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
