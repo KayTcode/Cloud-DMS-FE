@@ -155,13 +155,14 @@ export const deleteStorageProviderApi = async (id: string): Promise<boolean> => 
 };
 
 /**
- * 10. Allocate or update Storage Quota for a Tenant (PUT /api/admin/tenants/{tenantId}/quota)
+ * 10. Set quota on one provider using a checked previous provider quota.
  */
 export const allocateTenantStorageQuotaApi = async (
   tenantId: string,
-  payload: { storageProviderId: string; quotaBytes: number }
+  payload: { storageProviderId: string; quotaBytes: number; expectedQuotaBytes: number }
 ): Promise<any> => {
-  const response: any = await axiosClient.put(`/admin/tenants/${tenantId}/quota`, payload);
+  const { storageProviderId, ...body } = payload;
+  const response: any = await axiosClient.put(`/admin/tenants/${tenantId}/quota/providers/${storageProviderId}`, body);
   return response?.value || response?.data || response;
 };
 

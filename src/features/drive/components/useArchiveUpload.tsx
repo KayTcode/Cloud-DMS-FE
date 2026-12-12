@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FolderUp, Upload } from 'lucide-react';
+import { DriveNewMenu } from '@/features/file-upload/components/DriveNewMenu';
 import { driveApi, ArchiveConflict, ArchiveUploadContext, ArchiveUpdateStatus } from '../api/driveApi';
 import { pickDirectory } from '../api/pickDirectory';
 
@@ -23,6 +23,7 @@ export function useArchiveUpload(fileId: string, path: string, revision: number,
   const fileInput = useRef<HTMLInputElement>(null), folderInput = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false), mounted = useRef(true);
   const completion = useRef(onComplete); completion.current = onComplete;
+  const completionMessage = useRef('Đã cập nhật thư mục.');
   const pending = useRef<{ files: File[]; directories: string[]; path: string; version: number; conflict: ArchiveConflict; key: string } | null>(null);
   const storageKey = `archive-update:${fileId}`;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -47,7 +48,7 @@ export function useArchiveUpload(fileId: string, path: string, revision: number,
         if (next.status === 'Completed' || next.status === 'Failed' || next.status === 'Cancelled') {
           setJob(next); setBusy(false); inFlight.current = false; pending.current = null;
           sessionStorage.removeItem(storageKey);
-          if (next.status === 'Completed') { setMessage('Đã thêm tệp vào thư mục.'); completion.current(); }
+          if (next.status === 'Completed') { setMessage(completionMessage.current); completion.current(); }
           else { setMessage(''); setError(next.status === 'Cancelled' ? 'Đã hủy cập nhật.' : failures[next.failureCode ?? ''] ?? 'Cập nhật thất bại. Nội dung cũ được giữ nguyên.'); }
           return;
         }
@@ -66,6 +67,7 @@ export function useArchiveUpload(fileId: string, path: string, revision: number,
     const upload = pending.current;
     if (!upload || inFlight.current) return;
     inFlight.current = true; setBusy(true); setRetryable(false); setError('');
+    completionMessage.current = 'Đã thêm tệp vào thư mục.';
     try {
       const next = await driveApi.addArchiveFiles(fileId, upload.files, upload.directories, upload.path,
         upload.version, upload.conflict, upload.key, percent => { if (mounted.current) setMessage(`Đang tải tệp lên: ${percent}%`); });
@@ -95,12 +97,9 @@ export function useArchiveUpload(fileId: string, path: string, revision: number,
     <input ref={folderInput} type="file" multiple className="hidden" aria-label="Chọn thư mục để thêm" disabled={busy}
       {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
       onChange={event => { if (event.target.files) select(event.target.files); event.target.value = ''; }} />
-    <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-slate-200 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40">
-      <Upload className="w-4 h-4 text-blue-600" />Tải tệp lên</button>
-    <button type="button" disabled={busy} onClick={() => { void pickDirectory(() => folderInput.current?.click(), select, setError, context.maxBytes); }}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-slate-200 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40">
-      <FolderUp className="w-4 h-4 text-blue-600" />Tải thư mục lên</button>
+    <DriveNewMenu disabled={busy} showCreateFolder={false} showSubmission={false} onCreateFolder={() => {}} onOpenSubmission={() => {}}
+      onSelectFiles={() => fileInput.current?.click()}
+      onSelectFolder={() => { void pickDirectory(() => folderInput.current?.click(), select, setError, context.maxBytes); }} />
     <label className="text-xs text-slate-600">Tệp trùng tên
       <select aria-label="Xử lý tệp trùng tên" value={conflict} disabled={busy} onChange={event => setConflict(event.target.value as ArchiveConflict)}
         className="ml-2 rounded-lg border border-slate-200 px-2 py-1.5 bg-white">
@@ -117,5 +116,9 @@ export function useArchiveUpload(fileId: string, path: string, revision: number,
       catch { setError('Không thể hủy lúc này. Vui lòng thử lại.'); }
     }}>Hủy cập nhật</button>}
   </>;
-  return { actions, feedback, onUploadFile: context?.canUpload && !busy ? select : undefined };
+  const trackOperation = (next: ArchiveUpdateStatus, label = 'Đã cập nhật thư mục.') => {
+    completionMessage.current = label; sessionStorage.setItem(storageKey, next.id);
+    inFlight.current = true; setBusy(true); setError(''); setJob({ ...next, status: 'Queued' }); setMessage('Đang cập nhật thư mục…');
+  };
+  return { actions, feedback, busy, trackOperation, onUploadFile: context?.canUpload && !busy ? select : undefined };
 }

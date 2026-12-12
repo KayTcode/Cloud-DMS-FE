@@ -7,6 +7,9 @@ export interface DriveNewMenuProps {
   onSelectFiles?: () => void;
   onSelectFolder?: () => void;
   showUploadActions?: boolean;
+  showCreateFolder?: boolean;
+  showSubmission?: boolean;
+  disabled?: boolean;
   align?: 'left' | 'right';
 }
 
@@ -20,6 +23,9 @@ export const DriveNewMenu: React.FC<DriveNewMenuProps> = ({
   onSelectFiles,
   onSelectFolder,
   showUploadActions = true,
+  showCreateFolder = true,
+  showSubmission = true,
+  disabled = false,
   align = 'left',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -43,6 +49,7 @@ export const DriveNewMenu: React.FC<DriveNewMenuProps> = ({
     <div className="relative" ref={menuRef}>
       <button
         type="button"
+        disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
         className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-800 text-xs sm:text-sm font-semibold rounded-full shadow-xs hover:shadow-sm transition-all active:scale-[0.98] cursor-pointer"
         title="Tạo mới hoặc tải lên"
@@ -57,7 +64,7 @@ export const DriveNewMenu: React.FC<DriveNewMenuProps> = ({
         <div
           className={`absolute ${dropdownAlignClass} top-full mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-2 z-30 animate-in fade-in zoom-in-95`}
         >
-          <button
+          {showCreateFolder && <button
             type="button"
             onClick={() => {
               setIsOpen(false);
@@ -67,11 +74,11 @@ export const DriveNewMenu: React.FC<DriveNewMenuProps> = ({
           >
             <FolderPlus className="w-4 h-4 text-slate-600 shrink-0" />
             <span>Thư mục mới</span>
-          </button>
+          </button>}
 
           <div className="h-px bg-slate-100 my-1" />
 
-          <button
+          {showSubmission && <button
             type="button"
             onClick={() => {
               setIsOpen(false);
@@ -85,7 +92,7 @@ export const DriveNewMenu: React.FC<DriveNewMenuProps> = ({
               <span>Nộp tài liệu</span>
             </div>
 
-          </button>
+          </button>}
 
           {showUploadActions && (
             <>

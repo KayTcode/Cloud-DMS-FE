@@ -8,7 +8,8 @@ import {
   Minus,
 } from 'lucide-react';
 import { StorageProviderItem, AdminUserDto, QuotaAllocationPartDto } from '../types';
-import { minimumTenantQuotaBytes, type TenantQuotaCommitments } from './tenantQuotaLimits';
+import type { TenantQuotaData } from '@/features/tenants/api';
+import { providerQuotaMinimum, tenantProviderGrant, formatQuotaGB } from './tenantQuotaPresentation';
 import { addTenantQuotaApi, reduceTenantQuotaApi } from '../api/systemAdminCommands';
 import { QuotaUnitInput } from '@/components/common';
 import { QuotaUnit, unitToBytes, formatQuotaWithUnit, formatQuotaAuto } from '@/utils/quotaUnitUtils';
@@ -43,11 +44,7 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Current quota state
-  const [currentQuota, setCurrentQuota] = useState<({
-    storageQuotaBytes: number;
-    storageUsedBytes: number;
-    storageProviderName?: string;
-  } & TenantQuotaCommitments) | null>(null);
+  const [currentQuota, setCurrentQuota] = useState<TenantQuotaData | null>(null);
 
   // Available quota state of selected provider
   const [providerAvailable, setProviderAvailable] = useState<{
@@ -150,10 +147,10 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
       .then((res) => {
         if (res) {
           setProviderAvailable({
-            totalGB: Math.round(res.totalCapacityBytes / (1024 * 1024 * 1024)),
-            cloudFreeGB: Math.round(res.cloudFreeBytes / (1024 * 1024 * 1024)),
-            alreadyAllocatedGB: Math.round(res.alreadyAllocatedBytes / (1024 * 1024 * 1024)),
-            availableToAllocateGB: Math.round(res.availableToAllocateBytes / (1024 * 1024 * 1024)),
+            totalGB: res.totalCapacityBytes / (1024 * 1024 * 1024),
+            cloudFreeGB: res.cloudFreeBytes / (1024 * 1024 * 1024),
+            alreadyAllocatedGB: res.alreadyAllocatedBytes / (1024 * 1024 * 1024),
+            availableToAllocateGB: res.availableToAllocateBytes / (1024 * 1024 * 1024),
           });
         }
       })
@@ -164,34 +161,35 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
   }, [selectedProviderId]);
 
   if (!isOpen || !tenantUser) return null;
-  const minimumQuota = minimumTenantQuotaBytes(currentQuota);
-  const reducibleBytes = currentQuota ? Math.max(0, currentQuota.storageQuotaBytes - minimumQuota) : 0;
+  const reducingProviderId = allocations.find(a => a.allocationId === reducingId)?.storageProviderId ?? '';
+  const minimumQuota = providerQuotaMinimum(currentQuota, reducingProviderId);
+  const providerGranted = tenantProviderGrant(currentQuota, reducingProviderId);
+  const reducibleBytes = minimumQuota !== null && providerGranted !== null ? Math.max(0, providerGranted - minimumQuota) : 0;
   const reductionBytes = unitToBytes(reduceGB, 'GB');
   const validReduction = Number.isSafeInteger(reductionBytes) && reductionBytes > 0 && reductionBytes <= reducibleBytes;
 
-  const handleReduce = async (_allocationId: string) => {
-    if (!tenantUser.tenantId) return;
-    setIsReducing(true);
-    setReduceError(null);
+  const handleReduce = async (allocationId: string) => {
+    if (!tenantUser.tenantId || isReducing) return;
+    const providerId = allocations.find(a => a.allocationId === allocationId)?.storageProviderId;
+    if (!providerId) { setReduceError('Vui lòng chọn kho lưu trữ cần thu hồi quota.'); return; }
+    setIsReducing(true); setReduceError(null);
     try {
+      if (!Number.isSafeInteger(reductionBytes) || reductionBytes <= 0) throw new Error('Dung lượng thu hồi phải lớn hơn 0 và là dung lượng hợp lệ.');
       const fresh = await getTenantStorageQuotaApi(tenantUser.tenantId);
-      if (!fresh || !Number.isSafeInteger(reductionBytes) || reductionBytes <= 0)
-        throw new Error('Không thể tải quota hiện tại hoặc dung lượng giảm không hợp lệ.');
+      if (!fresh) throw new Error('Không thể tải quota hiện tại. Vui lòng thử lại.');
       setCurrentQuota(fresh);
-      const minimum = minimumTenantQuotaBytes(fresh);
-      if (fresh.storageQuotaBytes - reductionBytes < minimum)
-        throw new Error(`Không thể thu hồi quota đã cấp cho phòng ban hoặc đang dùng. Hạn mức tối thiểu: ${formatQuotaAuto(minimum)}.`);
-      await reduceTenantQuotaApi(tenantUser.tenantId, { bytes: reductionBytes });
+      const minimum = providerQuotaMinimum(fresh, providerId), granted = tenantProviderGrant(fresh, providerId);
+      if (minimum === null || granted === null) throw new Error('Không thể tải giới hạn thu hồi của kho đã chọn. Vui lòng tải lại dữ liệu.');
+      if (reductionBytes > granted - minimum)
+        throw new Error(`Không thể thu hồi quota đã cấp cho phòng ban/cấp dưới hoặc đang dùng. Hạn mức tối thiểu trên kho này: ${formatQuotaGB(minimum)}.`);
+      await reduceTenantQuotaApi(tenantUser.tenantId, { storageProviderId: providerId, bytes: reductionBytes, expectedProviderQuotaBytes: granted });
       setCurrentQuota(await getTenantStorageQuotaApi(tenantUser.tenantId));
-      setReducingId(null);
-      setReduceGB(1);
-      await reloadAllocations();
-      onSuccess(`Đã giảm quota thành công.`);
-    } catch (err: any) {
-      setReduceError(err?.response?.data?.message || err.message || 'Lỗi khi giảm Quota.');
-    } finally {
-      setIsReducing(false);
-    }
+      setActiveProviders(await getStorageProvidersApi(true));
+      setReducingId(null); setReduceGB(1); await reloadAllocations();
+      setProviderAvailable(null); setSelectedProviderId('');
+      onSuccess('Đã thu hồi quota từ kho đã chọn.');
+    } catch (err: any) { setReduceError(err?.response?.data?.message || err.message || 'Không thể thu hồi quota.'); }
+    finally { setIsReducing(false); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -207,11 +205,18 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
     }
 
     const bytes = unitToBytes(quotaValue, quotaUnit);
-    if (bytes <= 0) {
+    if (!Number.isSafeInteger(bytes) || bytes <= 0) {
       setErrorMessage('Dung lượng cấp phải lớn hơn 0.');
       return;
     }
 
+    if (activeProviders.find(p => p.id === selectedProviderId)?.isActive === false) {
+      setErrorMessage('Kho lưu trữ đã bị vô hiệu hóa. Không thể cấp thêm quota từ kho này.'); return;
+    }
+    if (!providerAvailable) { setErrorMessage('Chưa tải được dung lượng khả dụng của kho đã chọn.'); return; }
+    if (bytes > providerAvailable.availableToAllocateGB * (1024 ** 3)) {
+      setErrorMessage('Kho lưu trữ đã chọn không đủ dung lượng để cấp thêm quota.'); return;
+    }
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -282,10 +287,7 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
                 Phân bổ hiện tại
               </label>
 
-              {currentQuota && <p className="text-[11px] text-slate-500">
-                Có thể thu hồi tối đa {formatQuotaAuto(reducibleBytes)}. Hạn mức tối thiểu: {formatQuotaAuto(minimumQuota)};
-                quota đã cấp cho phòng ban hoặc đang dùng được giữ nguyên.
-              </p>}
+
 
               {isLoadingAllocations || (isLoading && allocations.length === 0) ? (
                 <div className="flex items-center justify-center p-6 text-slate-400 gap-2 text-xs">
@@ -319,7 +321,7 @@ export const AllocateQuotaModal: React.FC<AllocateQuotaModalProps> = ({
                             <td className="px-3 py-2.5 text-right">
                               <button
                                 type="button"
-                                disabled={isLoading || isLoadingAllocations || reducibleBytes === 0}
+                                disabled={isLoading || isLoadingAllocations || providerQuotaMinimum(currentQuota, alloc.storageProviderId) === null || tenantProviderGrant(currentQuota, alloc.storageProviderId) === providerQuotaMinimum(currentQuota, alloc.storageProviderId)}
                                 onClick={() => {
                                   setReducingId(reducingId === alloc.allocationId ? null : alloc.allocationId);
                                   setReduceGB(1);

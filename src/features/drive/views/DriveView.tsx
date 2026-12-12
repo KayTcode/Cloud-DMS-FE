@@ -43,6 +43,8 @@ interface DriveViewProps {
   /** Archive members have browse/download capabilities only, never ordinary resource IDs. */
   virtualContents?: boolean;
   virtualUploadActions?: React.ReactNode;
+  renderFileActions?: (file: DriveItem, rename: () => void) => React.ReactNode;
+  renderFolderActions?: (folder: FolderDto, rename: () => void) => React.ReactNode;
   navigationHeader?: React.ReactNode;
   rootLabel?: string;
   items: DriveItem[];
@@ -97,6 +99,8 @@ type SortField = 'name' | 'updatedAt' | 'size';
 export const DriveView: React.FC<DriveViewProps> = ({
   virtualContents = false,
   virtualUploadActions,
+  renderFileActions,
+  renderFolderActions,
   navigationHeader,
   rootLabel,
   items,
@@ -683,11 +687,13 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               )}
                             </div>
                           )}
-                          <p className="text-[11px] text-slate-400">{virtualContents ? '—' : new Date(folder.createdAt).toLocaleDateString('vi-VN')}</p>
+                          <p className="text-[11px] text-slate-400">{folder.createdAt ? new Date(folder.createdAt).toLocaleDateString('vi-VN') : '—'}</p>
                         </div>
                       </div>
                       {/* Action menu — cho phép trong Kho chung khi không bị chỉ đọc (EARS-25: quản lý được thao tác thư mục bàn giao) */}
-                      {!isReadOnly && (!folder.isPendingHandover || driveKind === 'DepartmentShared') && (
+                      {renderFolderActions?.(folder, () => { setRenameValue(folder.name); setRenamingFolderId(folder.id); })}
+                      {!isReadOnly && (!folder.isPendingHandover || driveKind === 'DepartmentShared'
+                        || folder.driveKind === 'Personal' && folder.driveOwnerId === currentUser.id) && (
                         <div className="relative shrink-0">
                           <button
                             onClick={(e) => {
@@ -695,7 +701,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               setFolderMenuOpenId(folderMenuOpenId === folder.id ? null : folder.id);
                             }}
                             className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors cursor-pointer opacity-0 group-hover:opacity-100"
-                            title="Tùy chọn"
+                            title="Tùy chọn" aria-label={`Tùy chọn thư mục ${folder.name}`}
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
@@ -717,23 +723,24 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   <Pencil className="w-3.5 h-3.5" />
                                   Đổi tên
                                 </button>
-                                {onShareFolder && (!folder.isPendingHandover || driveKind === 'DepartmentShared') && (
+                                {onShareFolder && (!folder.isPendingHandover || driveKind === 'DepartmentShared'
+                                  || folder.driveKind === 'Personal' && folder.driveOwnerId === currentUser.id) && (
                                   <button type="button" onClick={(e) => { e.stopPropagation(); setFolderMenuOpenId(null); onShareFolder(folder); }}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700">
                                     <Share2 className="w-3.5 h-3.5" /> Chia sẻ thư mục
                                   </button>
                                 )}
-                                <button
+                                {onMoveFolder && <button
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setFolderMenuOpenId(null);
-                                    if (onMoveFolder) onMoveFolder(folder);
+                                    onMoveFolder(folder);
                                   }}
                                   className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
                                 >
                                   <FolderOutput className="w-3.5 h-3.5" />
                                   Di chuyển
-                                </button>
+                                </button>}
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -900,7 +907,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
 
                             {/* Actions Menu */}
                             <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                              {virtualContents ? <button type="button" disabled={downloadsDisabled} title="Tải về"
+                              {renderFileActions ? renderFileActions(file, () => { setRenameFileValue(file.name); setRenamingFileId(file.id); }) : virtualContents ? <button type="button" disabled={downloadsDisabled} title="Tải về"
                                 aria-label={`Tải ${file.name}`} onClick={() => onDownloadItem(file)}
                                 className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-blue-600 disabled:opacity-40">
                                 <Download className="w-4 h-4" />
@@ -920,7 +927,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                           </div>
 
                           {/* Middle: Keywords Tags */}
-                          {!virtualContents && <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                          {(!virtualContents || renderFileActions) && <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                             {keywordsList.length > 0 ? (
                               <>
                                 <Tag className="w-3 h-3 text-blue-500 shrink-0" />
@@ -1103,6 +1110,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                             <td className="py-3.5 px-6 text-slate-600 font-mono">{file.sizeFormatted}</td>
                             <td className="py-3.5 px-6 text-right">
                               <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1">
+                                {renderFileActions ? renderFileActions(file, () => { setRenameFileValue(file.name); setRenamingFileId(file.id); }) : <>
                                 {!isReadOnly && (
                                   <button
                                     onClick={() => {
@@ -1166,6 +1174,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   onToggleStar={() => onToggleStar(file.id)}
                                   onDelete={() => onDeleteFile(file.id)}
                                 />}
+                                </>}
                               </div>
                             </td>
                           </tr>

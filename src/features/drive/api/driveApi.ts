@@ -1,4 +1,5 @@
 import apiClient from '@/api/axiosClient';
+import { archiveEntryKey, resourceReference, fileResourcePath } from '../types/resourceReference';
 import { API_ENDPOINTS } from '@/api/endpoints';
 import { packageForStorage, extractStorageZip } from '@/services/upload/storageZip';
 import { CloudDirectUploader, DirectUploadProgress } from '@/services/upload/CloudDirectUploader';
@@ -91,7 +92,8 @@ export const mapSharedFileItemDto = (dto: any): SharedFileItem => {
   const sharedAt = dto.sharedAt || dto.createdAt || new Date().toISOString();
 
   return {
-    id: dto.id,
+    id: dto.resourceType === 'archiveEntry' ? archiveEntryKey(dto.id) : dto.id,
+    resourceRef: dto.resourceType === 'archiveEntry' ? { kind: 'archiveEntry', id: dto.id, packageId: dto.archivePackageId } : undefined,
     archiveKind: dto.archiveKind,
     originalSizeBytes: dto.originalSizeBytes,
     name,
@@ -143,7 +145,8 @@ export const mapSharedByMeFileItemDto = (dto: any): SharedByMeFileItem => {
   }));
 
   return {
-    id: dto.id,
+    id: dto.resourceType === 'archiveEntry' ? archiveEntryKey(dto.id) : dto.id,
+    resourceRef: dto.resourceType === 'archiveEntry' ? { kind: 'archiveEntry', id: dto.id, packageId: dto.archivePackageId } : undefined,
     archiveKind: dto.archiveKind,
     originalSizeBytes: dto.originalSizeBytes,
     name,
@@ -458,6 +461,10 @@ export const driveApi = {
     archiveKind?: string | null,
     confirmUnscanned?: () => Promise<boolean>
   ): Promise<void> => {
+    if (resourceReference(fileId).kind === 'archiveEntry') {
+      await downloadViaLink(fileId, { confirmUnscanned: confirmUnscanned ?? (async () => window.confirm('Tệp này chưa được quét virus. Tiếp tục tải xuống?')) });
+      return;
+    }
     const confirmUnscannedResolved =
       confirmUnscanned ??
       (async () =>
@@ -650,9 +657,11 @@ export const driveApi = {
   getArchiveUpdate: async (id: string): Promise<ArchiveUpdateStatus> =>
     apiClient.get(`/files/archive-updates/${id}`) as unknown as Promise<ArchiveUpdateStatus>,
   cancelArchiveUpdate: async (id: string): Promise<void> => { await apiClient.delete(`/files/archive-updates/${id}`); },
+  renameArchiveEntry: async (key: string, name: string, revision: number, documentVersion: number, operationKey: string): Promise<ArchiveUpdateStatus> =>
+    apiClient.patch(`${fileResourcePath(key)}/name`, { name, revision, documentVersion }, { headers: { 'Idempotency-Key': operationKey } }) as unknown as Promise<ArchiveUpdateStatus>,
 
   getArchiveTree: async (fileId: string): Promise<ArchiveMember[]> => {
-    const res: any = await apiClient.get(`/files/${fileId}/archive`);
+    const res: any = await apiClient.get(`/files/${fileId}/archive/entries`);
     return res?.value ?? res?.data ?? res;
   },
   downloadArchiveMember: async (fileId: string, memberId: string, name: string): Promise<void> => {
@@ -660,7 +669,7 @@ export const driveApi = {
       'Tệp này chưa được quét virus. Chỉ tải xuống nếu bạn tin tưởng người gửi. Tiếp tục?') }, memberId);
   },
   getShareCandidates: async (fileId: string, query: string, signal?: AbortSignal): Promise<ShareCandidate[]> => {
-    const res: any = await apiClient.get(`/files/${fileId}/share-candidates`, { params: { q: query }, signal });
+    const res: any = await apiClient.get(`${fileResourcePath(fileId)}/share-candidates`, { params: { q: query }, signal });
     return res?.value ?? res?.data ?? res;
   },
   getFolderShares: async (id: string): Promise<FileShareRecipient[]> => {
@@ -679,13 +688,13 @@ export const driveApi = {
     apiClient.delete(`/folders/${id}/share/${recipientId}`, { headers: { 'Idempotency-Key': crypto.randomUUID() } }),
 
   getFileShares: async (fileId: string): Promise<FileShareRecipient[]> => {
-    const res: any = await apiClient.get(`/files/${fileId}/shares`);
+    const res: any = await apiClient.get(`${fileResourcePath(fileId)}/shares`);
     return res?.value ?? res?.data ?? res;
   },
 
   // Chia sẻ tệp tin cho đồng nghiệp trong tổ chức
   shareFile: async (fileId: string, email: string, role: string = 'Viewer', expiresAt?: string): Promise<any> => {
-    const res: any = await apiClient.post(`/files/${fileId}/share`, {
+    const res: any = await apiClient.post(`${fileResourcePath(fileId)}/share`, {
       email,
       role,
       expiresAt: expiresAt || null,
@@ -695,12 +704,13 @@ export const driveApi = {
 
   // Thu hồi quyền chia sẻ tệp tin
   revokeShare: async (fileId: string, recipientId: string): Promise<any> => {
-    const res: any = await apiClient.delete(`/files/${fileId}/share/${recipientId}`);
+    const res: any = await apiClient.delete(`${fileResourcePath(fileId)}/share/${recipientId}`);
     return res?.value ?? res?.data ?? res;
   },
 
   // Rename a file (PATCH /api/files/{fileId})
   renameFile: async (fileId: string, name: string): Promise<any> => {
+    if (resourceReference(fileId).kind === 'archiveEntry') throw new Error('Đổi tên tệp nén yêu cầu phiên bản hiện tại.');
     const res: any = await apiClient.patch(`/files/${fileId}`, { name });
     return res?.value ?? res?.data ?? res;
   },
@@ -764,6 +774,14 @@ export interface FileShareRecipient {
 }
 
 export interface ArchiveMember {
+  logicalNodeId?: string;
+  packageFileId?: string;
+  documentVersion?: number;
+  revision?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  metadata?: import('@/features/document-submission/types').DocumentMetadataDto;
+  capabilities?: { canShare: boolean; canRename: boolean; canViewMetadata: boolean; canEditMetadata: boolean };
   id: string;
   path: string;
   parentPath: string;

@@ -295,7 +295,9 @@ export interface AllocateTenantQuotaAddPayload {
 }
 
 export interface ReduceTenantQuotaPayload {
+  storageProviderId: string;
   bytes: number;
+  expectedProviderQuotaBytes?: number;
 }
 
 // ==========================================

@@ -69,7 +69,7 @@ describe('Ordinary folder sharing menus', () => {
     render(<DepartmentFilesView department={{ id: 'department', name: 'Department' } as any} availableQuotaGB={10} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Tùy chọn thư mục Work' }));
     vi.mocked(folderApi.getDriveChildren).mockResolvedValue({ folders: [], files: [], breadcrumb: [] });
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa thư mục' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá vào thùng rác' }));
     await waitFor(() => expect(apiClient.delete).toHaveBeenCalledWith('/folders/folder'));
     expect(apiClient.delete).not.toHaveBeenCalledWith('/files/folder', expect.anything());
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Tùy chọn thư mục Work' })).not.toBeInTheDocument());

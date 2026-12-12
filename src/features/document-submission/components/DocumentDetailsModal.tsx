@@ -266,7 +266,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                   </div>
                 </div>
 
-                {onOpenExtendModal && (
+                {!details.resourceRef && onOpenExtendModal && (
                   <button
                     type="button"
                     onClick={() => onOpenExtendModal(details)}
@@ -380,14 +380,14 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                       )}
                     </div>
 
-                    <button
+                    {details.archiveCapabilities?.canShare !== false && <button
                       type="button"
                       onClick={() => setIsShareModalOpen(true)}
                       className="w-full mt-3 py-2 px-3 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 rounded-xl text-xs font-semibold text-blue-600 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span>Quản lý quyền truy cập</span>
-                    </button>
+                    </button>}
                   </div>
 
                   {/* Mục 2: Thông tin chi tiết về tệp (Google Drive style properties) */}
@@ -472,7 +472,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
 
                       {/* Ngày tải lên */}
                       <div className="py-2 flex items-start justify-between gap-4">
-                        <span className="text-slate-500 shrink-0 font-medium">Ngày tải lên</span>
+                        <span className="text-slate-500 shrink-0 font-medium">{details.resourceRef ? 'Ngày ghi nhận' : 'Ngày tải lên'}</span>
                         <span className="text-slate-900 font-semibold text-right">
                           {formatDateTime(details.createdAt || details.uploadedAt)}
                         </span>
@@ -607,16 +607,16 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                 </button>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  {details.archiveCapabilities?.canShare !== false && <button
                     type="button"
                     onClick={() => setIsShareModalOpen(true)}
                     className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-full transition-colors cursor-pointer shadow-2xs"
                   >
                     <Share2 className="w-3.5 h-3.5 text-blue-600" />
                     <span>Chia sẻ tệp</span>
-                  </button>
+                  </button>}
 
-                  {onOpenEditModal && metadata && (
+                  {details.archiveCapabilities?.canEditMetadata !== false && onOpenEditModal && metadata && (
                     <button
                       type="button"
                       onClick={() => onOpenEditModal(details)}
@@ -627,7 +627,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                     </button>
                   )}
 
-                  {onOpenReplaceModal && (
+                  {!details.resourceRef && onOpenReplaceModal && (
                     <button
                       type="button"
                       onClick={() => onOpenReplaceModal(details.fileId, fileName)}
@@ -639,7 +639,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                     </button>
                   )}
 
-                  {onOpenVersionHistoryModal && (
+                  {!details.resourceRef && onOpenVersionHistoryModal && (
                     <button
                       type="button"
                       onClick={() => onOpenVersionHistoryModal(details.fileId, fileName)}

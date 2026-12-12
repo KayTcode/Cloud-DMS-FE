@@ -19,6 +19,9 @@ export interface DocumentMetadataDto {
 }
 
 export interface DocumentDetailsDto {
+  resourceRef?: import('@/features/drive/types/resourceReference').ResourceReference;
+  archiveRevision?: number;
+  archiveCapabilities?: { canShare: boolean; canRename: boolean; canViewMetadata: boolean; canEditMetadata: boolean };
   fileId: string;
   fileName: string;
   name?: string;
@@ -86,6 +89,8 @@ export interface UploadDocumentPayload {
 }
 
 export interface UpdateDocumentMetadataPayload {
+  revision?: number;
+  otherTitle?: string | null;
   fileId: string;
   title: string;
   releaseYear: number;

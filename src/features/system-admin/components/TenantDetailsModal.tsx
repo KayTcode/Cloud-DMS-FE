@@ -1,4 +1,6 @@
 import { useTenantQuotaEditor } from './useTenantQuotaEditor';
+import { TenantQuotaWorkspace } from './TenantQuotaWorkspace';
+import { formatQuotaGB } from './tenantQuotaPresentation';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -12,8 +14,6 @@ import {
   Phone,
   Layers,
   Sliders,
-  RotateCcw,
-  Check,
   AlertCircle,
   CheckCircle2,
   ArrowRight,
@@ -25,7 +25,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { OffboardTenantAdminModal } from './OffboardTenantAdminModal';
-import { SystemTenant, PlanType, StorageProviderItem } from '../types';
+import { SystemTenant, PlanType } from '../types';
 import {
   getTenantUsers,
   getTenantDepartments,
@@ -34,15 +34,8 @@ import {
   resendVacantTenantAdminInvitationApi,
   cancelVacantTenantAdminInvitationApi
 } from '../api/systemAdminCommands';
-import { QuotaUnitInput } from '@/components/common/QuotaUnitInput';
-import {
-  QuotaUnit,
-  UNIT_BYTES,
-  unitToBytes,
-  bytesToUnit,
-  formatQuotaAuto,
-  formatQuotaWithUnit,
-} from '@/utils/quotaUnitUtils';
+
+
 
 interface TenantDetailsModalProps {
   tenant: SystemTenant | null;
@@ -53,13 +46,7 @@ interface TenantDetailsModalProps {
   onQuotaUpdated?: (tenantId: string, newQuotaBytes: number) => void | Promise<void>;
 }
 
-const formatBytes = (bytes: number): string => {
-  if (!bytes || bytes <= 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-};
+const formatBytes = formatQuotaGB;
 
 export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
   tenant,
@@ -86,13 +73,8 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
     text: string;
   } | null>(null);
 
-  const {
-    realQuota, providers, selectedProviderId, selectProvider, quotaValue, quotaUnit, setQuotaValueAndUnit,
-    quotaErrorMessage, quotaSuccessMessage, isSavingQuota, isTenantSuspended, providerAvailable,
-    availabilityError, availabilityLoading, quotaLoading, validInput, targetQuotaBytes, deltaBytes,
-    isChanged, isAboveMax, isBelowMin, minAllowedBytes, canSave, maxAllowedBytes, providerRemainingBytes,
-    handleResetQuota, handleSaveQuota, refreshAvailability, retry, clearQuotaSuccessMessage, clearQuotaErrorMessage,
-  } = useTenantQuotaEditor(tenant, onQuotaUpdated);
+  const quotaEditor = useTenantQuotaEditor(tenant, onQuotaUpdated);
+  const { realQuota, isChanged } = quotaEditor;
 
   useEffect(() => {
     let active = true;
@@ -113,14 +95,12 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
 
   // Real calculations
   const quotaBytes = realQuota?.storageQuotaBytes || 0;
-  const currentQuotaDisplay = quotaBytes > 0 ? formatQuotaAuto(quotaBytes) : 'Chưa cấp Quota';
+  const currentQuotaDisplay = formatQuotaGB(realQuota?.storageQuotaBytes);
 
   // Quota đã cấp cho các phòng ban
   const allocatedToDeptsBytes = realQuota?.allocatedToDepartmentsBytes || 0;
   // Quota còn lại sau khi cấp cho các phòng ban
   const unallocatedBytes = realQuota?.unallocatedBytes ?? Math.max(0, quotaBytes - allocatedToDeptsBytes);
-  // Dữ liệu file thực tế trong kho lưu trữ
-  const actualPhysicalUsedBytes = realQuota?.actualStorageUsedBytes || 0;
 
   // Tỷ lệ % Quota đã phân bổ cho các phòng ban
   const usagePercentage = quotaBytes > 0
@@ -131,8 +111,6 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
   const remainingQuotaDisplay = formatBytes(unallocatedBytes);
   const allocatedToDeptsDisplay = formatBytes(allocatedToDeptsBytes);
 
-  const selectedProvider = providers.find(p => p.id === selectedProviderId);
-  const providerRemainingGB = providerRemainingBytes / UNIT_BYTES.GB;
 
   // Tài khoản Quản trị viên đang chờ kích hoạt (Pending) nếu có
   const pendingAdminUser = tenantUsers.find(
@@ -190,7 +168,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="w-full max-w-2xl sm:max-w-3xl lg:max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-2xl sm:max-w-3xl lg:max-w-6xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70 shrink-0">
@@ -220,14 +198,15 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
               </div>
               <p className="text-xs text-slate-400 font-mono flex items-center gap-1 mt-0.5">
                 {tenant.tenantCode ? (
-                  <span className="font-semibold text-slate-600">Mã: {tenant.tenantCode} · </span>
+                  <span className="font-semibold text-slate-600">Mã: {tenant.tenantCode}</span>
                 ) : null}
-                <span>ID: {tenant.id}</span>
+
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Đóng thông tin Tenant"
             className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -235,10 +214,11 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center px-6 border-b border-slate-200 bg-slate-50/40 gap-3 shrink-0">
+        <div role="tablist" aria-label="Thông tin Tenant" className="flex items-center px-6 border-b border-slate-200 bg-slate-50/40 gap-3 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
+            role="tab" aria-selected={activeTab === 'overview'} aria-controls="tenant-overview-panel" id="tenant-overview-tab"
             className={`py-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-all cursor-pointer ${activeTab === 'overview'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-700'
@@ -251,13 +231,14 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('quota')}
+            role="tab" aria-selected={activeTab === 'quota'} aria-controls="tenant-quota-panel" id="tenant-quota-tab"
             className={`py-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-all cursor-pointer relative ${activeTab === 'quota'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-700'
               }`}
           >
             <Sliders className="w-4 h-4" />
-            <span>Quản lý Quota</span>
+            <span>Quản lý quota</span>
             {isChanged && (
               <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-100 text-amber-700 border border-amber-200">
                 Chưa lưu
@@ -272,7 +253,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
           {/* TAB 1: TỔNG QUAN (OVERVIEW)                                               */}
           {/* ========================================================================= */}
           {activeTab === 'overview' && (
-            <div className="space-y-5 animate-in fade-in-50 duration-150">
+            <div role="tabpanel" id="tenant-overview-panel" aria-labelledby="tenant-overview-tab" className="space-y-5 animate-in fade-in-50 duration-150">
               {/* Alert thông báo sau thao tác gửi lại / hủy lời mời */}
               {invitationActionMessage && (
                 <div
@@ -414,14 +395,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                     <span className="font-mono text-slate-600 font-medium">
                       {allocatedToDeptsDisplay} / {storageQuotaDisplay} ({usagePercentage}%)
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('quota')}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
-                    >
-                      <span>Tăng/Giảm</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
+
                   </div>
                 </div>
 
@@ -565,261 +539,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
           {/* TAB 2: QUẢN LÝ QUOTA (QUOTA MANAGEMENT)                                   */}
           {/* ========================================================================= */}
           {activeTab === 'quota' && (
-            <div className="space-y-5 animate-in fade-in-50 duration-150">
-
-              {/* Alert Banners */}
-              {quotaSuccessMessage && (
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between animate-in fade-in">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="font-medium">{quotaSuccessMessage}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => clearQuotaSuccessMessage()}
-                    className="text-emerald-600 hover:text-emerald-800 p-0.5"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {quotaErrorMessage && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between animate-in fade-in">
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span className="font-medium">{quotaErrorMessage}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => clearQuotaErrorMessage()}
-                    className="text-rose-600 hover:text-rose-800 p-0.5"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* Warning: Tenant is Suspended / Inactive */}
-              {isTenantSuspended && (
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 animate-in fade-in">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold block">Tenant đang bị vô hiệu hóa / tạm ngưng ({tenant.status})</span>
-                    <span className="text-amber-800">
-                      Hệ thống không cho phép tăng hoặc giảm Quota khi Tenant chưa được kích hoạt. Vui lòng bấm <strong>&quot;Kích hoạt lại&quot;</strong> ở góc dưới trước khi thực hiện.
-                    </span>
-                  </div>
-                </div>
-              )}
-
-
-              {/* Provider & Current State Summary */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Hạn mức được cấp:</span>
-                  <span className="font-bold text-slate-800 text-sm font-mono">{currentQuotaDisplay}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Quota còn lại (chưa cấp):</span>
-                  <span className="font-bold text-blue-600 text-sm font-mono">{remainingQuotaDisplay}</span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5 truncate">Đã cấp PB: {allocatedToDeptsDisplay}</span>
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <span className="text-slate-400 block text-[11px]">Nguồn Cloud lưu trữ:</span>
-                  <span className="font-semibold text-slate-700 truncate block">
-                    {realQuota?.allocations && realQuota.allocations.length > 0
-                      ? `${realQuota.allocations.length} tài khoản Cloud`
-                      : (realQuota?.storageProviderName || 'Google Drive Primary')}
-                  </span>
-                </div>
-              </div>
-
-              {/* Multi-Provider Allocations Breakdown (if any) */}
-              {realQuota?.allocations && realQuota.allocations.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Các nguồn lưu trữ của Tenant ({realQuota.allocations.length})</span>
-                    </span>
-                    <span className="text-[10px] text-slate-400">
-                      Bấm vào thẻ để chọn nhanh nguồn
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {realQuota.allocations.map((alloc) => {
-                      const isSelected = alloc.storageProviderId === selectedProviderId;
-                      return (
-                        <div
-                          key={alloc.allocationId}
-                          onClick={() => {
-                            if (!isTenantSuspended && !isSavingQuota) {
-                              selectProvider(alloc.storageProviderId);
-                              clearQuotaErrorMessage();
-                            }
-                          }}
-                          className={`p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${isSelected
-                            ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20 shadow-2xs'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
-                            }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <div className="flex items-center gap-1.5 font-bold text-slate-800 truncate">
-                              <HardDrive className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-blue-600' : 'text-slate-400'}`} />
-                              <span className="truncate">{alloc.storageProviderName}</span>
-                            </div>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-blue-100 text-blue-800 shrink-0">
-                              {formatBytes(alloc.grantedBytes)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-100 font-mono">
-                            <span>Đã chia: {formatBytes(alloc.allocatedToChildrenBytes)}</span>
-                            <span>Thực dùng: {formatBytes(alloc.usedBytes)}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Quota Adjustment Main Controller */}
-              <div className={`p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-4 ${isTenantSuspended ? 'opacity-60 pointer-events-none select-none' : ''
-                }`}>
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sliders className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Điều chỉnh Hạn mức Quota</span>
-                  </label>
-                  {isChanged && !isTenantSuspended && (
-                    <button
-                      type="button"
-                      onClick={handleResetQuota}
-                      className="text-[11px] text-slate-500 hover:text-slate-700 flex items-center gap-1 font-medium cursor-pointer"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Khôi phục ({currentQuotaDisplay})</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Cloud Storage Provider Selector Dropdown */}
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/90 space-y-2">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <HardDrive className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Chọn Cloud Storage Provider nguồn:</span>
-                    </label>
-                    {providerAvailable && (
-                      <span className="text-[11px] font-medium text-slate-500 font-mono">
-                        Cloud trống: <strong className="text-blue-600 font-bold">{formatQuotaAuto(providerAvailable.availableToAllocateBytes, 3)}</strong> / {formatQuotaAuto(providerAvailable.totalCapacityBytes, 3)}
-                      </span>
-                    )}
-                  </div>
-
-                  <select
-                    value={selectedProviderId}
-                    onChange={(e) => selectProvider(e.target.value)}
-                    disabled={isTenantSuspended || isSavingQuota || quotaLoading || providers.length === 0}
-                    className="w-full px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all cursor-pointer disabled:bg-slate-100 disabled:cursor-not-allowed shadow-2xs"
-                  >
-                    {providers.length === 0 ? (
-                      <option value="">Không có Cloud Storage Provider nào</option>
-                    ) : (
-                      providers.map((p) => {
-                        const existingAlloc = realQuota?.allocations?.find((a) => a.storageProviderId === p.id);
-                        const note = existingAlloc ? ` [Đang có ${formatBytes(existingAlloc.grantedBytes)}]` : ' [Chưa cấp cho Tenant]';
-                        return (
-                          <option key={p.id} value={p.id}>
-                            {p.name} ({p.type}){note}
-                          </option>
-                        );
-                      })
-                    )}
-                  </select>
-
-                  {providerAvailable && (
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono pt-0.5 px-0.5">
-                      <span>Đã cấp cho các Tenant: {formatQuotaAuto(providerAvailable.alreadyAllocatedBytes, 3)}</span>
-                      <span>Tổng dung lượng Cloud: {formatQuotaAuto(providerAvailable.totalCapacityBytes, 3)}</span>
-                    </div>
-                  )}
-                </div>
-
-                {availabilityLoading && <p role="status" className="text-xs text-slate-500">Đang tải dung lượng khả dụng...</p>}
-                {availabilityError && <div role="alert" className="text-xs text-amber-700">
-                  {availabilityError} <button type="button" disabled={isSavingQuota || availabilityLoading} onClick={() => void refreshAvailability()}>Thử tải lại dung lượng</button>
-                </div>}
-                <button type="button" className="text-xs text-blue-600" disabled={isSavingQuota} onClick={retry}>Tải lại dữ liệu quota</button>
-
-                {/* Quota Unit Input (MB / GB / TB) */}
-                <div className="pt-1">
-                  <QuotaUnitInput
-                    label="Hạn mức Quota điều chỉnh"
-                    value={quotaValue}
-                    unit={quotaUnit}
-                    onChange={setQuotaValueAndUnit}
-                    onEmpty={u => setQuotaValueAndUnit(null, u)}
-                    preservePrecision
-                    required
-                    error={!quotaLoading && !validInput ? 'Vui lòng nhập quota hợp lệ, không được để trống.' : null}
-                    maxBytes={maxAllowedBytes}
-                    minBytes={minAllowedBytes}
-                    disabled={isTenantSuspended || isSavingQuota || quotaLoading}
-                    helperText={`Tối thiểu: ${formatQuotaAuto(minAllowedBytes)}. Chỉ thu hồi phần chưa cấp cho phòng ban và chưa dùng. Tối đa hiện tại: ${formatQuotaAuto(maxAllowedBytes)}.`}
-                  />
-                </div>
-
-                {/* Validation warnings */}
-                {isBelowMin && (
-                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                    <span>Không thể lưu dưới {formatQuotaAuto(minAllowedBytes)} vì quota đã được cấp cho phòng ban hoặc đang dùng. Hãy giảm hạn mức phòng ban trước.</span>
-                  </div>
-                )}
-
-                {isAboveMax && (
-                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                    <span>Vượt quá dung lượng còn trống của Cloud Storage Provider ({selectedProvider?.name || 'Cloud'}: còn {providerRemainingGB} GB).</span>
-                  </div>
-                )}
-
-                {/* Save Quota Action Button */}
-                <div className="pt-2 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={handleResetQuota}
-                    disabled={!isChanged || isSavingQuota}
-                    className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    Hủy thay đổi
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveQuota}
-                    disabled={!canSave}
-                    className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-98 rounded-lg shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {isSavingQuota ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Đang lưu Quota...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Lưu thay đổi Quota</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-
-            </div>
+            <TenantQuotaWorkspace editor={quotaEditor} />
           )}
         </div>
 

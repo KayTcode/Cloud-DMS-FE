@@ -199,7 +199,9 @@ export async function createDownloadLink(
   acknowledgeUnscanned: boolean,
   archiveMemberId?: string
 ): Promise<DownloadLinkResult> {
-  const res: any = await largeUploadClient.post(API_ENDPOINTS.FILES.DOWNLOAD_LINK(fileId), {
+  const { resourceReference } = await import('@/features/drive/types/resourceReference');
+  const ref = resourceReference(fileId);
+  const res: any = await largeUploadClient.post(ref.kind === 'archiveEntry' ? `/archive-entries/${ref.id}/download-link` : API_ENDPOINTS.FILES.DOWNLOAD_LINK(fileId), {
     acknowledgeUnscanned,
     ...(archiveMemberId ? { archiveMemberId } : {}),
   });
