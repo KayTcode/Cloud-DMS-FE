@@ -343,6 +343,11 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
                     </div>
                   );
                 })}
+                {/* Dòng tổng quota tất cả provider */}
+                <div className="flex items-center justify-between text-blue-900 pt-1.5 mt-1 border-t border-blue-200 font-bold">
+                  <span>Tổng cộng</span>
+                  <span className="font-mono ml-2 shrink-0">{formatQuotaAuto(allocations.reduce((sum, a) => sum + unitToBytes(a.quotaValue, a.quotaUnit), 0), 1)}</span>
+                </div>
               </div>
             )}
           </div>

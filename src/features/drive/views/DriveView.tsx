@@ -29,7 +29,11 @@ import {
   Tag,
   Search,
   X,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
 } from 'lucide-react';
+import { formatBytes } from '../api/driveApi';
 import { DriveCurrentUser, DriveFilter, DriveItem, FileType } from '../types';
 import { FolderDto, BreadcrumbItem } from '../types/folder.types';
 import { FolderBreadcrumb } from '../components/FolderBreadcrumb';
@@ -91,6 +95,14 @@ interface DriveViewProps {
   // a tooltip explaining why.
   downloadsDisabled?: boolean;
   downloadsDisabledReason?: string;
+  // Trash tab (optional — chỉ hiển thị khi truyền trashItems)
+  trashItems?: DriveItem[];
+  trashTotalCount?: number;
+  trashTotalSizeBytes?: number;
+  isLoadingTrash?: boolean;
+  onRefreshTrash?: () => void;
+  onRestoreItem?: (id: string, name: string, kind: 'file' | 'folder') => void;
+  onPermanentDelete?: (id: string, name: string, kind: 'file' | 'folder') => void;
 }
 
 type SortField = 'name' | 'updatedAt' | 'size';
@@ -133,6 +145,13 @@ export const DriveView: React.FC<DriveViewProps> = ({
   onConfirmHandover,
   onRenameFile,
   onRefreshItems,
+  trashItems,
+  trashTotalCount = 0,
+  trashTotalSizeBytes = 0,
+  isLoadingTrash = false,
+  onRefreshTrash,
+  onRestoreItem,
+  onPermanentDelete,
 }) => {
   const isReadOnly = virtualContents || suppliedReadOnly;
   // F7 fix round 1: real UnscannedDownloadDialog owned here (instead of a
@@ -170,12 +189,30 @@ export const DriveView: React.FC<DriveViewProps> = ({
   // File rename state (F2b)
   const [renamingFileId, setRenamingFileId] = useState<string | null>(null);
   const [renameFileValue, setRenameFileValue] = useState('');
+  const [renameFileExt, setRenameFileExt] = useState('');
   const [renameFileError, setRenameFileError] = useState('');
   const [fileMenuOpenId, setFileMenuOpenId] = useState<string | null>(null);
+
+  // Tách tên và extension để user chỉ sửa phần tên, không đổi được extension
+  const splitExt = (name: string): [string, string] => {
+    const i = name.lastIndexOf('.');
+    return i > 0 ? [name.slice(0, i), name.slice(i)] : [name, ''];
+  };
+  const openFileRename = (name: string, id: string) => {
+    const [base, ext] = splitExt(name);
+    setRenameFileValue(base);
+    setRenameFileExt(ext);
+    setRenamingFileId(id);
+    setRenameFileError('');
+  };
 
   // Handover confirm state (F2)
   const [handoverConfirmFolderId, setHandoverConfirmFolderId] = useState<string | null>(null);
   const [isHandoverLoading, setIsHandoverLoading] = useState(false);
+
+  // Permanent delete confirm state (trash tab)
+  const [confirmPermanentItem, setConfirmPermanentItem] = useState<DriveItem | null>(null);
+  const [isProcessingTrash, setIsProcessingTrash] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -552,6 +589,25 @@ export const DriveView: React.FC<DriveViewProps> = ({
           >
             Tất cả tài liệu
           </button>}
+          {/* Tab Thùng rác — chỉ hiện khi consumer truyền trashItems */}
+          {trashItems !== undefined && !virtualContents && (
+            <button
+              onClick={() => setActiveFilter('trash')}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                activeFilter === 'trash'
+                  ? 'bg-rose-100 text-rose-800 font-semibold border border-rose-200 shadow-2xs'
+                  : 'bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200/80'
+              }`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Thùng rác</span>
+              {trashTotalCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 bg-rose-200/70 text-rose-800 rounded-full text-[10px] font-bold">
+                  {trashTotalCount}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Sort Trigger */}
@@ -577,6 +633,194 @@ export const DriveView: React.FC<DriveViewProps> = ({
         </div>
       </div>
 
+      {/* ── TRASH TAB CONTENT ───────────────────────────────────────────── */}
+      {activeFilter === 'trash' && trashItems !== undefined && (
+        <div className="space-y-4">
+          {/* Banner */}
+          <div className="bg-gradient-to-r from-rose-50 to-amber-50/40 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+                <Trash2 className="w-4 h-4 stroke-[2]" />
+              </div>
+              <div>
+                <p className="font-bold text-rose-950 text-sm">
+                  Thùng rác chứa {trashTotalCount} tài liệu · {formatBytes(trashTotalSizeBytes)}
+                </p>
+                <p className="text-[11px] text-rose-700 mt-0.5">
+                  Các tệp trong thùng rác có thể khôi phục về vị trí ban đầu hoặc xóa vĩnh viễn để giải phóng Quota.
+                </p>
+              </div>
+            </div>
+            {onRefreshTrash && (
+              <button
+                onClick={() => onRefreshTrash()}
+                disabled={isLoadingTrash}
+                className="px-3 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-semibold text-xs transition-colors cursor-pointer self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingTrash ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
+          </div>
+
+          {/* Loading */}
+          {isLoadingTrash && (
+            <div className="py-20 flex flex-col items-center gap-3 text-slate-500">
+              <Loader2 className="w-9 h-9 animate-spin text-rose-600" />
+              <p className="text-sm font-semibold text-slate-700">Đang tải thùng rác...</p>
+            </div>
+          )}
+
+          {/* Empty */}
+          {!isLoadingTrash && trashItems.length === 0 && (
+            <div className="bg-white rounded-3xl border border-slate-200 p-14 text-center max-w-lg mx-auto my-8 shadow-xs">
+              <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <Trash2 className="w-8 h-8 stroke-[1.8]" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 mb-1">Thùng rác rỗng</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">Hiện không có tài liệu nào trong thùng rác.</p>
+            </div>
+          )}
+
+          {/* Grid */}
+          {!isLoadingTrash && trashItems.length > 0 && viewMode === 'grid' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {trashItems.map((file) => {
+                const isFolder = file.type === 'folder';
+                return (
+                  <div key={file.id} className="group relative bg-[#F0F4F9] hover:bg-rose-50/40 border border-slate-200/80 hover:border-rose-300 rounded-2xl flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 overflow-hidden">
+                    <div className="p-3 pb-2.5 flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        {getGoogleDriveIcon(file.fileType, file.extension)}
+                        <h4 className="text-xs font-bold text-slate-900 truncate" title={file.metadata?.title || file.name}>
+                          {file.metadata?.title || displayFileName(file)}
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200 shrink-0">{file.sizeFormatted}</span>
+                    </div>
+                    <div className="bg-white mx-3 mb-2 rounded-xl p-3 shadow-2xs border border-slate-200/90 h-32 overflow-hidden relative select-none">
+                      <div className="text-[10px] text-slate-600 line-clamp-5 whitespace-pre-line">{file.contentSnippet || 'Tài liệu đã xóa.'}</div>
+                      <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-white to-transparent pointer-events-none" />
+                    </div>
+                    <div className="px-3.5 py-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+                      <span>{(file as any).deletedAt || file.updatedAt}</span>
+                      <div className="flex items-center gap-1.5">
+                        {onRestoreItem && (
+                          <button onClick={() => onRestoreItem(file.id, file.name, isFolder ? 'folder' : 'file')}
+                            className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-semibold text-xs inline-flex items-center gap-1 cursor-pointer">
+                            <RotateCcw className="w-3.5 h-3.5" /><span className="hidden sm:inline">Khôi phục</span>
+                          </button>
+                        )}
+                        {onPermanentDelete && (
+                          <button onClick={() => setConfirmPermanentItem(file)}
+                            className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg cursor-pointer">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* List */}
+          {!isLoadingTrash && trashItems.length > 0 && viewMode === 'list' && (
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 bg-slate-50/50">
+                    <th className="py-3 px-4">Tên tài liệu</th>
+                    <th className="py-3 px-4">Thời gian xóa</th>
+                    <th className="py-3 px-4">Kích thước</th>
+                    <th className="py-3 px-4 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {trashItems.map((file) => {
+                    const isFolder = file.type === 'folder';
+                    return (
+                      <tr key={file.id} className="hover:bg-rose-50/30 transition-colors group">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-3">
+                            {getGoogleDriveIcon(file.fileType, file.extension)}
+                            <span className="font-semibold text-slate-800 truncate" title={file.metadata?.title || file.name}>
+                              {file.metadata?.title || displayFileName(file)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">{(file as any).deletedAt || file.updatedAt}</td>
+                        <td className="py-3 px-4 text-slate-600 font-mono">{file.sizeFormatted}</td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {onRestoreItem && (
+                              <button onClick={() => onRestoreItem(file.id, file.name, isFolder ? 'folder' : 'file')}
+                                className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-semibold inline-flex items-center gap-1 cursor-pointer">
+                                <RotateCcw className="w-3.5 h-3.5" /><span>Khôi phục</span>
+                              </button>
+                            )}
+                            {onPermanentDelete && (
+                              <button onClick={() => setConfirmPermanentItem(file)}
+                                className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg cursor-pointer">
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Permanent delete confirm modal */}
+          {confirmPermanentItem && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
+              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+                <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4">
+                  <AlertTriangle className="w-6 h-6 stroke-[2]" />
+                </div>
+                <h3 className="text-base font-bold text-slate-900 mb-2">Xóa vĩnh viễn?</h3>
+                <p className="text-xs text-slate-600 mb-4 leading-relaxed">
+                  Bạn có chắc chắn muốn xóa vĩnh viễn{' '}
+                  <span className="font-bold text-slate-900">"{confirmPermanentItem.name}"</span> ({confirmPermanentItem.sizeFormatted})?
+                  <strong className="block text-rose-700 mt-2 font-semibold">Thao tác này KHÔNG THỂ hoàn tác.</strong>
+                </p>
+                <div className="flex items-center justify-end gap-2.5">
+                  <button onClick={() => setConfirmPermanentItem(null)} disabled={isProcessingTrash}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer">
+                    Hủy bỏ
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (!onPermanentDelete) return;
+                      setIsProcessingTrash(true);
+                      try {
+                        await onPermanentDelete(confirmPermanentItem.id, confirmPermanentItem.name, confirmPermanentItem.type === 'folder' ? 'folder' : 'file');
+                      } finally {
+                        setIsProcessingTrash(false);
+                        setConfirmPermanentItem(null);
+                      }
+                    }}
+                    disabled={isProcessingTrash}
+                    className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-xl shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    {isProcessingTrash && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Xác nhận xóa vĩnh viễn
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── FILES TAB CONTENT ────────────────────────────────────────────── */}
+      {activeFilter !== 'trash' && (
+      <>
       {/* Main Content Area */}
       {sortedItems.length === 0 && visibleFolders.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center my-8">
@@ -617,7 +861,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
       ) : (
         <div className="space-y-8">
           {/* API Folders Section (from backend) */}
-          {activeFilter !== 'trash' && visibleFolders.length > 0 && (
+          {visibleFolders.length > 0 && (
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Thư mục ({visibleFolders.length})</h3>
               <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4' : 'flex flex-col gap-2'}>
@@ -855,7 +1099,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                           setRenameFileError('Tên tệp không hợp lệ.');
                                           return;
                                         }
-                                        if (onRenameFile) await onRenameFile(file.id, trimmed);
+                                        if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
                                         setRenamingFileId(null);
                                         setRenameFileError('');
                                       } else if (e.key === 'Escape') {
@@ -870,7 +1114,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                         setRenameFileError('');
                                         return;
                                       }
-                                      if (onRenameFile) await onRenameFile(file.id, trimmed);
+                                      if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
                                       setRenamingFileId(null);
                                       setRenameFileError('');
                                     }}
@@ -914,10 +1158,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 docModals={docModals}
                                 onDownload={() => onDownloadItem(file)}
                                 onShare={isReadOnly ? undefined : () => onShareItem(file)}
-                                onRename={() => {
-                                  setRenameFileValue(file.name);
-                                  setRenamingFileId(file.id);
-                                }}
+                                onRename={() => openFileRename(file.name, file.id)}
                                 onToggleStar={() => onToggleStar(file.id)}
                                 onDelete={() => onDeleteFile(file.id)}
                               />}
@@ -1033,7 +1274,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                               setRenameFileError('Tên tệp không hợp lệ.');
                                               return;
                                             }
-                                            if (onRenameFile) await onRenameFile(file.id, trimmed);
+                                            if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
                                             setRenamingFileId(null);
                                             setRenameFileError('');
                                           } else if (e.key === 'Escape') {
@@ -1048,16 +1289,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                             setRenameFileError('');
                                             return;
                                           }
-                                          if (onRenameFile) await onRenameFile(file.id, trimmed);
+                                          if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
                                           setRenamingFileId(null);
                                           setRenameFileError('');
                                         }}
                                         onClick={(e) => e.stopPropagation()}
-                                        onFocus={(e) => {
-                                          const dotIdx = file.name.lastIndexOf('.');
-                                          const end = dotIdx > 0 ? dotIdx : file.name.length;
-                                          e.target.setSelectionRange(0, end);
-                                        }}
+                                        onFocus={(e) => e.target.select()}
                                         className="text-xs font-semibold text-slate-900 border border-blue-400 rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
                                       />
                                       {renameFileError && <p className="text-[10px] text-red-500 mt-0.5">{renameFileError}</p>}
@@ -1110,10 +1347,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1">
                                 {!isReadOnly && (
                                   <button
-                                    onClick={() => {
-                                      setRenameFileValue(file.name);
-                                      setRenamingFileId(file.id);
-                                    }}
+                                    onClick={() => openFileRename(file.name, file.id)}
                                     className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
                                     title="Đổi tên"
                                   >
@@ -1164,10 +1398,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   docModals={docModals}
                                   onDownload={() => onDownloadItem(file)}
                                   onShare={isReadOnly ? undefined : () => onShareItem(file)}
-                                  onRename={() => {
-                                    setRenameFileValue(file.name);
-                                    setRenamingFileId(file.id);
-                                  }}
+                                  onRename={() => openFileRename(file.name, file.id)}
                                   onToggleStar={() => onToggleStar(file.id)}
                                   onDelete={() => onDeleteFile(file.id)}
                                 />}
@@ -1183,6 +1414,9 @@ export const DriveView: React.FC<DriveViewProps> = ({
             </div>
           ))}
         </div>
+      )}
+
+      </> /* end files tab */
       )}
 
       {/* Bộ Modals quản lý tài liệu và thông tin tệp tập trung */}

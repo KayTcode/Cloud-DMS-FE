@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { apiErrorMessage } from './utils/apiErrorMessage';
 import {
   DepartmentHubView,
-  DepartmentFilesView,
+  DepartmentDriveContainer,
   DepartmentLogsView,
   StaffManagementView,
   SetupDepartmentView,
@@ -200,6 +200,8 @@ const DepartmentAdminPortalContent: React.FC = () => {
       subTeam: summary?.departmentName || 'Phòng ban',
       allocatedQuotaGB: bytesToGB(u.quotaBytes),
       usedSpaceGB: bytesToGB(u.usedBytes),
+      quotaBytes: u.quotaBytes,
+      usedBytes: u.usedBytes,
       fileCount: u.fileCount || (u as any).FileCount || 0,
       lastActive: isUserActive ? 'Đang hoạt động' : 'Tạm dừng',
       status: !isUserActive ? 'paused' : (u.usagePercentage >= 90 ? 'warning' : 'active'),
@@ -293,7 +295,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
         {/* 2. CHỨC NĂNG 1: TÀI LIỆU CỦA TÔI & UPLOAD (ổ Personal của Trưởng phòng).
             Tab "Thùng rác cá nhân" nằm bên trong view này, không gắn với nav 'trash'. */}
         {activeTab === 'files' && (
-          <DepartmentFilesView
+          <DepartmentDriveContainer
             department={departmentInfo}
             availableQuotaGB={availableDeptGB}
             initialTab="files"
@@ -411,6 +413,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
         department={departmentInfo}
         departmentMembers={members}
         custodianUserId={user?.id || ''}
+        availableQuotaBytes={summary?.unallocatedDepartmentQuotaBytes}
         onSuccess={async (result) => {
           const empName = selectedMemberForOffboard?.name || 'nhân viên';
           await refreshData();

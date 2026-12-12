@@ -328,6 +328,11 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                       </div>
                     );
                   })}
+                  {/* Dòng tổng quota tất cả provider */}
+                  <div className="flex justify-between text-[11px] text-blue-900 font-bold pt-1.5 mt-0.5 border-t border-blue-200">
+                    <span>Tổng cộng</span>
+                    <span className="font-mono">{formatQuotaAuto(allocations.reduce((sum, a) => sum + unitToBytes(a.quotaValue, a.quotaUnit), 0), 1)}</span>
+                  </div>
                 </div>
               )}
             </div>
