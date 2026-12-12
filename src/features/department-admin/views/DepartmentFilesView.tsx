@@ -1,3 +1,5 @@
+import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
+import { isInternalFileDrag } from '@/features/drive/components/fileDragMove';
 import { pickDirectory } from '@/features/drive/api/pickDirectory';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -89,6 +91,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   onSearchChange,
 }) => {
   const { user: authUser } = useAuth();
+  const [moveReadOnly, setMoveReadOnly] = useState(true);
   const [ordinaryFolders, setOrdinaryFolders] = useState<FolderDto[]>([]);
   const [activeTab, setActiveTab] = useState<'files' | 'trash'>(initialTab);
   const [items, setItems] = useState<DriveItem[]>([]);
@@ -105,6 +108,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   const [isProcessingAction, setIsProcessingAction] = useState<boolean>(false);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+
+  const moveScope = `${authUser?.id}:${department.id}:${currentFolderId}`;
+  const moveScopeRef = useRef(moveScope); moveScopeRef.current = moveScope;
 
   const navigateToFolder = (folderId: string | null, pushToHistory = true) => {
     if (folderId === currentFolderId) return;
@@ -227,6 +233,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       setItems(mapDriveChildrenToItems(res));
       setOrdinaryFolders(res.folders);
       setApiBreadcrumb(mapBreadcrumb(res));
+      setMoveReadOnly(res.isReadOnly ?? false);
     } catch (err: any) {
       console.error('Lỗi khi tải danh sách tài liệu cá nhân:', err);
       const msg = err?.response?.data?.detail
@@ -236,7 +243,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
         || 'Lỗi khi tải danh sách tài liệu cá nhân.';
       setErrorMessage(msg);
       if (onAddToast) onAddToast('error', msg);
-      setItems([]); setOrdinaryFolders([]);
+      setItems([]); setOrdinaryFolders([]); setMoveReadOnly(true);
     } finally {
       setIsLoading(false);
     }
@@ -667,12 +674,14 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       onDownloadPackage={() => archiveFile ? handleDownload(archiveFile) : undefined}>
     <div
       onDragOver={(e) => {
+        if (isInternalFileDrag(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); return; }
         if (e.defaultPrevented) return;
         e.preventDefault();
         setIsDraggingOver(true);
       }}
       onDragLeave={() => setIsDraggingOver(false)}
       onDrop={(e) => {
+        if (isInternalFileDrag(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); setIsDraggingOver(false); return; }
         if (e.defaultPrevented) return;
         e.preventDefault();
         setIsDraggingOver(false);
@@ -1216,6 +1225,14 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           onShareItem={setShareItem} onShareFolder={folder => { const item = items.find(row => row.id === folder.id); if (item) setShareItem(item); }}
           onDownloadItem={handleDownload} driveKind="Personal" driveOwnerId={authUser?.id}
           onConfirmHandover={async id => { await folderApi.confirmHandover(id); await fetchDepartmentFiles(); onQuotaUpdated?.(); }}
+          onMoveFile={moveReadOnly ? undefined : fileMoveApi.move}
+          onRefreshAfterMove={async () => {
+            const scope = moveScope;
+            const res = await folderApi.getDriveChildren('personal', { folderId: currentFolderId });
+            if (moveScopeRef.current !== scope) throw new Error('Vị trí đang xem đã thay đổi. Hãy tải lại danh sách.');
+            setItems(mapDriveChildrenToItems(res)); setOrdinaryFolders(res.folders);
+            setApiBreadcrumb(mapBreadcrumb(res)); setMoveReadOnly(res.isReadOnly ?? false);
+          }}
           onRefreshItems={() => { void fetchDepartmentFiles(); }}
           onRenameFolder={async (id, name) => {
             try { await folderApi.renameFolder(id, { name }); await fetchDepartmentFiles(); }

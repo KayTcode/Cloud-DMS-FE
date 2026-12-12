@@ -2,6 +2,7 @@ import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'ax
 import { ProblemDetails } from '@/types/common.types';
 import { getAuthClient } from './authClient';
 import { waitForOperation } from './pendingOperation';
+import { moveResponseError } from './moveOutcome';
 
 // Lấy URL của backend từ biến môi trường của Vite (mặc định /api khi qua Gateway/Proxy, hoặc fallback URL cấu hình)
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -109,6 +110,10 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<ProblemDetails>) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _sentToken?: string | null };
 
+    if ((originalRequest as typeof originalRequest & { moveOutcomeSensitive?: boolean })?.moveOutcomeSensitive) {
+      const outcome = moveResponseError(error.response?.status, error.response?.data as { code?: string; operationId?: string });
+      if (outcome) return Promise.reject(outcome);
+    }
     if (error.response) {
       const { status, data } = error.response;
 

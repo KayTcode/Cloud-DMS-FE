@@ -254,7 +254,7 @@ export const driveApi = {
   },
 
   // Fetch files and folders for current user (My Drive) from dedicated endpoint
-  getDriveItems: async (folderId?: string | null, searchTerm?: string, filter?: string): Promise<DriveItem[]> => {
+  getDriveItems: async (folderId?: string | null, searchTerm?: string, filter?: string, throwOnError = false): Promise<DriveItem[]> => {
     try {
       const res: any = await apiClient.get('/users/me/files', {
         params: {
@@ -276,6 +276,7 @@ export const driveApi = {
       return fileList.map((item: any) => mapFileEntryToDriveItem(item, false));
     } catch (error) {
       console.error('Lỗi khi tải danh sách tệp tin:', error);
+      if (throwOnError) throw error;
       return [];
     }
   },

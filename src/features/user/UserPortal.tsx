@@ -1,3 +1,4 @@
+import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
 import type { ShareTarget } from '@/features/drive/components/ShareModal';
 import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -139,6 +140,8 @@ export const UserPortal: React.FC = () => {
     });
   }, [authUser?.id]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const moveScope = `${authUser?.id}:${currentFolderId}`;
+  const moveScopeRef = useRef(moveScope); moveScopeRef.current = moveScope;
   const [apiFolders, setApiFolders] = useState<FolderDto[]>([]);
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>([]);
   const [movingFolder, setMovingFolder] = useState<FolderDto | null>(null);
@@ -583,6 +586,18 @@ export const UserPortal: React.FC = () => {
             isReadOnly={isReadOnly}
             onConfirmHandover={handleConfirmHandover}
             onRenameFile={handleRenameFile}
+            driveKind="Personal" driveOwnerId={authUser?.id}
+            onMoveFile={fileMoveApi.move}
+            onRefreshAfterMove={async () => {
+              const scope = moveScope;
+              const [files, tree] = await Promise.all([
+                driveApi.getDriveItems(currentFolderId, undefined, undefined, true),
+                currentFolderId ? folderApi.getChildren(currentFolderId) : folderApi.getRoot('Personal', authUser!.id),
+              ]);
+              if (moveScopeRef.current !== scope) throw new Error('Vị trí đang xem đã thay đổi. Hãy tải lại danh sách.');
+              setDriveItems(files); setApiFolders(tree.folders); setBreadcrumb(tree.breadcrumb ?? []);
+              setIsReadOnly(tree.isReadOnly ?? false); setIsServerSearch(false);
+            }}
             onRefreshItems={() => fetchDriveItems(currentFolderId)}
           />
         )}

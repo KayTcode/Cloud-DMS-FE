@@ -38,6 +38,9 @@ import { DocumentModalsContainer, useDocumentModals, DocumentContextMenu } from 
 import { DocumentDetailsDto } from '@/features/document-submission';
 import { RetentionBadge } from '@/components/upload/RetentionSelector';
 import { DriveNewMenu } from '@/features/file-upload';
+import { useFileDragMove } from '../components/useFileDragMove';
+import { isComputerFileDrag, isInternalFileDrag, parentMoveTarget } from '../components/fileDragMove';
+import type { FileMoveResult } from '../api/fileMoveApi';
 
 interface DriveViewProps {
   /** Archive members have browse/download capabilities only, never ordinary resource IDs. */
@@ -75,6 +78,8 @@ interface DriveViewProps {
   onNavigateFolder?: (id: string | null) => void;
   onRenameFolder?: (folderId: string, newName: string) => Promise<void>;
   onMoveFolder?: (folder: FolderDto) => void;
+  onMoveFile?: (fileId: string, destination: string | null, key: string) => Promise<FileMoveResult>;
+  onRefreshAfterMove?: () => Promise<void>;
   onTrashFolder?: (folderId: string) => void;
   onShareFolder?: (folder: FolderDto) => void;
   // Drive identity (optional, used by consumers to tag the drive context)
@@ -127,6 +132,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
   onNavigateFolder,
   onRenameFolder,
   onMoveFolder,
+  onMoveFile,
+  onRefreshAfterMove,
   onTrashFolder,
   onShareFolder,
   driveKind,
@@ -191,6 +198,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
   }, [searchQuery]);
 
   const effectiveSearchQuery = onSearchChange ? searchQuery : internalSearchQuery;
+  const fileMove = useFileDragMove({
+    enabled: !isReadOnly && activeFilter === 'all' && !serverSearched && !effectiveSearchQuery.trim(),
+    userId: currentUser.id, driveKind, driveOwnerId, folderId: currentFolderId, items,
+    move: onMoveFile, refresh: onRefreshAfterMove,
+  });
+  const upwardDestination = parentMoveTarget(currentFolderId, breadcrumb);
   const handleSearchChange = (val: string) => {
     if (onSearchChange) {
       onSearchChange(val);
@@ -294,17 +307,25 @@ export const DriveView: React.FC<DriveViewProps> = ({
   const files = sortedItems.filter((i) => i.type === 'file');
 
   const handleDragOver = (e: React.DragEvent) => {
+    if (isInternalFileDrag(e.dataTransfer)) {
+      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'none'; return;
+    }
+    if (!isComputerFileDrag(e.dataTransfer) && !e.dataTransfer.files?.length) return;
     if (isReadOnly && !(virtualContents && onUploadFile)) return;
     e.preventDefault();
     setIsDraggingOver(true);
   };
 
   const handleDragLeave = (e: React.DragEvent) => {
+    if (isInternalFileDrag(e.dataTransfer)) return;
     e.preventDefault();
     setIsDraggingOver(false);
   };
 
   const handleDrop = (e: React.DragEvent) => {
+    if (isInternalFileDrag(e.dataTransfer)) {
+      e.preventDefault(); e.stopPropagation(); setIsDraggingOver(false); fileMove.rejectDrop(); return;
+    }
     if (isReadOnly && !(virtualContents && onUploadFile)) return;
     e.preventDefault();
     setIsDraggingOver(false);
@@ -387,6 +408,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
           {folderError}
         </p>
       )}
+      {fileMove.feedback && <div role={fileMove.feedback.error ? 'alert' : 'status'} className={`flex flex-wrap items-center gap-3 rounded-lg px-3 py-2 text-sm ${fileMove.feedback.error ? 'bg-amber-50 text-amber-900' : 'bg-blue-50 text-blue-800'}`}>
+        <span>{fileMove.feedback.text}</span>
+        {fileMove.needsCheck && <button type="button" disabled={fileMove.busy} onClick={() => void fileMove.refresh()}
+          className="font-semibold underline disabled:opacity-50">Tải lại và kiểm tra</button>}
+      </div>}
       {/* Drag & Drop Visual Overlay */}
       {isDraggingOver && (
         <div className="absolute inset-0 z-40 bg-blue-50/95 border-2 border-dashed border-blue-500 rounded-2xl flex flex-col items-center justify-center pointer-events-none backdrop-blur-xs">
@@ -437,7 +463,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
         {/* Breadcrumb Path */}
         <div className="flex items-center gap-2 text-sm">
           {navigationHeader ?? (onNavigateFolder ? (
-            <FolderBreadcrumb rootLabel={rootLabel} breadcrumb={breadcrumb} onNavigate={onNavigateFolder} />
+            <FolderBreadcrumb rootLabel={rootLabel} breadcrumb={breadcrumb} onNavigate={onNavigateFolder}
+              parentDropTarget={fileMove.canMove && upwardDestination !== undefined ? {
+                folderId: upwardDestination, highlighted: fileMove.highlight === (upwardDestination ?? '__drive-root__'),
+                props: fileMove.dropProps(upwardDestination, true),
+              } : undefined} />
           ) : (
             <>
               <button
@@ -625,7 +655,8 @@ export const DriveView: React.FC<DriveViewProps> = ({
                 {visibleFolders.map((folder) => (
                   <div
                     key={folder.id}
-                    className={`bg-white rounded-xl p-4 border hover:shadow-sm transition-all group flex flex-col gap-2 relative ${
+                    {...fileMove.folderProps(folder)}
+                    className={`bg-white rounded-xl p-4 border hover:shadow-sm transition-all group flex flex-col gap-2 relative data-[drop-active=true]:ring-2 data-[drop-active=true]:ring-blue-500 data-[drop-active=true]:bg-blue-50 ${
                       folder.isPendingHandover ? 'border-orange-300 bg-orange-50/30' : 'border-slate-200/90 hover:border-amber-400'
                     }`}
                   >
@@ -826,6 +857,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                     return (
                       <div
                         key={file.id}
+                        {...fileMove.sourceProps(file)}
                         onClick={() =>
                           file.archiveKind === 'folder' ||
                           file.archiveKind === 'batch' ||
@@ -833,7 +865,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                             ? onOpenItem(file)
                             : void onDownloadItem(file)
                         }
-                        className="group relative bg-white hover:bg-slate-50/80 border border-slate-200/90 hover:border-blue-300 rounded-xl p-3.5 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer"
+                        className="group relative bg-white hover:bg-slate-50/80 border border-slate-200/90 hover:border-blue-300 rounded-xl p-3.5 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer data-[move-in-progress=true]:opacity-50"
                       >
                         {/* Header: File Icon + Title/Name + Actions */}
                         <div>
@@ -999,10 +1031,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
                         {files.map((file, index) => (
                           <tr
                             key={file.id}
+                            {...fileMove.sourceProps(file)}
                             onClick={() => {
                               if (renamingFileId !== file.id) onOpenItem(file);
                             }}
-                            className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                            className="hover:bg-slate-50/80 transition-colors group cursor-pointer data-[move-in-progress=true]:opacity-50"
                           >
                             <td className="py-3.5 px-4 text-center font-mono text-slate-500 font-medium text-xs">{index + 1}</td>
                             <td className="py-3.5 px-6">
