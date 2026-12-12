@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Folder, Download, ChevronRight, RefreshCw, FolderOpen, Eye } from 'lucide-react';
+import { Folder, Download, ChevronRight, RefreshCw, FolderOpen, Eye, FileText } from 'lucide-react';
 import { driveApi } from '../api/driveApi';
 import { SharedFileItem } from '../types';
 
@@ -7,9 +7,15 @@ interface Props {
   onFolderChange?: (id?: string) => void;
   onOpenFile: (file: SharedFileItem) => void;
   onDownloadFile: (file: SharedFileItem) => void;
+  viewMode?: 'grid' | 'list';
 }
 
-export const SharedFolderBrowser: React.FC<Props> = ({ onOpenFile, onDownloadFile, onFolderChange }) => {
+export const SharedFolderBrowser: React.FC<Props> = ({
+  onOpenFile,
+  onDownloadFile,
+  onFolderChange,
+  viewMode = 'grid',
+}) => {
   const [path, setPath] = useState<{ id: string; name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -110,15 +116,17 @@ export const SharedFolderBrowser: React.FC<Props> = ({ onOpenFile, onDownloadFil
         </div>
       ) : (
         <div className="space-y-3">
-          {/* Folders Grid */}
+          {/* Folders */}
           {hasFolders && (
-            <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <div className={viewMode === 'grid' ? 'grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4' : 'flex flex-col gap-2'}>
               {data?.folders.map(folder => (
                 <button
                   type="button"
                   key={folder.id}
                   onClick={() => navigate([...path, folder])}
-                  className="group flex items-center gap-3 p-3 bg-white hover:bg-blue-50/50 border border-slate-200/80 hover:border-blue-300 rounded-xl text-left transition-all duration-150 shadow-2xs cursor-pointer"
+                  className={`group flex items-center gap-3 bg-white hover:bg-blue-50/50 border border-slate-200/80 hover:border-blue-300 rounded-xl text-left transition-all duration-150 shadow-2xs cursor-pointer ${
+                    viewMode === 'list' ? 'px-3.5 py-2.5' : 'p-3'
+                  }`}
                 >
                   <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <Folder className="w-4 h-4 fill-amber-500/20" />
@@ -133,45 +141,94 @@ export const SharedFolderBrowser: React.FC<Props> = ({ onOpenFile, onDownloadFil
 
           {/* Files Inside Active Folder */}
           {hasFiles && (
-            <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-2xs divide-y divide-slate-100">
-              <div className="px-3.5 py-2 bg-slate-50/80 text-[11px] font-semibold text-slate-500">
-                Tệp tin trong thư mục
+            viewMode === 'grid' ? (
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Tệp tin trong thư mục
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                  {data?.files.items.map(file => (
+                    <div
+                      key={file.id}
+                      className="group bg-white hover:bg-blue-50/30 border border-slate-200/80 hover:border-blue-300 rounded-xl p-3 flex flex-col justify-between gap-3 transition-all duration-150 shadow-2xs"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-slate-700 hover:text-blue-600 hover:underline text-left line-clamp-2 break-all cursor-pointer pt-0.5"
+                          onClick={() => onOpenFile(file)}
+                        >
+                          {file.name}
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-end gap-1 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                          aria-label={`Xem ${file.name}`}
+                          title="Mở / Tải xuống"
+                          onClick={() => onOpenFile(file)}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                          aria-label={`Tải xuống ${file.name}`}
+                          title="Tải xuống"
+                          onClick={() => onDownloadFile(file)}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-              {data?.files.items.map(file => (
-                <div
-                  key={file.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2 hover:bg-blue-50/30 transition-colors"
-                >
-                  <button
-                    type="button"
-                    className="text-xs font-medium text-slate-700 hover:text-blue-600 hover:underline text-left truncate cursor-pointer"
-                    onClick={() => onOpenFile(file)}
+            ) : (
+              <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-2xs divide-y divide-slate-100">
+                <div className="px-3.5 py-2 bg-slate-50/80 text-[11px] font-semibold text-slate-500">
+                  Tệp tin trong thư mục
+                </div>
+                {data?.files.items.map(file => (
+                  <div
+                    key={file.id}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2 hover:bg-blue-50/30 transition-colors"
                   >
-                    {file.name}
-                  </button>
-                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                      aria-label={`Xem ${file.name}`}
-                      title="Mở / Tải xuống"
+                      className="text-xs font-medium text-slate-700 hover:text-blue-600 hover:underline text-left truncate cursor-pointer"
                       onClick={() => onOpenFile(file)}
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      {file.name}
                     </button>
-                    <button
-                      type="button"
-                      className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                      aria-label={`Tải xuống ${file.name}`}
-                      title="Tải xuống"
-                      onClick={() => onDownloadFile(file)}
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                        aria-label={`Xem ${file.name}`}
+                        title="Mở / Tải xuống"
+                        onClick={() => onOpenFile(file)}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                        aria-label={`Tải xuống ${file.name}`}
+                        title="Tải xuống"
+                        onClick={() => onDownloadFile(file)}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )
           )}
 
           {/* Empty Folder Message */}

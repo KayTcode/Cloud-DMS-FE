@@ -294,6 +294,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
         </h3>
         <PendingInvitationsTable
           tenantId={tenant?.id}
+          roleName="DepartmentAdmin"
           reloadToken={invitationReloadToken}
           onReplaceRequested={(inv) => {
             if (inv.roleName === 'DepartmentAdmin' && inv.departmentId) {

@@ -26,6 +26,8 @@ export interface SystemTenant {
   departmentsCount?: number;
   adminPhoneNumber?: string | null;
   hasPendingInvitation?: boolean;
+  // v2.1.0 (EARS-32): "HardDelete" | "ReplaceRequired" | null
+  adminInvitationCancelMode?: 'HardDelete' | 'ReplaceRequired' | null;
 }
 
 export type TenantAdminOffboardScenario = 'InviteNewTenantAdmin';

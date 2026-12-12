@@ -132,6 +132,7 @@ export interface OffboardEmployeePayload {
   newEmployeeLastName?: string | null;
   newEmployeePhoneNumber?: string | null;
   handoverReason?: string | null;
+  newEmployeeStorageQuotaBytes?: number | null;
 }
 
 export interface OffboardEmployeeResultDto {
@@ -146,6 +147,7 @@ export interface OffboardEmployeeResultDto {
   returnedQuotaBytes?: number;
   retainedQuotaBytes?: number;
   releasedUploadReservationBytes?: number;
+  allocatedNewEmployeeQuotaBytes?: number;
   handoverFolderName: string;
   scenario: 1 | 2 | 3 | 'DesignatedColleague' | 'DepartmentAdminCustody' | 'InviteNewEmployee';
   targetUserId: string;

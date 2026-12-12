@@ -15,6 +15,7 @@ export const invitationsApi = {
       params: {
         tenantId: filter?.tenantId || undefined,
         departmentId: filter?.departmentId || undefined,
+        ...(filter?.roleName ? { roleName: filter.roleName } : {}),
         searchTerm: filter?.searchTerm || undefined,
         pageNumber: filter?.pageNumber ?? 1,
         pageSize: filter?.pageSize ?? 20,

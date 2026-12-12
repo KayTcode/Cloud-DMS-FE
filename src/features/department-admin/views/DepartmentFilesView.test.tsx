@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import DepartmentFilesView from './DepartmentFilesView';
+import { DepartmentDriveContainer as DepartmentFilesView } from './DepartmentDriveContainer';
 import { folderApi } from '@/features/drive/api/folderApi';
 import { driveTrashApi } from '@/features/drive/api/driveTrashApi';
 import * as tenantFileApi from '@/features/tenants/api/fileApi';

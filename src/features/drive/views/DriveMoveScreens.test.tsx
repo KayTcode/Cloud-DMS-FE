@@ -25,7 +25,7 @@ import { folderApi } from '../api/folderApi';
 import { driveApi } from '../api/driveApi';
 import { driveTrashApi } from '../api/driveTrashApi';
 import { UserPortal } from '@/features/user/UserPortal';
-import { DepartmentFilesView } from '@/features/department-admin/views/DepartmentFilesView';
+import { DepartmentDriveContainer as DepartmentFilesView } from '@/features/department-admin/views/DepartmentDriveContainer';
 import { SharedStoreView } from '@/features/department-admin/views/SharedStoreView';
 
 const file = { id: 'file', name: 'report.txt', archiveKind: 'file', sizeBytes: 10, folderId: null, createdAt: '2026-12-12' };

@@ -164,6 +164,7 @@ export const getSystemTenantsApi = async (
         usagePercentage: usagePct,
         departmentsCount: t.departmentsCount || 0,
         hasPendingInvitation: !!t.hasPendingInvitation,
+        adminInvitationCancelMode: t.adminInvitationCancelMode ?? null,
       };
     });
 

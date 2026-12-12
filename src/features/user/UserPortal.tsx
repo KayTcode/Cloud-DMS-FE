@@ -1,5 +1,6 @@
 import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
 import type { ShareTarget } from '@/features/drive/components/ShareModal';
+import { isOpenableArchive } from '@/features/drive/utils/archiveItem';
 import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getMeApi } from '@/features/auth/api/authApi';
@@ -569,7 +570,7 @@ export const UserPortal: React.FC = () => {
             setActiveFilter={handleFilterChange}
             onUploadFile={handleUploadFiles}
             onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
-            onOpenItem={(file) => { if ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip')))) setArchiveFile(file); else void handleDownloadItem(file); }}
+            onOpenItem={(file) => { if (isOpenableArchive(file)) setArchiveFile(file); else void handleDownloadItem(file); }}
             onToggleStar={handleToggleStar}
             onDeleteFile={handleDeleteItem}
             onShareItem={(item) => setShareItem(item)}
@@ -611,7 +612,7 @@ export const UserPortal: React.FC = () => {
 
         {activeTab === 'shared' && (
           <SharedFilesView
-            onOpenItem={(file) => { if ((file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip')))) setArchiveFile(file); else void handleDownloadItem(file); }}
+            onOpenItem={(file) => { if (isOpenableArchive(file)) setArchiveFile(file); else void handleDownloadItem(file); }}
             onDownloadItem={handleDownloadItem}
             onShowToast={showNotification}
           />

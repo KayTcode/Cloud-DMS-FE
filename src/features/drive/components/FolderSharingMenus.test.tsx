@@ -3,7 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DriveView } from '../views/DriveView';
-import { DepartmentFilesView } from '@/features/department-admin/views/DepartmentFilesView';
+import { DepartmentDriveContainer as DepartmentFilesView } from '@/features/department-admin/views/DepartmentDriveContainer';
 import { folderApi } from '../api/folderApi';
 import { driveApi } from '../api/driveApi';
 import { INITIAL_USER } from '@/features/user/data/mockData';

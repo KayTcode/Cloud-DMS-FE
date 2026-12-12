@@ -1,6 +1,7 @@
 import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
 import { isInternalFileDrag } from '@/features/drive/components/fileDragMove';
 import { pickDirectory } from '@/features/drive/api/pickDirectory';
+import { isArchivePackage, isOpenableArchive, displayFileName } from '@/features/drive/utils/archiveItem';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
@@ -20,7 +21,6 @@ import {
   Search,
   Grid,
   List,
-  Info,
   ChevronDown,
   Plus,
   X,
@@ -47,163 +47,90 @@ import { DepartmentInfo } from '../types';
 import { DriveItem, FileType } from '@/features/drive/types';
 import { DriveView } from '@/features/drive/views/DriveView';
 import { useAuth } from '@/context/AuthContext';
-import type { FolderDto } from '@/features/drive/types/folder.types';
 import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import { ShareModal } from '@/features/drive/components/ShareModal';
-import {
-  downloadTenantFileApi,
-  deleteTenantFileApi,
-} from '@/features/tenants/api/fileApi';
-import { driveApi, formatBytes, detectFileType } from '@/features/drive/api/driveApi';
-import { driveTrashApi } from '@/features/drive/api/driveTrashApi';
-import { folderApi } from '@/features/drive/api/folderApi';
-import { apiErrorMessage } from '../utils/apiErrorMessage';
-import { mapDriveChildrenToItems, mapBreadcrumb, BreadcrumbCrumb } from './departmentDriveItems';
-import { DocumentModalsContainer, useDocumentModals, DocumentContextMenu } from '@/features/document-submission';
-import { DocumentDetailsDto } from '@/features/document-submission';
-import { Edit3 } from 'lucide-react';
-import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
+import { formatBytes } from '@/features/drive/api/driveApi';
+import { DocumentModalsContainer, DocumentContextMenu } from '@/features/document-submission';
 import { UnscannedDownloadDialog } from '@/components/feedback/UnscannedDownloadDialog';
 import { RetentionBadge } from '@/components/upload/RetentionSelector';
-import { DriveNewMenu, DriveUploadModals, useDriveBatchUpload } from '@/features/file-upload';
+import { DriveNewMenu, DriveUploadModals } from '@/features/file-upload';
+import type { UseDepartmentDriveResult } from '../hooks/useDepartmentDrive';
 
-interface DepartmentFilesViewProps {
+/** Props do view dùng trực tiếp trong JSX, không lấy từ hook */
+interface DepartmentFilesViewOwnProps {
   department: DepartmentInfo;
   availableQuotaGB: number;
-  initialTab?: 'files' | 'trash';
-  onQuotaUpdated?: () => void;
-  onAddToast?: (type: 'success' | 'error' | 'info', message: string) => void;
-  onTabChange?: (tab: 'files' | 'trash') => void;
   onNavigateToReport?: () => void;
-  searchFilter?: string;
-  onSearchChange?: (query: string) => void;
+  onAddToast?: (type: 'success' | 'error' | 'info', message: string) => void;
+  onQuotaUpdated?: () => void;
 }
 
+type DepartmentFilesViewProps = DepartmentFilesViewOwnProps & UseDepartmentDriveResult;
+
 export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
+  // Own props (dùng trực tiếp trong JSX)
   department,
   availableQuotaGB,
-  initialTab = 'files',
-  onQuotaUpdated,
-  onAddToast,
-  onTabChange,
   onNavigateToReport,
-  searchFilter = '',
-  onSearchChange,
+  onAddToast,
+  onQuotaUpdated,
+  // Hook outputs (do DepartmentDriveContainer truyền vào)
+  activeTab, handleSwitchTab,
+  searchQuery, handleSearchChange,
+  items, ordinaryFolders, moveReadOnly, refreshAfterMove, breadcrumbs, isLoading, errorMessage,
+  currentFolderId, navigateToFolder, refresh: fetchDepartmentFiles,
+  trashItems, trashTotalCount, trashTotalSizeBytes,
+  isLoadingTrash, confirmPermanentItem, setConfirmPermanentItem,
+  isProcessingAction, refreshTrash: fetchTrashFiles,
+  archiveFile, setArchiveFile, shareItem, setShareItem, downloadsDisabled,
+  fileInputRef, directFileInputRef, folderInputRef,
+  handleUploadFiles, handleUploadDirectFiles,
+  conflictModalProps, retentionModalProps,
+  createFolder, renameFolder, renameFile,
+  handleDeleteItem: baseHandleDeleteItem,
+  handleTrashFolder: baseHandleTrashFolder,
+  handleToggleStar: baseHandleToggleStar,
+  handleDownload: baseHandleDownload,
+  handleRestoreFile, handlePermanentDelete, handleConfirmHandover,
+  unscannedDialogOpen, resolveUnscannedDialog,
+  docModals,
 }) => {
+
   const { user: authUser } = useAuth();
-  const [moveReadOnly, setMoveReadOnly] = useState(true);
-  const [ordinaryFolders, setOrdinaryFolders] = useState<FolderDto[]>([]);
-  const [activeTab, setActiveTab] = useState<'files' | 'trash'>(initialTab);
-  const [items, setItems] = useState<DriveItem[]>([]);
-  const [apiBreadcrumb, setApiBreadcrumb] = useState<BreadcrumbCrumb[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Trash states
-  const [trashItems, setTrashItems] = useState<DriveItem[]>([]);
-  const [trashTotalCount, setTrashTotalCount] = useState<number>(0);
-  const [trashTotalSizeBytes, setTrashTotalSizeBytes] = useState<number>(0);
-  const [isLoadingTrash, setIsLoadingTrash] = useState<boolean>(false);
-  const [confirmPermanentItem, setConfirmPermanentItem] = useState<DriveItem | null>(null);
-  const [isProcessingAction, setIsProcessingAction] = useState<boolean>(false);
+  // Alias cho ArchiveExplorerBoundary (nhận prop tên parentBreadcrumb)
+  const apiBreadcrumb = breadcrumbs;
 
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-
-  const moveScope = `${authUser?.id}:${department.id}:${currentFolderId}`;
-  const moveScopeRef = useRef(moveScope); moveScopeRef.current = moveScope;
-
-  const navigateToFolder = (folderId: string | null, pushToHistory = true) => {
-    if (folderId === currentFolderId) return;
-    if (pushToHistory && typeof window !== 'undefined') {
-      window.history.pushState(
-        { dmsFolderNav: true, departmentId: department.id, folderId },
-        ''
-      );
-    }
-    setCurrentFolderId(folderId);
-  };
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && !window.history.state?.dmsFolderNav) {
-      window.history.replaceState(
-        { dmsFolderNav: true, departmentId: department.id, folderId: null },
-        ''
-      );
-    }
-
-    const handlePopState = (e: PopStateEvent) => {
-      const state = e.state;
-      if (state && state.dmsFolderNav && state.departmentId === department.id) {
-        setCurrentFolderId(state.folderId ?? null);
-      } else if (currentFolderId !== null) {
-        setCurrentFolderId(null);
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [department.id, currentFolderId]);
-
+  // ── UI-only state ──────────────────────────────────────────────────────────
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [searchQuery, setSearchQuery] = useState(searchFilter);
-
-  useEffect(() => {
-    if (searchFilter !== undefined && searchFilter !== searchQuery) {
-      setSearchQuery(searchFilter);
-    }
-  }, [searchFilter]);
-
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    if (onSearchChange) onSearchChange(value);
-  };
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('all');
   const [sortField, setSortField] = useState<'name' | 'updatedAt' | 'size'>('name');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
-
-  // Drag & drop
   const [isDraggingOver, setIsDraggingOver] = useState(false);
-
-  // Dropdown states
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-  // F7: learned reactively from the first UNSCANNED_DOWNLOAD_DISABLED 403
-  // this screen sees — not fetched proactively.
-  const [downloadsDisabled, setDownloadsDisabled] = useState(false);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [isNewFolderModalOpen, setIsNewFolderModalOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
-  const [isCreatingFolder, setIsCreatingFolder] = useState<boolean>(false);
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [renameFolderModal, setRenameFolderModal] = useState<{ id: string; name: string } | null>(null);
   const [renameFolderName, setRenameFolderName] = useState('');
-  const [isRenamingFolder, setIsRenamingFolder] = useState<boolean>(false);
-  const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
-  const [shareItem, setShareItem] = useState<DriveItem | null>(null);
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [isRenamingFolder, setIsRenamingFolder] = useState(false);
+  // Inline rename tên file (giống DriveView — không dùng EditDocumentMetadataModal)
+  const [renamingFileId, setRenamingFileId] = useState<string | null>(null);
+  const [renameFileValue, setRenameFileValue] = useState('');
+  const [renameFileExt, setRenameFileExt] = useState('');
+  const [renameFileError, setRenameFileError] = useState('');
 
-  // DepartmentFilesView has its own bespoke file tables (doesn't go through
-  // DriveView), so it needs its own unscanned-download confirmation dialog
-  // wiring, following the same pattern DriveView uses: own dialog-open
-  // state + a pending-resolve ref, exposed as a `confirmUnscanned` closure
-  // passed into `downloadTenantFileApi` -> `driveApi.downloadFile` instead
-  // of letting it fall back to native `window.confirm`.
-  const [unscannedDialogOpen, setUnscannedDialogOpen] = useState(false);
-  const unscannedResolveRef = useRef<((confirmed: boolean) => void) | null>(null);
-  const confirmUnscanned = (): Promise<boolean> =>
-    new Promise((resolve) => {
-      unscannedResolveRef.current = resolve;
-      setUnscannedDialogOpen(true);
-    });
-  const resolveUnscannedDialog = (confirmed: boolean) => {
-    setUnscannedDialogOpen(false);
-    unscannedResolveRef.current?.(confirmed);
-    unscannedResolveRef.current = null;
+  // Tách tên và extension để user chỉ sửa phần tên, không đổi được extension
+  const openFileRename = (name: string, id: string) => {
+    const i = name.lastIndexOf('.');
+    setRenameFileValue(i > 0 ? name.slice(0, i) : name);
+    setRenameFileExt(i > 0 ? name.slice(i) : '');
+    setRenamingFileId(id);
+    setRenameFileError('');
   };
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const directFileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
-
-  // Close menus when clicking outside
+  // Đóng menu khi click ra ngoài
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -216,181 +143,59 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     return () => window.removeEventListener('click', handleClickOutside);
   }, []);
 
-  // Fetch files strictly for current department
-  const fetchDepartmentFiles = async () => {
+  // ── Local wrappers: thêm UI side-effect (đóng menu) vào data handlers ─────
+
+  const handleDownload = (item: DriveItem) => {
+    setActiveMenuId(null);
+    return baseHandleDownload(item);
+  };
+
+  const handleToggleStar = (id: string) => {
+    baseHandleToggleStar(id);
+    setActiveMenuId(null);
+  };
+
+  const handleDeleteItem = (id: string, name: string, resourceKind: 'file' | 'folder' = 'file') => {
+    setActiveMenuId(null);
+    return baseHandleDeleteItem(id, name, resourceKind);
+  };
+
+  const handleTrashFolder = (folderId: string, folderName: string) =>
+    handleDeleteItem(folderId, folderName, 'folder');
+
+  // ── Folder modal wrappers: giữ modal/input state ở đây, gọi hook API ──────
+
+  const handleCreateFolder = async () => {
+    if (!newFolderName.trim() || isCreatingFolder) return;
     try {
-      setIsLoading(true);
-      setErrorMessage(null);
-
-      // Nav "Tai lieu & Upload" chi la kho rieng cua chinh Truong phong.
-      // Kho chung cua phong thuoc nav "Kho chung" (SharedStoreView) de khong trung lap,
-      // va endpoint nay da scoped theo DriveKind + DriveOwnerId nen khong the ro kho
-      // rieng cua nhan vien khac.
-      const res = await folderApi.getDriveChildren('personal', {
-        folderId: currentFolderId ?? undefined,
-      });
-
-      setItems(mapDriveChildrenToItems(res));
-      setOrdinaryFolders(res.folders);
-      setApiBreadcrumb(mapBreadcrumb(res));
-      setMoveReadOnly(res.isReadOnly ?? false);
+      setIsCreatingFolder(true);
+      await createFolder(newFolderName.trim());
+      setNewFolderName('');
+      setIsNewFolderModalOpen(false);
     } catch (err: any) {
-      console.error('Lỗi khi tải danh sách tài liệu cá nhân:', err);
-      const msg = err?.response?.data?.detail
-        || err?.response?.data?.error
-        || err?.response?.data?.message
-        || err?.message
-        || 'Lỗi khi tải danh sách tài liệu cá nhân.';
-      setErrorMessage(msg);
-      if (onAddToast) onAddToast('error', msg);
-      setItems([]); setOrdinaryFolders([]); setMoveReadOnly(true);
+      const errMsg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || 'Không thể tạo thư mục.';
+      onAddToast?.('error', errMsg);
     } finally {
-      setIsLoading(false);
+      setIsCreatingFolder(false);
     }
   };
 
-  // Fetch trash items (both folders & files) for Department Admin's personal drive
-  const fetchTrashFiles = async (search?: string) => {
+  const handleRenameFolder = async () => {
+    if (!renameFolderModal || !renameFolderName.trim() || isRenamingFolder) return;
     try {
-      setIsLoadingTrash(true);
-      const allTrash = await driveTrashApi.getTrash('Personal', '');
-      const term = search?.trim().toLowerCase();
-      const filtered = term
-        ? allTrash.filter((t) => t.name.toLowerCase().includes(term))
-        : allTrash;
-
-      const mapped: DriveItem[] = filtered.map((t) => {
-        const isFolder = t.kind === 'folder';
-        const detected = detectFileType(t.name);
-        const deletedFormatted = t.deletedAt
-          ? `${new Date(t.deletedAt).toLocaleDateString('vi-VN')} ${new Date(t.deletedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
-          : undefined;
-        return {
-          id: t.id,
-          name: t.name,
-          type: isFolder ? 'folder' : 'file',
-          fileType: isFolder ? 'folder' : detected.type,
-          extension: isFolder ? 'folder' : detected.ext,
-          size: t.sizeBytes,
-          sizeFormatted: formatBytes(t.sizeBytes),
-          updatedAt: deletedFormatted || 'Mới xóa',
-          createdAt: deletedFormatted || '',
-          deletedAt: deletedFormatted,
-          owner: { name: department.adminName || 'Tôi', email: '' },
-          parentId: null,
-          starred: false,
-          trashed: true,
-          sharedWith: [],
-          tags: isFolder ? ['Thư mục'] : [],
-          contentSnippet: isFolder
-            ? 'Thư mục đã chuyển vào thùng rác.'
-            : 'Tệp tin đã chuyển vào thùng rác.',
-          cloudDeletePending: t.cloudDeletePending,
-        } as DriveItem & { cloudDeletePending?: boolean };
-      });
-
-      setTrashItems(mapped);
-      setTrashTotalCount(mapped.length);
-      setTrashTotalSizeBytes(mapped.reduce((sum, item) => sum + (item.size || 0), 0));
-    } catch (err) {
-      console.error('Lỗi khi tải thùng rác cá nhân:', err);
-      if (onAddToast) onAddToast('error', 'Không thể tải danh sách thùng rác cá nhân.');
+      setIsRenamingFolder(true);
+      await renameFolder(renameFolderModal.id, renameFolderName.trim());
+      setRenameFolderModal(null);
+      setRenameFolderName('');
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || 'Không thể đổi tên thư mục.';
+      onAddToast?.('error', errMsg);
     } finally {
-      setIsLoadingTrash(false);
+      setIsRenamingFolder(false);
     }
   };
 
-  // Quản lý tập trung toàn bộ Modals phân hệ Document Submission cho Department Admin
-  const docModals = useDocumentModals({
-    onRefresh: () => fetchDepartmentFiles(),
-    onShowToast: (msg, type) => onAddToast?.(type || 'success', msg),
-  });
-
-  // Sync activeTab when initialTab prop changes
-  useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
-    }
-  }, [initialTab]);
-
-  // Load department files & trash summary on mount or department change
-  useEffect(() => {
-    fetchDepartmentFiles();
-    fetchTrashFiles();
-  }, [department.id, currentFolderId]);
-
-  // Thung rac loc o server nen phai nap lai theo tu khoa.
-  useEffect(() => {
-    if (activeTab === 'trash') fetchTrashFiles(searchQuery);
-  }, [activeTab, searchQuery]);
-
-  // Tab tai lieu loc client-side tren items, nen khong nap lai theo tu khoa:
-  // lam vay la moi ky tu mot request va mot lan nhay spinner.
-  useEffect(() => {
-    if (activeTab !== 'trash') fetchDepartmentFiles();
-  }, [activeTab]);
-
-  const handleSwitchTab = (tab: 'files' | 'trash') => {
-    setActiveTab(tab);
-    if (onTabChange) onTabChange(tab);
-  };
-
-  // Restore file or folder from trash
-  const handleRestoreFile = async (id: string, name?: string, kind: 'folder' | 'file' = 'file') => {
-    try {
-      setIsProcessingAction(true);
-      if (kind === 'folder') {
-        await driveTrashApi.restoreFolder(id);
-      } else {
-        await driveApi.restoreFile(id);
-      }
-      setTrashItems((prev) => prev.filter((item) => item.id !== id));
-      setTrashTotalCount((prev) => Math.max(0, prev - 1));
-      if (onAddToast) {
-        onAddToast('success', `Đã khôi phục "${name || (kind === 'folder' ? 'thư mục' : 'tài liệu')}" thành công!`);
-      }
-      await fetchDepartmentFiles();
-      await fetchTrashFiles(searchQuery);
-      if (onQuotaUpdated) onQuotaUpdated();
-    } catch (error: any) {
-      console.error('Lỗi khi khôi phục tài liệu:', error);
-      if (onAddToast) onAddToast('error', apiErrorMessage(error, 'Khôi phục thất bại.'));
-    } finally {
-      setIsProcessingAction(false);
-    }
-  };
-
-  // Permanently delete file or folder from trash
-  const handlePermanentDelete = async (id: string, name?: string, kind: 'folder' | 'file' = 'file') => {
-    try {
-      setIsProcessingAction(true);
-      if (kind === 'folder') {
-        await driveTrashApi.purgeFolder(id);
-      } else {
-        await driveApi.deletePermanently(id);
-      }
-      setTrashItems((prev) => prev.filter((item) => item.id !== id));
-      setTrashTotalCount((prev) => Math.max(0, prev - 1));
-      setConfirmPermanentItem(null);
-      if (onAddToast) {
-        onAddToast('success', `Đã xóa vĩnh viễn "${name || (kind === 'folder' ? 'thư mục' : 'tài liệu')}" và giải phóng dung lượng!`);
-      }
-      await fetchTrashFiles(searchQuery);
-      if (onQuotaUpdated) onQuotaUpdated();
-    } catch (error: any) {
-      console.error('Lỗi khi xóa vĩnh viễn:', error);
-      if (onAddToast) onAddToast('error', apiErrorMessage(error, 'Không thể xóa vĩnh viễn.'));
-    } finally {
-      setIsProcessingAction(false);
-    }
-  };
-
-  // Breadcrumb do backend tra ve, da xep tu goc toi folder hien tai.
-  // Khong tu suy bang parentId nua: endpoint chi tra con truc tiep nen folder hien tai
-  // va to tien cua no khong nam trong items.
-  const breadcrumbs = apiBreadcrumb;
-
-  // Filtered items
+  // ── Filter & sort (phụ thuộc UI state nên giữ ở view) ────────────────────
   const filteredItems = items.filter((item) => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -403,52 +208,28 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
       const matchKeywords = item.metadata?.keywords ? item.metadata.keywords.toLowerCase().includes(q) : false;
       const matchAbstract = item.metadata?.abstract ? item.metadata.abstract.toLowerCase().includes(q) : false;
       const matchDescription = item.metadata?.description ? item.metadata.description.toLowerCase().includes(q) : false;
-
-      return (
-        matchName ||
-        matchSnippet ||
-        matchTags ||
-        matchTitle ||
-        matchOtherTitle ||
-        matchAuthor ||
-        matchKeywords ||
-        matchAbstract ||
-        matchDescription
-      );
+      return (matchName || matchSnippet || matchTags || matchTitle || matchOtherTitle || matchAuthor || matchKeywords || matchAbstract || matchDescription);
     }
 
     if (item.trashed) return false;
 
-    // Filter by type
     if (selectedTypeFilter !== 'all') {
-      if (selectedTypeFilter === 'folder') {
-        if (item.type !== 'folder') return false;
-      } else if (selectedTypeFilter === 'docs') {
-        if (item.fileType !== 'docx' && item.fileType !== 'code') return false;
-      } else if (selectedTypeFilter === 'sheets') {
-        if (item.fileType !== 'sheet') return false;
-      } else if (selectedTypeFilter === 'pdfs') {
-        if (item.fileType !== 'pdf') return false;
-      } else if (selectedTypeFilter === 'images') {
-        if (item.fileType !== 'image') return false;
-      }
+      if (selectedTypeFilter === 'folder') { if (item.type !== 'folder') return false; }
+      else if (selectedTypeFilter === 'docs') { if (item.fileType !== 'docx' && item.fileType !== 'code') return false; }
+      else if (selectedTypeFilter === 'sheets') { if (item.fileType !== 'sheet') return false; }
+      else if (selectedTypeFilter === 'pdfs') { if (item.fileType !== 'pdf') return false; }
+      else if (selectedTypeFilter === 'images') { if (item.fileType !== 'image') return false; }
     }
 
-    // Match current folder hierarchy
     if (!searchQuery.trim()) {
-      if (currentFolderId) {
-        return item.parentId === currentFolderId;
-      }
+      if (currentFolderId) return item.parentId === currentFolderId;
 
-      // Ở thư mục gốc (currentFolderId === null):
       if (item.type === 'folder') {
-        // Chỉ hiển thị thư mục gốc của phòng ban (parentId === null hoặc parentId không nằm trong danh sách thư mục hiển thị)
         const isChildOfOtherDepartmentFolder = items.some(
           (i) => i.type === 'folder' && i.id !== item.id && i.id === item.parentId
         );
         return !isChildOfOtherDepartmentFolder;
       } else {
-        // Tệp tin: hiển thị nếu không có parentId HOẶC parentId của tệp không nằm trong danh sách thư mục hiển thị (để tránh bị ẩn tệp)
         const isInsideListedFolder = items.some(
           (i) => i.type === 'folder' && i.id === item.parentId
         );
@@ -459,35 +240,25 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     return true;
   });
 
-  // Sort items: folders first, then files
   const sortedItems = [...filteredItems].sort((a, b) => {
-    if (!searchQuery && a.type !== b.type) {
-      return a.type === 'folder' ? -1 : 1;
-    }
-
+    if (!searchQuery && a.type !== b.type) return a.type === 'folder' ? -1 : 1;
     let comparison = 0;
-    if (sortField === 'name') {
-      comparison = a.name.localeCompare(b.name);
-    } else if (sortField === 'size') {
-      comparison = a.size - b.size;
-    } else {
-      comparison = a.updatedAt.localeCompare(b.updatedAt);
-    }
-
+    if (sortField === 'name') comparison = a.name.localeCompare(b.name);
+    else if (sortField === 'size') comparison = a.size - b.size;
+    else comparison = a.updatedAt.localeCompare(b.updatedAt);
     return sortAsc ? comparison : -comparison;
   });
 
   const folders = sortedItems.filter((i) => i.type === 'folder');
   const files = sortedItems.filter((i) => i.type === 'file');
+  const packageFiles = files.filter(isArchivePackage);
+  const plainFiles = files.filter((f) => !isArchivePackage(f));
 
-  // Sort trash items
   const sortedTrashItems = [...trashItems].sort((a, b) => {
     let comparison = 0;
-    if (sortField === 'name') {
-      comparison = a.name.localeCompare(b.name);
-    } else if (sortField === 'size') {
-      comparison = a.size - b.size;
-    } else {
+    if (sortField === 'name') comparison = a.name.localeCompare(b.name);
+    else if (sortField === 'size') comparison = a.size - b.size;
+    else {
       const dateA = a.deletedAt || a.updatedAt || '';
       const dateB = b.deletedAt || b.updatedAt || '';
       comparison = dateA.localeCompare(dateB);
@@ -495,7 +266,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
     return sortAsc ? comparison : -comparison;
   });
 
-  // Google Drive file type icon
+  // ── UI helper: file type icon ──────────────────────────────────────────────
   const getGoogleDriveIcon = (fileType?: FileType, ext?: string) => {
     switch (fileType) {
       case 'folder':
@@ -537,133 +308,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
             <FileText className="w-5 h-5 fill-slate-50 text-slate-500 stroke-[2.2]" />
           </div>
         );
-    }
-  };
-
-  const { handleUploadFiles: batchUploadFiles, conflictModalProps, retentionModalProps } = useDriveBatchUpload({
-    existingItems: items,
-    targetFolderId: currentFolderId && !currentFolderId.startsWith('drive-') ? currentFolderId : null,
-    targetLabel: 'Tài liệu của tôi',
-    drive: 'personal',
-    departmentId: department.id,
-    createFolder: (name, parentId) => driveApi.createFolder(name, parentId, 'personal'),
-    onRefreshAfterSuccess: async () => {
-      await fetchDepartmentFiles();
-      if (onQuotaUpdated) onQuotaUpdated();
-    },
-    onNotify: (type, message) => onAddToast?.(type, message),
-    formatSuccessMessage: (count) => `Đã tải lên ${count} tệp tin vào Tài liệu của tôi thành công.`,
-    onResetInputs: () => {
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      if (directFileInputRef.current) directFileInputRef.current.value = '';
-    },
-  });
-
-  // Upload handler with pre-upload conflict detection and retention confirmation
-  const handleUploadFiles = (fileList: FileList | File[], directories: string[] = []) =>
-    batchUploadFiles(fileList, directories);
-
-  const handleUploadDirectFiles = (fileList: FileList | File[]) =>
-    batchUploadFiles(fileList, []);
-
-  // Create folder handler (Gọi API thực tế lưu DB)
-  const handleCreateFolder = async () => {
-    if (!newFolderName.trim() || isCreatingFolder) return;
-
-    try {
-      setIsCreatingFolder(true);
-
-      // Man hinh nay la kho rieng cua chinh Truong phong, nen moi thu muc tao o day
-      // deu thuoc drive personal. Tao thu muc trong Kho chung thuoc nav "Kho chung".
-      await driveApi.createFolder(newFolderName.trim(), currentFolderId ?? null, 'personal');
-
-      if (onAddToast) {
-        onAddToast('success', `Đã tạo thư mục cá nhân "${newFolderName.trim()}" thành công!`);
-      }
-      setNewFolderName('');
-      setIsNewFolderModalOpen(false);
-      await fetchDepartmentFiles();
-    } catch (err: any) {
-      console.error('Lỗi khi tạo thư mục:', err);
-      const errMsg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || 'Không thể tạo thư mục.';
-      if (onAddToast) {
-        onAddToast('error', errMsg);
-      }
-    } finally {
-      setIsCreatingFolder(false);
-    }
-  };
-
-  const handleRenameFolder = async () => {
-    if (!renameFolderModal || !renameFolderName.trim() || isRenamingFolder) return;
-    try {
-      setIsRenamingFolder(true);
-      await folderApi.renameFolder(renameFolderModal.id, { name: renameFolderName.trim() });
-      if (onAddToast) onAddToast('success', `Đã đổi tên thư mục thành "${renameFolderName.trim()}" thành công!`);
-      setRenameFolderModal(null);
-      setRenameFolderName('');
-      await fetchDepartmentFiles();
-    } catch (err: any) {
-      console.error('Lỗi khi đổi tên thư mục:', err);
-      const errMsg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || 'Không thể đổi tên thư mục.';
-      if (onAddToast) onAddToast('error', errMsg);
-    } finally {
-      setIsRenamingFolder(false);
-    }
-  };
-
-  // Delete file handler (Soft Delete - DELETE /api/files/{id})
-  const handleDeleteItem = async (id: string, name: string, resourceKind: 'file' | 'folder' = 'file') => {
-    if (!window.confirm(`Bạn có chắc chắn muốn chuyển "${name}" vào thùng rác?`)) return;
-    try {
-      if (resourceKind === 'folder') await folderApi.trashFolder(id);
-      else await deleteTenantFileApi(id);
-      setItems((prev) => prev.filter((i) => i.id !== id));
-      setActiveMenuId(null);
-      if (onQuotaUpdated) onQuotaUpdated();
-      if (onAddToast) onAddToast('success', `Đã chuyển "${name}" vào thùng rác.`);
-      await fetchDepartmentFiles();
-      fetchTrashFiles();
-    } catch (err: any) {
-      if (onAddToast) onAddToast('error', apiErrorMessage(err, resourceKind === 'folder' ? 'Không thể xóa thư mục.' : 'Không thể xóa tệp tin.'));
-    }
-  };
-
-  // Trash folder handler (Soft Delete - DELETE /api/folders/{id})
-  const handleTrashFolder = async (folderId: string, folderName: string) => {
-    await handleDeleteItem(folderId, folderName, 'folder');
-  };
-
-  // Toggle star handler
-  const handleToggleStar = (id: string) => {
-    setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, starred: !i.starred } : i))
-    );
-    setActiveMenuId(null);
-  };
-
-  // Download item handler
-  const handleDownload = async (item: DriveItem) => {
-    try {
-      setActiveMenuId(null);
-      if (onAddToast) onAddToast('info', `Đang tải xuống tệp "${item.name}"...`);
-      await downloadTenantFileApi(item.id, item.name, item.archiveKind, confirmUnscanned);
-    } catch (err: any) {
-      if (err?.message === UNSCANNED_DOWNLOAD_DISABLED_MESSAGE) setDownloadsDisabled(true);
-      if (onAddToast) onAddToast('error', err?.message || 'Không thể tải xuống tệp tin.');
-    }
-  };
-
-  // Xác nhận tiếp nhận bàn giao (luồng Personal drive của Trưởng phòng; Kho chung nằm ở SharedStoreView)
-  const handleConfirmHandover = async (folderId: string) => {
-    if (!window.confirm('Toàn bộ thư mục và tệp trong thư mục bàn giao sẽ được chuyển ra My Drive. Thao tác này không thể hoàn tác.')) return;
-    try {
-      await folderApi.confirmHandover(folderId);
-      if (onAddToast) onAddToast('success', 'Đã tiếp nhận bàn giao thành công!');
-      await fetchDepartmentFiles();
-      if (onQuotaUpdated) onQuotaUpdated();
-    } catch (err: any) {
-      if (onAddToast) onAddToast('error', apiErrorMessage(err, 'Xác nhận tiếp nhận bàn giao thất bại.'));
     }
   };
 
@@ -815,8 +459,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                   </button>
                 </div>
 
-                {breadcrumbs.map((crumb, idx) => {
-                  const isLast = idx === breadcrumbs.length - 1;
+                {apiBreadcrumb.map((crumb, idx) => {
+                  const isLast = idx === apiBreadcrumb.length - 1;
                   return (
                     <React.Fragment key={crumb.id}>
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -885,16 +529,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                 <Grid className="w-4 h-4" />
               </button>
             </div>
-
-            {/* Info Button (i) */}
-            <button
-              onClick={() => setIsInfoOpen(!isInfoOpen)}
-              className={`p-2 rounded-full border border-slate-300 transition-colors cursor-pointer ${isInfoOpen ? 'bg-blue-50 text-blue-600 border-blue-400' : 'bg-white text-slate-600 hover:bg-slate-100'
-                }`}
-              title="Thông tin chi tiết"
-            >
-              <Info className="w-4 h-4" />
-            </button>
           </div>
         </div>
 
@@ -1022,7 +656,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                         key={file.id}
                         onClick={() => {
                           if (isFolder) return;
-                          if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                          if (isOpenableArchive(file)) {
                             setArchiveFile(file);
                           } else {
                             void handleDownload(file);
@@ -1037,9 +671,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                             <div className="min-w-0 flex-1">
                               <h4
                                 className="text-xs font-bold text-slate-900 truncate group-hover:text-rose-700 transition-colors"
-                                title={file.metadata?.title || file.name}
+                                title={file.metadata?.title || displayFileName(file)}
                               >
-                                {file.metadata?.title || file.name}
+                                {file.metadata?.title || displayFileName(file)}
                               </h4>
                               {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                 <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
@@ -1128,7 +762,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                             key={file.id}
                             onClick={() => {
                               if (isFolder) return;
-                              if (file.archiveKind === 'folder' || file.archiveKind === 'batch' || (!file.archiveKind && file.name.toLowerCase().endsWith('.zip'))) {
+                              if (isOpenableArchive(file)) {
                                 setArchiveFile(file);
                               } else {
                                 void handleDownload(file);
@@ -1142,9 +776,9 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
                                 <div className="min-w-0">
                                   <span
                                     className="font-semibold text-slate-800 group-hover:text-rose-700 transition-colors block truncate"
-                                    title={file.metadata?.title || file.name}
+                                    title={file.metadata?.title || displayFileName(file)}
                                   >
-                                    {file.metadata?.title || file.name}
+                                    {file.metadata?.title || displayFileName(file)}
                                   </span>
                                   {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
                                     <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
@@ -1217,31 +851,19 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           activeFilter="all" setActiveFilter={() => {}} onUploadFile={(selected, directories) => { void handleUploadFiles(selected, directories); }}
           onOpenNewFolderModal={() => { setNewFolderName(''); setIsNewFolderModalOpen(true); }}
           onOpenItem={item => {
-            if (item.archiveKind === 'folder' || item.archiveKind === 'batch' || (!item.archiveKind && item.name.toLowerCase().endsWith('.zip'))) setArchiveFile(item);
+            if (isOpenableArchive(item)) setArchiveFile(item);
             else void handleDownload(item);
           }}
           onToggleStar={handleToggleStar} onDeleteFile={id => { const item = items.find(row => row.id === id); if (item) void handleDeleteItem(id, item.name); }}
-          onTrashFolder={id => { void folderApi.trashFolder(id).then(() => fetchDepartmentFiles()).catch(error => setErrorMessage(apiErrorMessage(error, 'Không thể xóa thư mục.'))); }}
+          onTrashFolder={id => { const folder = ordinaryFolders.find(row => row.id === id); if (folder) void baseHandleTrashFolder(id, folder.name); }}
           onShareItem={setShareItem} onShareFolder={folder => { const item = items.find(row => row.id === folder.id); if (item) setShareItem(item); }}
           onDownloadItem={handleDownload} driveKind="Personal" driveOwnerId={authUser?.id}
-          onConfirmHandover={async id => { await folderApi.confirmHandover(id); await fetchDepartmentFiles(); onQuotaUpdated?.(); }}
+          onConfirmHandover={handleConfirmHandover}
           onMoveFile={moveReadOnly ? undefined : fileMoveApi.move}
-          onRefreshAfterMove={async () => {
-            const scope = moveScope;
-            const res = await folderApi.getDriveChildren('personal', { folderId: currentFolderId });
-            if (moveScopeRef.current !== scope) throw new Error('Vị trí đang xem đã thay đổi. Hãy tải lại danh sách.');
-            setItems(mapDriveChildrenToItems(res)); setOrdinaryFolders(res.folders);
-            setApiBreadcrumb(mapBreadcrumb(res)); setMoveReadOnly(res.isReadOnly ?? false);
-          }}
+          onRefreshAfterMove={refreshAfterMove}
           onRefreshItems={() => { void fetchDepartmentFiles(); }}
-          onRenameFolder={async (id, name) => {
-            try { await folderApi.renameFolder(id, { name }); await fetchDepartmentFiles(); }
-            catch (error) { setErrorMessage(apiErrorMessage(error, 'Không thể đổi tên thư mục.')); }
-          }}
-          onRenameFile={async (id, name) => {
-            try { await driveApi.renameFile(id, name); await fetchDepartmentFiles(); }
-            catch (error) { setErrorMessage(apiErrorMessage(error, 'Không thể đổi tên tệp.')); }
-          }}
+          onRenameFolder={renameFolder}
+          onRenameFile={renameFile}
           downloadsDisabled={downloadsDisabled} />
       )}
 
@@ -1380,8 +1002,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           </div>
         </div>
       )}
-
-      {/* Modal: Mở / Tải xuống tài liệu (FilePreviewModal) */}
 
       {/* Modal: Chia sẻ tài liệu */}
       {shareItem && (

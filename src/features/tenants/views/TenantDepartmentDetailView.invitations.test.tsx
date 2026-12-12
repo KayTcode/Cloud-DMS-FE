@@ -84,14 +84,14 @@ const mockPage = (items: PendingInvitationDto[]) => ({
   hasNextPage: false,
 });
 
-describe('TenantDepartmentDetailView with PendingInvitationsTable', () => {
+describe('TenantDepartmentDetailView department details', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getDepartmentDetail).mockResolvedValue(mockDeptDetail);
     vi.mocked(invitationsApi.getPending).mockResolvedValue(mockPage([mockInvitation]));
   });
 
-  it('renders pending invitations table for the specific department', async () => {
+  it('renders department details and members without inline pending invitations table', async () => {
     render(
       <TenantDepartmentDetailView
         tenantId="t1"
@@ -100,42 +100,10 @@ describe('TenantDepartmentDetailView with PendingInvitationsTable', () => {
       />
     );
 
-    expect(await screen.findByText('Lời mời đang chờ (Phòng Kỹ thuật)')).toBeInTheDocument();
-    expect(await screen.findByText('ungvien@example.com')).toBeInTheDocument();
-
-    expect(invitationsApi.getPending).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: 't1',
-        departmentId: 'd1',
-      })
-    );
-  });
-
-  it('allows resending an invitation and displays the success toast', async () => {
-    const user = userEvent.setup();
-    vi.mocked(invitationsApi.resend).mockResolvedValue({
-      targetUserId: 'inv-1',
-      email: 'ungvien@example.com',
-      message: 'Đã gửi lại lời mời.',
-      newExpiresAt: '2026-12-25T10:00:00Z',
-    });
-
-    render(
-      <TenantDepartmentDetailView
-        tenantId="t1"
-        departmentId="d1"
-        onBack={vi.fn()}
-      />
-    );
-
-    expect(await screen.findByText('ungvien@example.com')).toBeInTheDocument();
-
-    const resendBtn = await screen.findByRole('button', { name: 'Gửi lại' });
-    await user.click(resendBtn);
-
-    await waitFor(() => {
-      expect(invitationsApi.resend).toHaveBeenCalledWith('inv-1');
-      expect(screen.getByText(/Đã gửi lại lời mời\./)).toBeInTheDocument();
-    });
+    expect(await screen.findByText('Phòng Kỹ thuật')).toBeInTheDocument();
+    expect(screen.getByText('Lead Name')).toBeInTheDocument();
+    expect(screen.getByText('Nhân viên 1')).toBeInTheDocument();
+    expect(screen.queryByText(/Lời mời đang chờ/i)).not.toBeInTheDocument();
+    expect(invitationsApi.getPending).not.toHaveBeenCalled();
   });
 });

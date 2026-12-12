@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { departmentApi } from '../api';
 import {
@@ -36,17 +36,22 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isMutating, setIsMutating] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const loadedDeptIdRef = useRef<string | null>(null);
+
+  const loadDepartmentPayload = useCallback(async (deptId: string) => {
+    const [quotaSummary, empList] = await Promise.all([
+      departmentApi.getQuotaSummary(deptId),
+      departmentApi.getEmployees(deptId, 1, 100).catch(() => ({ items: [] })),
+    ]);
+    setSummary(quotaSummary);
+    setEmployees(empList?.items || []);
+  }, []);
 
   const fetchDepartmentData = useCallback(async (deptId: string) => {
     setIsLoading(true);
     setError(null);
     try {
-      const [quotaSummary, empList] = await Promise.all([
-        departmentApi.getQuotaSummary(deptId),
-        departmentApi.getEmployees(deptId, 1, 100).catch(() => ({ items: [] })),
-      ]);
-      setSummary(quotaSummary);
-      setEmployees(empList?.items || []);
+      await loadDepartmentPayload(deptId);
     } catch (err: any) {
       const msg = err?.response?.data?.detail || err?.response?.data?.message || 'Không thể tải dữ liệu phòng ban';
       setError(msg);
@@ -54,7 +59,7 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [loadDepartmentPayload]);
 
   // Tự động đồng bộ departmentId nếu tài khoản DepartmentAdmin chưa có departmentId trong session
   useEffect(() => {
@@ -79,8 +84,12 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
 
   useEffect(() => {
     if (departmentId) {
-      fetchDepartmentData(departmentId);
+      if (loadedDeptIdRef.current !== departmentId) {
+        loadedDeptIdRef.current = departmentId;
+        void fetchDepartmentData(departmentId);
+      }
     } else {
+      loadedDeptIdRef.current = null;
       setSummary(null);
       setEmployees([]);
     }
@@ -121,10 +130,34 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
     setIsMutating(true);
     try {
       const res = await departmentApi.setupDepartment(payload);
-      // Cập nhật departmentId vào AuthUser session và nạp ngay dữ liệu
+      // Nạp ngay dữ liệu phòng ban mới (retry nhẹ nếu Redis projection vừa được đồng bộ) rồi mới chuyển view
       if (res?.id) {
+        loadedDeptIdRef.current = res.id;
+        setIsLoading(true);
+        setError(null);
+        try {
+          let lastErr: any = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              await loadDepartmentPayload(res.id);
+              lastErr = null;
+              break;
+            } catch (err) {
+              lastErr = err;
+              if (attempt < 2) {
+                await new Promise((resolve) => setTimeout(resolve, 350));
+              }
+            }
+          }
+          if (lastErr) {
+            const msg = lastErr?.response?.data?.detail || lastErr?.response?.data?.message || 'Không thể tải dữ liệu phòng ban';
+            setError(msg);
+            console.error('[DepartmentContext] Lỗi nạp dữ liệu sau khi thiết lập:', lastErr);
+          }
+        } finally {
+          setIsLoading(false);
+        }
         updateUser({ departmentId: res.id });
-        await fetchDepartmentData(res.id);
       }
       return res;
     } finally {

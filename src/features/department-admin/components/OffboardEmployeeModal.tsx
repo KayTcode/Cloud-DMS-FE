@@ -18,7 +18,14 @@ import {
   OffboardEmployeeResultDto,
   EmployeeHandoverScenario,
 } from '../types/departmentAdmin.dto';
-import { formatBytes } from '../utils/quotaUtils';
+import { BYTES_PER_GB, formatBytes } from '../utils/quotaUtils';
+import { QuotaUnitInput } from '@/components/common';
+import {
+  QuotaUnit,
+  unitToBytes,
+  formatQuotaAuto,
+  formatQuotaWithUnit,
+} from '@/utils/quotaUnitUtils';
 import { useAuth } from '@/context/AuthContext';
 
 interface OffboardEmployeeModalProps {
@@ -28,6 +35,7 @@ interface OffboardEmployeeModalProps {
   department: DepartmentInfo;
   departmentMembers: DepartmentMember[];
   custodianUserId: string;
+  availableQuotaBytes?: number;
   onSuccess: (result: OffboardEmployeeResultDto) => void;
 }
 
@@ -38,6 +46,7 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
   department,
   departmentMembers,
   custodianUserId,
+  availableQuotaBytes,
   onSuccess,
 }) => {
   const { user: currentUser } = useAuth();
@@ -47,6 +56,8 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
   const [newEmployeeFirstName, setNewEmployeeFirstName] = useState('');
   const [newEmployeeLastName, setNewEmployeeLastName] = useState('');
   const [newEmployeePhoneNumber, setNewEmployeePhoneNumber] = useState('');
+  const [newEmployeeQuotaValue, setNewEmployeeQuotaValue] = useState<number | null>(null);
+  const [newEmployeeQuotaUnit, setNewEmployeeQuotaUnit] = useState<QuotaUnit>('GB');
   const [handoverReason, setHandoverReason] = useState('Nghỉ việc / Chuyển giao công tác');
 
   const [isLoading, setIsLoading] = useState(false);
@@ -61,6 +72,22 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
   const availablePeers = departmentMembers.filter(
     (m) => m.id !== employee.id && m.status !== 'paused' && m.status !== 'pending'
   );
+
+  const reclaimableEmployeeBytes =
+    employee.quotaBytes !== undefined && employee.usedBytes !== undefined
+      ? Math.max(0, employee.quotaBytes - employee.usedBytes)
+      : Math.max(
+          0,
+          Math.round(((employee.allocatedQuotaGB ?? 0) - (employee.usedSpaceGB ?? 0)) * BYTES_PER_GB)
+        );
+  const effectiveMaxQuotaBytes =
+    availableQuotaBytes !== undefined
+      ? Math.max(0, availableQuotaBytes) + reclaimableEmployeeBytes
+      : undefined;
+  const newEmployeeQuotaBytes =
+    newEmployeeQuotaValue !== null && newEmployeeQuotaValue > 0
+      ? unitToBytes(newEmployeeQuotaValue, newEmployeeQuotaUnit)
+      : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,6 +119,16 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
       }
       if (!newEmployeeFirstName.trim() || !newEmployeeLastName.trim()) {
         setError('Vui lòng nhập đầy đủ Họ và Tên của nhân sự mới.');
+        return;
+      }
+      if (newEmployeeQuotaValue !== null && newEmployeeQuotaValue < 0) {
+        setError('Hạn mức lưu trữ của nhân sự mới không được là số âm.');
+        return;
+      }
+      if (effectiveMaxQuotaBytes !== undefined && newEmployeeQuotaBytes > effectiveMaxQuotaBytes) {
+        setError(
+          `Hạn mức cấp (${formatQuotaWithUnit(newEmployeeQuotaBytes, newEmployeeQuotaUnit)}) vượt quá dung lượng khả dụng của phòng ban sau khi thu hồi (${formatQuotaAuto(effectiveMaxQuotaBytes)}).`
+        );
         return;
       }
     } else if (scenario === 'DEPARTMENT_HEAD_CUSTODY') {
@@ -128,6 +165,10 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
             ? newEmployeePhoneNumber.trim()
             : null,
         handoverReason: handoverReason.trim() || null,
+        newEmployeeStorageQuotaBytes:
+          scenario === 'INVITE_NEW_EMPLOYEE' && newEmployeeQuotaBytes > 0
+            ? newEmployeeQuotaBytes
+            : null,
       };
 
       const fingerprint = JSON.stringify({ departmentId: department.id, payload });
@@ -160,6 +201,8 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
       setNewEmployeeFirstName('');
       setNewEmployeeLastName('');
       setNewEmployeePhoneNumber('');
+      setNewEmployeeQuotaValue(null);
+      setNewEmployeeQuotaUnit('GB');
       onClose();
     }
   };
@@ -238,6 +281,14 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
                   <div>
                     Quota giữ cho dữ liệu bàn giao: <strong>{formatBytes(result.retainedQuotaBytes ?? 0)}</strong>
                   </div>
+                  {(result.allocatedNewEmployeeQuotaBytes ?? 0) > 0 && (
+                    <div>
+                      Quota đã cấp cho nhân sự mới:{' '}
+                      <strong className="text-blue-600">
+                        {formatBytes(result.allocatedNewEmployeeQuotaBytes)}
+                      </strong>
+                    </div>
+                  )}
                   <div>
                     Quota giữ chỗ upload đã giải phóng: <strong>{formatBytes(result.releasedUploadReservationBytes ?? 0)}</strong>
                   </div>
@@ -449,6 +500,28 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
                         className="w-full text-xs px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 text-slate-900"
                       />
                     </div>
+                  </div>
+                  <div className="pt-1">
+                    <QuotaUnitInput
+                      value={newEmployeeQuotaValue}
+                      unit={newEmployeeQuotaUnit}
+                      onChange={(val, u) => {
+                        setNewEmployeeQuotaValue(val);
+                        setNewEmployeeQuotaUnit(u);
+                      }}
+                      onEmpty={(u) => {
+                        setNewEmployeeQuotaValue(null);
+                        setNewEmployeeQuotaUnit(u);
+                      }}
+                      maxBytes={effectiveMaxQuotaBytes}
+                      label="Hạn mức lưu trữ cấp cho nhân sự mới (Tùy chọn)"
+                      placeholder="0 (Có thể cấp sau)"
+                      helperText={
+                        effectiveMaxQuotaBytes !== undefined
+                          ? `Bao gồm quỹ phòng ban còn lại (${formatQuotaAuto(Math.max(0, availableQuotaBytes ?? 0))}) + phần thu hồi từ nhân viên nghỉ việc (${formatQuotaAuto(reclaimableEmployeeBytes)}). Để trống hoặc 0 nếu muốn cấp sau.`
+                          : 'Dung lượng lưu trữ cá nhân phân bổ cho nhân sự mới (để trống hoặc 0 nếu muốn cấp sau).'
+                      }
+                    />
                   </div>
                 </div>
               )}

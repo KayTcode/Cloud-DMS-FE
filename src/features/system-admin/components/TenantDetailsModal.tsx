@@ -25,7 +25,8 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { OffboardTenantAdminModal } from './OffboardTenantAdminModal';
-import { SystemTenant, PlanType } from '../types';
+import { ReplacePendingTenantAdminModal } from './ReplacePendingTenantAdminModal';
+import { SystemTenant, PlanType, ReplacePendingTenantAdminResultDto } from '../types';
 import {
   getTenantUsers,
   getTenantDepartments,
@@ -44,6 +45,8 @@ interface TenantDetailsModalProps {
   onChangePlan: (id: string, newPlan: PlanType) => void;
   onOpenPortal?: (tenant: SystemTenant, targetTab?: string) => void;
   onQuotaUpdated?: (tenantId: string, newQuotaBytes: number) => void | Promise<void>;
+  // v2.1.0 (EARS-33): Mở modal thay thế thay vì hủy khi cancelMode = ReplaceRequired
+  onReplaceAdminRequested?: (tenant: SystemTenant) => void;
 }
 
 const formatBytes = formatQuotaGB;
@@ -55,6 +58,7 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
   onChangePlan,
   onOpenPortal,
   onQuotaUpdated,
+  onReplaceAdminRequested,
 }) => {
   // Tabs State
   const [activeTab, setActiveTab] = useState<'overview' | 'quota'>('overview');
@@ -66,6 +70,8 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
   const [realDepartmentsCount, setRealDepartmentsCount] = useState<number | null>(null);
   const [tenantDepartments, setTenantDepartments] = useState<any[]>([]);
   const [isOffboardModalOpen, setIsOffboardModalOpen] = useState(false);
+  // v2.1.0 (EARS-33): Mở inline Replace modal khi cancelMode = ReplaceRequired
+  const [isReplaceModalOpen, setIsReplaceModalOpen] = useState(false);
   const [isResendingInvitation, setIsResendingInvitation] = useState(false);
   const [isCancellingInvitation, setIsCancellingInvitation] = useState(false);
   const [invitationActionMessage, setInvitationActionMessage] = useState<{
@@ -318,16 +324,36 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
                           <span>Gửi lại lời mời</span>
                         </button>
 
-                        <button
-                          type="button"
-                          disabled={isResendingInvitation || isCancellingInvitation}
-                          onClick={handleCancelInvitation}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-                          title="Hủy lời mời và dọn dẹp tài khoản"
-                        >
-                          <Trash2 className={`w-3.5 h-3.5 ${isCancellingInvitation ? 'animate-spin' : ''}`} />
-                          <span>Hủy lời mời</span>
-                        </button>
+                        {/* v2.1.0 (EARS-33): chỉ hiện 1 nút tùy cancelMode */}
+                        {tenant.adminInvitationCancelMode === 'ReplaceRequired' ? (
+                          <button
+                            type="button"
+                            disabled={isResendingInvitation || isCancellingInvitation}
+                            onClick={() => {
+                              if (onReplaceAdminRequested) {
+                                onReplaceAdminRequested(tenant);
+                              } else {
+                                setIsReplaceModalOpen(true);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-amber-700 bg-white hover:bg-amber-50 border border-amber-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                            title="Thay thế Quản trị viên đang chờ kích hoạt bằng người mới"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                            <span>Thay thế</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isResendingInvitation || isCancellingInvitation}
+                            onClick={handleCancelInvitation}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                            title="Hủy lời mời và xóa sạch tài khoản (Smart Cleanup)"
+                          >
+                            <Trash2 className={`w-3.5 h-3.5 ${isCancellingInvitation ? 'animate-spin' : ''}`} />
+                            <span>Hủy lời mời</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -647,6 +673,19 @@ export const TenantDetailsModal: React.FC<TenantDetailsModalProps> = ({
           />
         );
       })()}
+
+      {/* v2.1.0 (EARS-33): Replace modal inline khi không có callback cha */}
+      {isReplaceModalOpen && (
+        <ReplacePendingTenantAdminModal
+          isOpen={isReplaceModalOpen}
+          onClose={() => setIsReplaceModalOpen(false)}
+          tenant={tenant}
+          onSuccess={(_result: ReplacePendingTenantAdminResultDto) => {
+            setIsReplaceModalOpen(false);
+            setInvitationActionMessage({ type: 'success', text: 'Đã thay thế Quản trị viên đang chờ kích hoạt thành công.' });
+          }}
+        />
+      )}
 
     </div>
   );

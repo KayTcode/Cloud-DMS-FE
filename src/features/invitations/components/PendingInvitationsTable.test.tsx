@@ -104,8 +104,12 @@ describe('PendingInvitationsTable', () => {
     expect(hook.cancel).not.toHaveBeenCalled();
   });
 
-  it('calls onReplaceRequested instead of onCancelRequested for DepartmentAdmin when supplied', async () => {
-    const deptAdminRow = makeInvitation({ roleName: 'DepartmentAdmin', departmentId: 'd1' });
+  it('calls onReplaceRequested instead of onCancelRequested when cancelMode is ReplaceRequired', async () => {
+    const deptAdminRow = makeInvitation({
+      roleName: 'DepartmentAdmin',
+      departmentId: 'd1',
+      cancelMode: 'ReplaceRequired',
+    });
     mockHook({ items: [deptAdminRow] });
     const onCancelRequested = vi.fn();
     const onReplaceRequested = vi.fn();
@@ -116,7 +120,7 @@ describe('PendingInvitationsTable', () => {
         onReplaceRequested={onReplaceRequested}
       />,
     );
-    await user.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: /Hủy/ }));
+    await user.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: /Thay thế/ }));
     expect(onReplaceRequested).toHaveBeenCalledWith(deptAdminRow);
     expect(onCancelRequested).not.toHaveBeenCalled();
   });

@@ -22,7 +22,7 @@ vi.mock('./views', () => ({
       <button onClick={() => onNavigateTab?.('shared')}>Open received shares</button>
     </div>
   ),
-  DepartmentFilesView: () => <div>Personal files</div>,
+  DepartmentDriveContainer: () => <div>Personal files</div>,
   DepartmentLogsView: () => null,
   StaffManagementView: () => null,
   SetupDepartmentView: () => null,

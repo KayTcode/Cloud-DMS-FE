@@ -134,18 +134,20 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
     await waitFor(() => expect(invitationsApi.getPending).toHaveBeenCalledTimes(2));
   });
 
-  it('opens replacement from the legacy cancel button without cancelling the TenantAdmin directly', async () => {
+  it('cancels a new vacant TenantAdmin invitation via Smart Cleanup when clicking Hủy', async () => {
+    vi.mocked(cancelVacantTenantAdminInvitationApi).mockResolvedValue({} as never);
     const user = userEvent.setup();
     const { onRefreshUsers } = renderView();
     expect(await screen.findByText('admin@congty-a.vn')).toBeInTheDocument();
     expect(invitationsApi.getPending).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByTitle('Hủy lời mời'));
+    await user.click(screen.getByLabelText('Hủy lời mời (admin)'));
 
-    expect(await screen.findByText(/Thay thế Quản trị viên đang chờ kích hoạt/i)).toBeInTheDocument();
-    expect(cancelVacantTenantAdminInvitationApi).not.toHaveBeenCalled();
-    expect(invitationsApi.cancel).not.toHaveBeenCalled();
-    expect(onRefreshUsers).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(cancelVacantTenantAdminInvitationApi).toHaveBeenCalledWith('t1');
+      expect(invitationsApi.getPending).toHaveBeenCalledTimes(2);
+      expect(onRefreshUsers).toHaveBeenCalled();
+    });
   });
 
   it('refreshes the legacy list after the new table cancels an employee invitation', async () => {
@@ -167,13 +169,13 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
     expect(addToast).toHaveBeenCalledWith('success', expect.stringContaining('xóa hoàn toàn'));
   });
 
-  it('opens the ReplacePendingTenantAdminModal directly when clicking Hủy lời mời on a pending TenantAdmin', async () => {
+  it('opens the ReplacePendingTenantAdminModal directly when clicking Thay thế on a ReplaceRequired TenantAdmin', async () => {
     vi.mocked(invitationsApi.getPending).mockResolvedValue(
-      page([invitation({ roleName: 'TenantAdmin', email: 'admin@congty-a.vn' })]),
+      page([invitation({ roleName: 'TenantAdmin', email: 'admin@congty-a.vn', cancelMode: 'ReplaceRequired' })]),
     );
     const user = userEvent.setup();
     renderView();
-    await user.click(await screen.findByRole('button', { name: 'Hủy lời mời' }));
+    await user.click(await screen.findByRole('button', { name: 'Thay thế' }));
 
     expect(
       await screen.findByText(/Thay thế Quản trị viên đang chờ kích hoạt/i),
@@ -231,7 +233,7 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
       expect(within(mainTableRow).getByText('Chờ kích hoạt')).toBeInTheDocument();
       expect(within(mainTableRow).queryByText('Đang hoạt động')).not.toBeInTheDocument();
       expect(within(mainTableRow).getByTitle('Gửi lại thư mời kích hoạt qua Email')).toBeInTheDocument();
-      expect(within(mainTableRow).getByTitle('Hủy lời mời')).toBeInTheDocument();
+      expect(within(mainTableRow).getByLabelText('Hủy lời mời (admin)')).toBeInTheDocument();
     });
   });
 });

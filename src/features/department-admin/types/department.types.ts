@@ -6,6 +6,8 @@ export interface DepartmentMember {
   subTeam: string;
   allocatedQuotaGB: number;
   usedSpaceGB: number;
+  quotaBytes?: number;
+  usedBytes?: number;
   fileCount: number;
   lastActive: string;
   status: 'active' | 'warning' | 'paused' | 'pending';
