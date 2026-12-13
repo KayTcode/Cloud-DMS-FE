@@ -3,13 +3,13 @@ import { getTenantStorageQuota, TenantQuotaData } from '@/features/tenants/api';
 import { getStorageProvidersApi, getStorageProviderAvailableQuotaApi } from '../api/systemAdminQueries';
 import { allocateTenantStorageQuotaApi } from '../api/systemAdminCommands';
 import { StorageProviderItem, SystemTenant } from '../types';
-import { formatQuotaAuto, QuotaUnit, UNIT_BYTES, unitToBytes } from '@/utils/quotaUnitUtils';
+import { QuotaUnit, UNIT_BYTES, unitToBytes } from '@/utils/quotaUnitUtils';
+import { formatQuotaGB, providerQuotaMinimum, tenantProviderGrant } from './tenantQuotaPresentation';
 import { minimumTenantQuotaBytes } from './tenantQuotaLimits';
 
 type Availability = { totalCapacityBytes: number; cloudFreeBytes: number; alreadyAllocatedBytes: number; availableToAllocateBytes: number };
-const emptyProvider = '00000000-0000-0000-0000-000000000000';
 const inputFor = (bytes: number) => {
-  const unit: QuotaUnit = bytes >= UNIT_BYTES.TB ? 'TB' : bytes > 0 && bytes < UNIT_BYTES.GB ? 'MB' : 'GB';
+  const unit: QuotaUnit = 'GB';
   return { value: bytes / UNIT_BYTES[unit], unit };
 };
 const message = (e: unknown) => e instanceof Error ? e.message : 'Không thể cập nhật quota.';
@@ -27,6 +27,7 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
   const [quotaSuccessMessage, setQuotaSuccessMessage] = useState<string | null>(null);
   const [isSavingQuota, setIsSavingQuota] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
+  const [providerPoolError, setProviderPoolError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const live = useRef({ tenantId: '', providerId: '', ready: false });
   const mounted = useRef(true), busy = useRef(false), quotaSequence = useRef(0), availabilitySequence = useRef(0);
@@ -40,7 +41,8 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
 
   useEffect(() => {
     const sequence = ++quotaSequence.current;
-    setNeedsReload(false); setEntry(null); setAvailable(null); setSelection({ tenantId, id: '' });
+    const preferredProvider = live.current.tenantId === tenantId ? live.current.providerId : '';
+    setNeedsReload(false); setProviderPoolError(null); setEntry(null); setAvailable(null); setSelection({ tenantId, id: '' });
     setInput({ tenantId, value: null, unit: 'GB' }); setQuotaErrorMessage(null); setQuotaSuccessMessage(null);
     if (!tenantId) return;
     void Promise.allSettled([getTenantStorageQuota(tenantId), getStorageProvidersApi(true)]).then(([q, p]) => {
@@ -49,10 +51,11 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
         setQuotaErrorMessage('Không thể tải quota hiện tại. Vui lòng tải lại dữ liệu.'); return;
       }
       const list = p.status === 'fulfilled' && Array.isArray(p.value) ? p.value : [];
-      const providerId = q.value.storageProviderId || q.value.allocations?.[0]?.storageProviderId || list[0]?.id || '';
+      const providerId = (list.some(p => p.id === preferredProvider) ? preferredProvider : '')
+        || q.value.storageProviderId || q.value.allocations?.[0]?.storageProviderId || list.find(p => p.isActive !== false)?.id || list[0]?.id || '';
       setEntry({ tenantId, quota: q.value, providers: list }); setSelection({ tenantId, id: providerId });
-      setInput({ tenantId, ...inputFor(q.value.storageQuotaBytes) });
-      if (p.status === 'rejected') setQuotaErrorMessage('Không thể tải danh sách kho lưu trữ. Vui lòng tải lại dữ liệu.');
+      setInput({ tenantId, ...inputFor(tenantProviderGrant(q.value, providerId) ?? 0) });
+      if (p.status === 'rejected') setProviderPoolError('Không thể tải danh sách kho lưu trữ.');
     });
     return () => { quotaSequence.current++; };
   }, [tenantId, reload]);
@@ -78,55 +81,86 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
   useEffect(() => { void refreshAvailability(); return () => { availabilitySequence.current++; }; }, [tenantId, selectedProviderId, !!realQuota, refreshAvailability]);
 
   const providerAvailable = available?.tenantId === tenantId && available.providerId === selectedProviderId ? available.data : null;
-  const quotaBytes = realQuota?.storageQuotaBytes ?? 0;
+  const currentProviderQuotaBytes = tenantProviderGrant(realQuota, selectedProviderId);
   const targetQuotaBytes = quotaValue === null ? null : unitToBytes(quotaValue, quotaUnit);
   const validInput = quotaValue !== null && Number.isFinite(quotaValue) && quotaValue >= 0
     && Number.isSafeInteger(targetQuotaBytes) && targetQuotaBytes! >= 0;
-  const deltaBytes = targetQuotaBytes === null ? 0 : targetQuotaBytes - quotaBytes;
+  const deltaBytes = targetQuotaBytes === null || currentProviderQuotaBytes === null ? 0 : targetQuotaBytes - currentProviderQuotaBytes;
+  const projectedTenantQuotaBytes = realQuota ? realQuota.storageQuotaBytes + deltaBytes : null;
   const isChanged = validInput && deltaBytes !== 0;
   const isTenantSuspended = realQuota?.isActive === false || tenant?.status === 'Suspended';
   const providerRemainingBytes = providerAvailable?.availableToAllocateBytes ?? 0;
-  const maxAllowedBytes = Math.min(Number.MAX_SAFE_INTEGER, quotaBytes + providerRemainingBytes);
+  const selectedProvider = providers.find(p => p.id === selectedProviderId);
+  const maxAllowedBytes = currentProviderQuotaBytes === null ? null
+    : Math.min(Number.MAX_SAFE_INTEGER, currentProviderQuotaBytes + (selectedProvider?.isActive === false ? 0 : providerRemainingBytes));
   const isAboveMax = deltaBytes > 0 && !!providerAvailable && deltaBytes > providerRemainingBytes;
-  const minAllowedBytes = minimumTenantQuotaBytes(realQuota);
-  const isBelowMin = deltaBytes < 0 && targetQuotaBytes !== null && targetQuotaBytes < minAllowedBytes;
-  const canSave = !!realQuota && validInput && isChanged && !isSavingQuota && !isTenantSuspended
-    && !isBelowMin
-    && (deltaBytes < 0 || !needsReload && !!selectedProviderId && !!providerAvailable && !availabilityLoading && !isAboveMax);
+  const minAllowedBytes = providerQuotaMinimum(realQuota, selectedProviderId);
+  const tenantMinAllowedBytes = minimumTenantQuotaBytes(realQuota);
+  const isBelowMin = deltaBytes < 0 && targetQuotaBytes !== null && minAllowedBytes !== null && targetQuotaBytes < minAllowedBytes;
+  let validationError: string | null = null;
+  if (!realQuota) validationError = 'Không thể tải quota hiện tại. Vui lòng tải lại dữ liệu.';
+  else if (!selectedProviderId || !selectedProvider) validationError = 'Vui lòng chọn kho lưu trữ cần điều chỉnh quota.';
+  else if (currentProviderQuotaBytes === null) validationError = 'Không thể xác định quota trên kho đã chọn. Vui lòng tải lại dữ liệu.';
+  else if (isTenantSuspended) validationError = 'Tenant đang tạm ngưng. Không thể điều chỉnh quota.';
+  else if (!validInput) validationError = quotaValue === null ? 'Vui lòng nhập hạn mức quota trên kho đã chọn.'
+    : quotaValue < 0 ? 'Hạn mức quota không được âm.' : 'Hạn mức quota không hợp lệ hoặc vượt giới hạn số cho phép.';
+  else if (!Number.isSafeInteger(projectedTenantQuotaBytes) || projectedTenantQuotaBytes! < 0) validationError = 'Tổng quota Tenant sau điều chỉnh vượt giới hạn số cho phép.';
+  else if (deltaBytes > 0 && selectedProvider.isActive === false) validationError = 'Kho lưu trữ đã bị vô hiệu hóa. Không thể cấp thêm quota từ kho này.';
+  else if (deltaBytes > 0 && (needsReload || !providerAvailable || availabilityLoading)) validationError = 'Chưa xác nhận được dung lượng khả dụng của kho đã chọn. Vui lòng tải lại dữ liệu trước khi cấp thêm.';
+  else if (isAboveMax) validationError = `Kho đã chọn chỉ còn ${formatQuotaGB(providerRemainingBytes)} có thể cấp thêm. Hạn mức tối đa trên kho này: ${formatQuotaGB(maxAllowedBytes)}.`;
+  else if (deltaBytes < 0 && minAllowedBytes === null) validationError = 'Không thể tải giới hạn thu hồi của kho đã chọn. Vui lòng tải lại dữ liệu.';
+  else if (isBelowMin) validationError = `Không thể thu hồi quota đã cấp cho phòng ban/cấp dưới hoặc đang dùng. Hạn mức tối thiểu trên kho này: ${formatQuotaGB(minAllowedBytes)}. Không thu hồi từ kho khác.`;
+  const canSave = !validationError && isChanged && !isSavingQuota;
   const setQuotaValueAndUnit = (value: number | null, unit: QuotaUnit) => {
     setInput({ tenantId, value, unit }); setQuotaErrorMessage(null); setQuotaSuccessMessage(null);
   };
-  const handleResetQuota = () => { if (realQuota) { setInput({ tenantId, ...inputFor(quotaBytes) }); setQuotaErrorMessage(null); setQuotaSuccessMessage(null); } };
-  const selectProvider = (id: string) => { setSelection({ tenantId, id }); setQuotaErrorMessage(null); setQuotaSuccessMessage(null); };
+  const handleResetQuota = () => { if (realQuota) { setInput({ tenantId, ...inputFor(currentProviderQuotaBytes ?? 0) }); setQuotaErrorMessage(null); setQuotaSuccessMessage(null); } };
+  const selectProvider = (id: string) => { setSelection({ tenantId, id }); setInput({ tenantId, ...inputFor(tenantProviderGrant(realQuota, id) ?? 0) }); setQuotaErrorMessage(null); setQuotaSuccessMessage(null); };
   const handleSaveQuota = async () => {
     if (busy.current) return;
     if (!canSave || targetQuotaBytes === null) {
-      setQuotaErrorMessage(!validInput ? 'Vui lòng nhập quota hợp lệ, không được để trống.'
-        : isBelowMin ? `Không thể thu hồi quota đã cấp cho phòng ban hoặc đang dùng. Hạn mức tối thiểu: ${formatQuotaAuto(minAllowedBytes)}. Hãy giảm hạn mức phòng ban trước.`
-        : 'Dữ liệu quota chưa sẵn sàng hoặc vượt dung lượng khả dụng.'); return;
+      setQuotaErrorMessage(validationError ?? 'Hạn mức trên kho đã chọn chưa thay đổi.'); return;
     }
+    if (currentProviderQuotaBytes === null || !realQuota) return;
     const id = tenantId, target = targetQuotaBytes, generation = quotaSequence.current;
-    const providerId = selectedProviderId || realQuota?.storageProviderId || emptyProvider;
+    const providerId = selectedProviderId, expectedQuotaBytes = currentProviderQuotaBytes;
+    const providerName = selectedProvider?.name ?? 'kho đã chọn';
     const currentTenant = () => mounted.current && live.current.tenantId === id && quotaSequence.current === generation;
     busy.current = true; setIsSavingQuota(true); setQuotaErrorMessage(null); setQuotaSuccessMessage(null);
     try {
-      const written = await allocateTenantStorageQuotaApi(id, { storageProviderId: providerId, quotaBytes: target });
+      const written = await allocateTenantStorageQuotaApi(id, { storageProviderId: providerId, quotaBytes: target, expectedQuotaBytes });
       let refreshed: TenantQuotaData | null = null, refreshFailed = false;
       try { refreshed = await getTenantStorageQuota(id); if (!validQuota(refreshed)) refreshFailed = true; }
       catch { refreshFailed = true; }
-      const confirmed = validQuota(refreshed) ? refreshed : validQuota(written) ? written : null;
+      // Legacy mutation DTOs do not contain GET usage/floor fields. Keep known usage rather
+      // than replacing it with their default zeros when the explicit GET refresh fails.
+      const confirmed = validQuota(refreshed) ? refreshed : validQuota(written) ? {
+        ...realQuota, storageQuotaBytes: written.storageQuotaBytes, allocations: written.allocations,
+        providerLimits: written.providerLimits?.length ? written.providerLimits : null,
+      } : null;
       if (currentTenant()) {
         if (confirmed) {
           setEntry(previous => previous?.tenantId === id ? { ...previous, quota: confirmed } : previous);
-          setInput({ tenantId: id, ...inputFor(confirmed.storageQuotaBytes) });
+          setInput({ tenantId: id, ...inputFor(tenantProviderGrant(confirmed, live.current.providerId) ?? 0) });
         } else setEntry(null);
       }
-      // Refresh the CURRENT tenant/provider, even if the user switched while this write was pending.
-      const availabilityRefreshed = mounted.current ? await refreshAvailability() : false;
-      try { await onUpdated?.(id, confirmed?.storageQuotaBytes ?? target); } catch { refreshFailed = true; }
+      // Refresh the pool after changing one provider so allocations and availability stay consistent.
+      // Fetch for the CURRENT tenant/provider even if selection changed while the write was pending.
+      const poolContext = { ...live.current }, poolGeneration = quotaSequence.current;
+      const [availabilityResult, poolResult] = await Promise.allSettled([
+        mounted.current ? refreshAvailability() : Promise.resolve(false), getStorageProvidersApi(true),
+      ]);
+      const availabilityRefreshed = availabilityResult.status === 'fulfilled' && availabilityResult.value;
+      const poolValid = poolResult.status === 'fulfilled' && Array.isArray(poolResult.value);
+      if (mounted.current && live.current.tenantId === poolContext.tenantId && quotaSequence.current === poolGeneration) {
+        setEntry(previous => previous?.tenantId === poolContext.tenantId ? { ...previous, providers: poolValid ? poolResult.value : [] } : previous);
+        setProviderPoolError(poolValid ? null : 'Không thể làm mới danh sách kho lưu trữ.');
+      }
+      if (!poolValid) refreshFailed = true;
+      try { await onUpdated?.(id, confirmed?.storageQuotaBytes ?? projectedTenantQuotaBytes!); } catch { refreshFailed = true; }
       if (currentTenant()) {
         setNeedsReload(refreshFailed || !availabilityRefreshed);
-        setQuotaSuccessMessage('Đã cập nhật hạn mức Quota thành công: ' + formatQuotaAuto(confirmed?.storageQuotaBytes ?? target) + '!');
+        setQuotaSuccessMessage(`Đã cập nhật quota Tenant trên ${providerName}: ${formatQuotaGB(target)}.`);
         if (refreshFailed || !availabilityRefreshed) setQuotaErrorMessage('Quota đã được lưu nhưng chưa thể làm mới đầy đủ dữ liệu. Vui lòng tải lại dữ liệu trước khi cấp thêm.');
       }
     } catch (e) { if (currentTenant()) setQuotaErrorMessage(message(e)); }
@@ -134,8 +168,8 @@ export function useTenantQuotaEditor(tenant: SystemTenant | null, onUpdated?: (i
   };
   return { realQuota, providers, selectedProviderId, selectProvider, quotaValue, quotaUnit, setQuotaValueAndUnit,
     quotaErrorMessage, quotaSuccessMessage, isSavingQuota, isTenantSuspended, providerAvailable, availabilityError,
-    availabilityLoading, quotaLoading: !!tenantId && !realQuota, validInput, targetQuotaBytes, deltaBytes,
-    isChanged, isAboveMax, isBelowMin, minAllowedBytes, canSave, maxAllowedBytes, providerRemainingBytes,
+    availabilityLoading, providerPoolError, quotaLoading: !!tenantId && !realQuota, validInput, targetQuotaBytes, deltaBytes,
+    isChanged, isAboveMax, isBelowMin, minAllowedBytes, tenantMinAllowedBytes, currentProviderQuotaBytes, validationError, canSave, maxAllowedBytes, providerRemainingBytes,
     handleResetQuota, handleSaveQuota, refreshAvailability,
     clearQuotaSuccessMessage: () => setQuotaSuccessMessage(null), clearQuotaErrorMessage: () => setQuotaErrorMessage(null), retry: () => setReload(v => v + 1) };
 }

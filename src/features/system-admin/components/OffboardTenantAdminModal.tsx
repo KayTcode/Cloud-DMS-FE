@@ -183,7 +183,7 @@ export const OffboardTenantAdminModal: React.FC<OffboardTenantAdminModalProps> =
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5 font-mono">
-                {tenant.tenantCode ? `Mã: ${tenant.tenantCode} · ` : ''}ID: {tenant.id}
+                {tenant.tenantCode ? `Mã: ${tenant.tenantCode}` : ''}
               </p>
             </div>
           </div>

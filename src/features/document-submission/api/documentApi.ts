@@ -1,4 +1,5 @@
 import apiClient from '@/api/axiosClient';
+import { resourceReference, fileResourcePath } from '@/features/drive/types/resourceReference';
 import {
   DocumentDetailsDto,
   DocumentSubmissionResultDto,
@@ -160,7 +161,8 @@ export const documentApi = {
       issueDay: day,
       releaseDay: day,
     };
-    const res: any = await apiClient.put(`/documents/${fileId}/metadata`, requestBody);
+    const ref = resourceReference(fileId);
+    const res: any = await apiClient.put(ref.kind === 'archiveEntry' ? `${fileResourcePath(fileId)}/metadata` : `/documents/${fileId}/metadata`, requestBody);
     return res?.value ?? res?.data ?? res;
   },
 
@@ -189,7 +191,8 @@ export const documentApi = {
    * Lấy chi tiết tài liệu kèm siêu dữ liệu và trạng thái vòng đời
    */
   getDocumentDetails: async (fileId: string): Promise<DocumentDetailsDto> => {
-    const res: any = await apiClient.get(`/documents/${fileId}`);
+    const ref = resourceReference(fileId);
+    const res: any = await apiClient.get(ref.kind === 'archiveEntry' ? fileResourcePath(fileId) : `/documents/${fileId}`);
     const raw = res?.value ?? res?.data ?? res;
     if (!raw) return raw;
 
@@ -232,6 +235,8 @@ export const documentApi = {
       daysRemaining: raw.daysRemaining !== undefined && raw.daysRemaining !== null ? raw.daysRemaining : computedDaysRemaining,
       metadata: metadata,
       ...raw,
+      ...(ref.kind === 'archiveEntry' ? { fileId, archiveKind: 'file', archiveRevision: raw.revision,
+        archiveCapabilities: raw.capabilities, resourceRef: ref, ownerId: raw.ownerId, ownerName: raw.ownerName, storageProviderName: null } : {}),
     };
   },
 };

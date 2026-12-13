@@ -6,6 +6,9 @@ import { BreadcrumbItem, FolderDto } from '../types/folder.types';
 import { DriveView } from '../views/DriveView';
 import { FolderBreadcrumb } from './FolderBreadcrumb';
 import { useArchiveUpload } from './useArchiveUpload';
+import { archiveEntryKey } from '../types/resourceReference';
+import { DocumentContextMenu, DocumentModalsContainer, useDocumentModals } from '@/features/document-submission';
+import { ShareModal, ShareTarget } from './ShareModal';
 
 interface ArchiveBrowserProps {
   file: DriveItem;
@@ -18,10 +21,11 @@ interface ArchiveBrowserProps {
 }
 
 // Collapse only a proven duplicate selected root, never a sole arbitrary subfolder.
-export function archiveRootPath(file: Pick<DriveItem, 'name' | 'archiveKind'>, members: ArchiveMember[]): string {
+export function archiveRootPath(file: Pick<DriveItem, 'name' | 'archiveKind'> & { id?: string }, members: ArchiveMember[]): string {
   const roots = members.filter(m => m.parentPath === '');
   return file.archiveKind === 'folder' && roots.length === 1 && roots[0].isDirectory
-    && (roots[0].name === file.name || roots[0].name === file.name.replace(/\.zip$/i, '')) ? roots[0].path : '';
+    && (roots[0].name === file.name || roots[0].name === file.name.replace(/\.zip$/i, '')
+      || Boolean(file.id && roots[0].logicalNodeId && roots[0].packageFileId === file.id)) ? roots[0].path : '';
 }
 
 const noop = () => {};
@@ -35,6 +39,10 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
   const [refresh, setRefresh] = useState(0);
   const [actionError, setActionError] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState<ShareTarget | null>(null);
+  const renamePending = useRef<{ fingerprint: string; key: string } | null>(null);
+  const renaming = useRef(false);
+  const docModals = useDocumentModals({ onRefresh: () => setRefresh(n => n + 1) });
   const uploads = useArchiveUpload(file.id, path, refresh, () => { setRefresh(n => n + 1); onPackageUpdated?.(); });
   useEffect(() => {
     let active = true;
@@ -72,13 +80,15 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
   };
   const visible = children.get(path) ?? [];
   const folders: FolderDto[] = visible.filter(m => m.isDirectory).map(m => ({
-    id: m.path, name: m.name, parentFolderId: path || null, createdAt: '', driveKind: 'Personal', driveOwnerId: '',
+    id: m.path, name: m.name, parentFolderId: path || null, createdAt: m.createdAt ?? '', driveKind: 'Personal', driveOwnerId: '',
   }));
   const files: DriveItem[] = visible.filter(m => !m.isDirectory).map(m => {
     const detected = detectFileType(m.name);
-    return { id: `archive-member:${m.id}`, name: m.name, type: 'file', archiveKind: 'file', fileType: detected.type,
+    return { id: m.logicalNodeId ? archiveEntryKey(m.logicalNodeId) : `archive-member:${m.id}`, name: m.name, type: 'file', archiveKind: 'file', fileType: detected.type,
       extension: detected.ext, size: m.sizeBytes, sizeFormatted: formatBytes(m.sizeBytes), parentId: path || null,
-      createdAt: '', updatedAt: '', owner: file.owner, starred: false, trashed: false, tags: [], sharedWith: [] };
+      createdAt: m.createdAt ?? '', updatedAt: m.updatedAt || m.createdAt ? new Date(m.updatedAt ?? m.createdAt!).toLocaleDateString('vi-VN') : '',
+      metadata: m.metadata, resourceRef: m.logicalNodeId ? { kind: 'archiveEntry', id: m.logicalNodeId, packageId: file.id } : undefined,
+      owner: file.owner, starred: false, trashed: false, tags: [], sharedWith: [] };
   });
   const relative = base && path.startsWith(base + '/') ? path.slice(base.length + 1) : path === base ? '' : path;
   const parts = relative ? relative.split('/') : [];
@@ -92,13 +102,37 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
     else { onClose(); onNavigateParent?.(id?.startsWith('parent:') ? id.slice('parent:'.length) : null); }
   }} />;
   const downloadMember = async (item: DriveItem) => {
-    const member = visible.find(m => !m.isDirectory && `archive-member:${m.id}` === item.id);
+    const member = visible.find(m => !m.isDirectory && (m.logicalNodeId ? archiveEntryKey(m.logicalNodeId) : `archive-member:${m.id}`) === item.id);
     if (!member || downloading) return;
     setDownloading(true); setActionError('');
-    try { await driveApi.downloadArchiveMember(file.id, member.id, member.name); }
+    try {
+      if (member.logicalNodeId) await driveApi.downloadFile(archiveEntryKey(member.logicalNodeId), member.name, 'file');
+      else await driveApi.downloadArchiveMember(file.id, member.id, member.name);
+    }
     catch (error) { setActionError(error instanceof Error ? error.message : 'Không thể tải tệp.'); }
     finally { setDownloading(false); }
   };
+  const renameMember = async (member: ArchiveMember | undefined, name: string) => {
+    if (!member?.logicalNodeId || !member.capabilities?.canRename || uploads.busy || renaming.current) return;
+    renaming.current = true; setActionError('');
+    const fingerprint = JSON.stringify([member.logicalNodeId, name, member.revision, member.documentVersion]);
+    if (renamePending.current?.fingerprint !== fingerprint) renamePending.current = { fingerprint, key: crypto.randomUUID() };
+    try {
+      const job = await driveApi.renameArchiveEntry(archiveEntryKey(member.logicalNodeId), name, member.revision!, member.documentVersion!, renamePending.current.key);
+      uploads.trackOperation(job, 'Đã đổi tên thành công.');
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Không thể đổi tên.'); }
+    finally { renaming.current = false; }
+  };
+  const menu = (member: ArchiveMember | undefined, startRename: () => void) => {
+    if (!member?.logicalNodeId || !member.capabilities) return undefined;
+    const key = archiveEntryKey(member.logicalNodeId);
+    return <DocumentContextMenu file={{ id: key, name: member.name }} docModals={docModals}
+      capabilities={{ canRename: member.capabilities.canRename && !uploads.busy, canEditMetadata: member.capabilities.canEditMetadata,
+        canExtendRetention: false, canViewHistory: false }}
+      onRename={startRename} onShare={member.capabilities.canShare ? () => setSharing({ id: key, name: member.name, type: 'file' }) : undefined}
+      onDownload={!member.isDirectory ? () => { void downloadMember(files.find(f => f.id === key)!); } : undefined} />;
+  };
+  const hasLogicalEntries = members.some(m => m.logicalNodeId);
   return <section aria-label={`Nội dung thư mục ${file.name}`} className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <button type="button" onClick={onClose} className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600">
@@ -123,6 +157,10 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
       : current.error ? <div className="space-y-4">{breadcrumb}<p role="alert" className="text-sm text-rose-600">{current.error}</p></div> : null}
     <div hidden={!current || current.loading || Boolean(current.error)}>
       <DriveView key={file.id} virtualContents navigationHeader={breadcrumb} items={files} folders={folders}
+        renderFileActions={hasLogicalEntries ? (item, rename) => menu(visible.find(m => m.logicalNodeId && archiveEntryKey(m.logicalNodeId) === item.id), rename) : undefined}
+        renderFolderActions={hasLogicalEntries ? (folder, rename) => menu(visible.find(m => m.path === folder.id && m.isDirectory), rename) : undefined}
+        onRenameFile={(id, name) => renameMember(visible.find(m => m.logicalNodeId && archiveEntryKey(m.logicalNodeId) === id), name)}
+        onRenameFolder={(id, name) => renameMember(visible.find(m => m.path === id && m.isDirectory), name)}
         virtualUploadActions={uploads.actions} onUploadFile={current?.loading || current?.error ? undefined : uploads.onUploadFile}
         currentUser={{ id: '', fullName: '', email: '' }} currentFolderId={path || null}
         setCurrentFolderId={navigate} onNavigateFolder={navigate} searchQuery={search} onSearchChange={setSearch}
@@ -130,6 +168,8 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
         onToggleStar={noop} onDeleteFile={noop} onShareItem={noop} onDownloadItem={downloadMember}
         downloadsDisabled={downloading} downloadsDisabledReason="Đang tải tệp, vui lòng đợi." />
     </div>
+    {hasLogicalEntries && <DocumentModalsContainer {...docModals.containerProps} />}
+    {sharing && <ShareModal item={sharing} onClose={() => setSharing(null)} onShareSuccess={noop} onChanged={() => setRefresh(n => n + 1)} />}
   </section>;
 };
 

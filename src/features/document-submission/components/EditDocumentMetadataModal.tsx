@@ -178,6 +178,8 @@ export const EditDocumentMetadataModal: React.FC<EditDocumentMetadataModalProps>
 
     try {
       await documentApi.updateMetadata({
+        revision: currentDetails?.archiveRevision,
+        otherTitle: currentDetails?.metadata?.otherTitle,
         fileId: targetFileId,
         title: title.trim(),
         releaseYear,

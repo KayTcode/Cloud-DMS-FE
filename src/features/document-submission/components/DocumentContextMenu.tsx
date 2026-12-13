@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 export interface DocumentContextMenuProps {
+  capabilities?: { canRename?: boolean; canEditMetadata?: boolean; canExtendRetention?: boolean; canViewHistory?: boolean };
   file: {
     id: string;
     name: string;
@@ -38,6 +39,7 @@ export interface DocumentContextMenuProps {
 }
 
 export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
+  capabilities,
   file,
   docModals,
   onDownload,
@@ -248,7 +250,7 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
             )}
 
             {/* 3. Đổi tên (Kèm phím tắt gợi ý Ctrl+Alt+E) */}
-            <button
+            {capabilities?.canRename !== false && <button
               type="button"
               onClick={() => handleAction(onRename || (() => docModals.openEdit(file.id)))}
               className="w-full px-3.5 py-2 text-left hover:bg-slate-100/80 flex items-center justify-between transition-colors cursor-pointer"
@@ -258,7 +260,7 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
                 <span>Đổi tên</span>
               </div>
               <span className="text-[11px] text-slate-400 font-normal">Ctrl+Alt+E</span>
-            </button>
+            </button>}
 
             <div className="h-px bg-slate-100 my-1" />
 
@@ -275,7 +277,7 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
             )}
 
             {/* 6. Lịch sử phiên bản */}
-            {docModals.openVersionHistory && (
+            {capabilities?.canViewHistory !== false && docModals.openVersionHistory && (
               <button
                 type="button"
                 onClick={() => handleAction(() => docModals.openVersionHistory!(file.id, file.name))}
@@ -360,25 +362,25 @@ export const DocumentContextMenu: React.FC<DocumentContextMenuProps> = ({
               <span>Xem chi tiết tệp</span>
             </button>
 
-            <button
+            {capabilities?.canEditMetadata !== false && <button
               type="button"
               onClick={() => handleAction(() => docModals.openEdit(file.id))}
               className="w-full px-3.5 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 text-slate-700 transition-colors cursor-pointer"
             >
               <Pencil className="w-4 h-4 text-slate-500 shrink-0" />
               <span>Chỉnh sửa thông tin tệp</span>
-            </button>
+            </button>}
 
-            <button
+            {capabilities?.canExtendRetention !== false && <button
               type="button"
               onClick={() => handleAction(() => docModals.openExtend(file.id))}
               className="w-full px-3.5 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 text-slate-700 transition-colors cursor-pointer"
             >
               <Clock className="w-4 h-4 text-amber-500 shrink-0" />
               <span>Thời hạn lưu trữ & Gia hạn</span>
-            </button>
+            </button>}
 
-            {docModals.openVersionHistory && (
+            {capabilities?.canViewHistory !== false && docModals.openVersionHistory && (
               <button
                 type="button"
                 onClick={() => handleAction(() => docModals.openVersionHistory!(file.id, file.name))}

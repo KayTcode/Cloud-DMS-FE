@@ -95,17 +95,8 @@ describe('DepartmentFilesView handover folder actions', () => {
       />
     );
 
-    const folderTitle = await screen.findByText('[Bàn giao] Nguyen Van A');
-    const card = folderTitle.closest('div[class*="rounded"]') ?? folderTitle.parentElement?.parentElement;
-    expect(card).not.toBeNull();
-
-    const buttons = Array.from(card!.querySelectorAll('button')).filter(
-      (btn) => !btn.textContent?.includes('Xác nhận tiếp nhận')
-    );
-    expect(buttons.length).toBeGreaterThan(0);
-    fireEvent.click(buttons[buttons.length - 1]);
-
-    const deleteMenuItem = await screen.findByText('Xóa thư mục');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tùy chọn thư mục [Bàn giao] Nguyen Van A' }));
+    const deleteMenuItem = await screen.findByText('Xoá vào thùng rác');
     fireEvent.click(deleteMenuItem);
 
     await waitFor(() => {
@@ -132,6 +123,7 @@ describe('DepartmentFilesView handover folder actions', () => {
     expect(await screen.findByText('Chờ xác nhận')).toBeInTheDocument();
     const confirmBtn = screen.getByText('Xác nhận tiếp nhận');
     fireEvent.click(confirmBtn);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xác nhận tiếp nhận' })[0]);
 
     await waitFor(() => {
       expect(confirmSpy).toHaveBeenCalledWith('handover-folder-1');

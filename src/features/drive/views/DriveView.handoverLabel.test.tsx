@@ -101,7 +101,7 @@ describe('DriveView — nhãn nhận biết thư mục bàn giao (EARS-26/28)', 
 
       fireEvent.click(screen.getByTitle('Tùy chọn'));
       expect(screen.getByText('Đổi tên')).toBeInTheDocument();
-      expect(screen.getByText('Di chuyển')).toBeInTheDocument();
+      expect(screen.queryByText('Di chuyển')).not.toBeInTheDocument(); // No move callback/capability was supplied.
       const trashButton = screen.getByText('Xoá vào thùng rác');
       fireEvent.click(trashButton);
 

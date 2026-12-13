@@ -9,6 +9,7 @@ export interface DriveCurrentUser {
 export type FileType = 'pdf' | 'docx' | 'sheet' | 'slide' | 'image' | 'archive' | 'folder' | 'code' | 'other';
 
 export interface DriveItem {
+  resourceRef?: import('./resourceReference').ResourceReference;
   archiveKind?: 'file' | 'folder' | 'batch' | null;
   originalSizeBytes?: number | null;
   id: string;
@@ -57,6 +58,7 @@ export interface TrashFileListResponse {
 }
 
 export interface SharedFileItem {
+  resourceRef?: import('./resourceReference').ResourceReference;
   archiveKind?: 'file' | 'folder' | 'batch' | null;
   originalSizeBytes?: number | null;
   id: string;
@@ -106,6 +108,7 @@ export interface SharedByMeRecipient {
 }
 
 export interface SharedByMeFileItem {
+  resourceRef?: import('./resourceReference').ResourceReference;
   archiveKind?: 'file' | 'folder' | 'batch' | null;
   originalSizeBytes?: number | null;
   id: string;

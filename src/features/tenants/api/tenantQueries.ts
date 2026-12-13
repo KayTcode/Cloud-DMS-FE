@@ -32,6 +32,13 @@ export interface TenantQuotaAllocationItem {
   createdAt?: string;
 }
 
+export interface TenantProviderQuotaLimit {
+  storageProviderId: string;
+  grantedBytes: number;
+  minimumQuotaBytes: number;
+  reducibleBytes: number;
+}
+
 export interface TenantQuotaData {
   tenantId: string;
   tenantName: string;
@@ -42,12 +49,14 @@ export interface TenantQuotaData {
   storageQuotaBytes: number;
   storageUsedBytes: number; // Số lượng quota tenant còn lại sau khi cấp cho các phòng ban
   allocatedToDepartmentsBytes?: number; // Tổng Quota đã cấp cho các phòng ban
+  departmentsStorageUsedBytes?: number | null;
   minimumQuotaBytes?: number | null;
   unallocatedBytes?: number; // Quota còn lại chưa phân bổ cho phòng ban
   actualStorageUsedBytes?: number; // Dung lượng dữ liệu file thực tế
   availableBytes: number;
   usagePercentage: number;
   allocations?: TenantQuotaAllocationItem[];
+  providerLimits?: TenantProviderQuotaLimit[] | null;
 }
 
 /**
@@ -71,11 +80,17 @@ export async function getTenantStorageQuota(tenantId: string): Promise<TenantQuo
         tenantId: data.tenantId,
         tenantName: data.tenantName,
         tenantCode: data.tenantCode,
+        isActive: typeof data.isActive === 'boolean' ? data.isActive : undefined,
         storageProviderId: data.storageProviderId,
         storageProviderName: data.storageProviderName,
         storageQuotaBytes: qBytes,
         storageUsedBytes: uBytes,
         allocatedToDepartmentsBytes: allocDeptsBytes,
+        departmentsStorageUsedBytes: data.departmentsStorageUsedBytes == null ? null : Number(data.departmentsStorageUsedBytes),
+        providerLimits: Array.isArray(data.providerLimits) ? data.providerLimits.map((limit: any) => ({
+          storageProviderId: limit.storageProviderId, grantedBytes: Number(limit.grantedBytes),
+          minimumQuotaBytes: Number(limit.minimumQuotaBytes), reducibleBytes: Number(limit.reducibleBytes),
+        })) : null,
         minimumQuotaBytes: data.minimumQuotaBytes == null ? null : Number(data.minimumQuotaBytes),
         unallocatedBytes: unallocBytes,
         actualStorageUsedBytes: actualUsed,

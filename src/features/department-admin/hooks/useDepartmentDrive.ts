@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import type { FolderDto } from '@/features/drive/types/folder.types';
 import { DepartmentInfo } from '../types';
 import { DriveItem } from '@/features/drive/types';
 import {
@@ -33,6 +35,9 @@ export function useDepartmentDrive({
   searchFilter = '',
   onSearchChange,
 }: UseDepartmentDriveOptions) {
+  const { user: authUser } = useAuth();
+  const [ordinaryFolders, setOrdinaryFolders] = useState<FolderDto[]>([]);
+  const [moveReadOnly, setMoveReadOnly] = useState(true);
   const [activeTab, setActiveTab] = useState<'files' | 'trash'>(initialTab);
   const [items, setItems] = useState<DriveItem[]>([]);
   const [apiBreadcrumb, setApiBreadcrumb] = useState<BreadcrumbCrumb[]>([]);
@@ -47,6 +52,8 @@ export function useDepartmentDrive({
   const [isProcessingAction, setIsProcessingAction] = useState(false);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const moveScope = `${authUser?.id}:${department.id}:${currentFolderId}`;
+  const moveScopeRef = useRef(moveScope); moveScopeRef.current = moveScope;
   const [archiveFile, setArchiveFile] = useState<DriveItem | null>(null);
   const [shareItem, setShareItem] = useState<DriveItem | null>(null);
   const [downloadsDisabled, setDownloadsDisabled] = useState(false);
@@ -126,6 +133,8 @@ export function useDepartmentDrive({
       const res = await folderApi.getDriveChildren('personal', {
         folderId: currentFolderId ?? undefined,
       });
+      if (moveScopeRef.current !== moveScope) return;
+      setOrdinaryFolders(res.folders); setMoveReadOnly(res.isReadOnly ?? false);
       setItems(mapDriveChildrenToItems(res));
       setApiBreadcrumb(mapBreadcrumb(res));
     } catch (err: any) {
@@ -135,13 +144,23 @@ export function useDepartmentDrive({
         err?.response?.data?.message ||
         err?.message ||
         'Lỗi khi tải danh sách tài liệu cá nhân.';
+      if (moveScopeRef.current !== moveScope) return;
       setErrorMessage(msg);
       onAddToast?.('error', msg);
-      setItems([]);
+      setItems([]); setOrdinaryFolders([]); setMoveReadOnly(true);
     } finally {
-      setIsLoading(false);
+      if (moveScopeRef.current === moveScope) setIsLoading(false);
     }
-  }, [currentFolderId, onAddToast]);
+  }, [currentFolderId, onAddToast, moveScope]);
+
+  // A move refresh must reject failures; it cannot turn an unknown result into an empty success.
+  const refreshAfterMove = useCallback(async () => {
+    const scope = moveScope;
+    const res = await folderApi.getDriveChildren('personal', { folderId: currentFolderId });
+    if (moveScopeRef.current !== scope) throw new Error('Vị trí đang xem đã thay đổi. Hãy tải lại danh sách.');
+    setItems(mapDriveChildrenToItems(res)); setOrdinaryFolders(res.folders);
+    setApiBreadcrumb(mapBreadcrumb(res)); setMoveReadOnly(res.isReadOnly ?? false);
+  }, [currentFolderId, moveScope]);
 
   const fetchTrashFiles = useCallback(async (search?: string) => {
     try {
@@ -345,7 +364,7 @@ export function useDepartmentDrive({
   };
 
   const handleConfirmHandover = async (folderId: string) => {
-    if (!window.confirm('Toàn bộ thư mục và tệp trong thư mục bàn giao sẽ được chuyển ra My Drive. Thao tác này không thể hoàn tác.')) return;
+    // DriveView owns the confirmation dialog; keep API work in this hook.
     try {
       await folderApi.confirmHandover(folderId);
       onAddToast?.('success', 'Đã tiếp nhận bàn giao thành công!');
@@ -353,6 +372,7 @@ export function useDepartmentDrive({
       onQuotaUpdated?.();
     } catch (err: any) {
       onAddToast?.('error', apiErrorMessage(err, 'Xác nhận tiếp nhận bàn giao thất bại.'));
+      throw err;
     }
   };
 
@@ -367,6 +387,9 @@ export function useDepartmentDrive({
 
     // Files
     items,
+    ordinaryFolders,
+    moveReadOnly,
+    refreshAfterMove,
     breadcrumbs: apiBreadcrumb,
     isLoading,
     errorMessage,

@@ -1,3 +1,5 @@
+import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
+import { isInternalFileDrag } from '@/features/drive/components/fileDragMove';
 import { pickDirectory } from '@/features/drive/api/pickDirectory';
 import { isArchivePackage, isOpenableArchive, displayFileName } from '@/features/drive/utils/archiveItem';
 import React, { useState, useRef, useEffect } from 'react';
@@ -43,6 +45,8 @@ import {
 } from 'lucide-react';
 import { DepartmentInfo } from '../types';
 import { DriveItem, FileType } from '@/features/drive/types';
+import { DriveView } from '@/features/drive/views/DriveView';
+import { useAuth } from '@/context/AuthContext';
 import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
 import { ShareModal } from '@/features/drive/components/ShareModal';
 import { formatBytes } from '@/features/drive/api/driveApi';
@@ -73,7 +77,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   // Hook outputs (do DepartmentDriveContainer truyền vào)
   activeTab, handleSwitchTab,
   searchQuery, handleSearchChange,
-  items, breadcrumbs, isLoading, errorMessage,
+  items, ordinaryFolders, moveReadOnly, refreshAfterMove, breadcrumbs, isLoading, errorMessage,
   currentFolderId, navigateToFolder, refresh: fetchDepartmentFiles,
   trashItems, trashTotalCount, trashTotalSizeBytes,
   isLoadingTrash, confirmPermanentItem, setConfirmPermanentItem,
@@ -91,6 +95,8 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   unscannedDialogOpen, resolveUnscannedDialog,
   docModals,
 }) => {
+
+  const { user: authUser } = useAuth();
 
   // Alias cho ArchiveExplorerBoundary (nhận prop tên parentBreadcrumb)
   const apiBreadcrumb = breadcrumbs;
@@ -306,17 +312,21 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
   };
 
   return (
-    <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)} rootLabel="My Drive"
+    <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)} rootLabel="Tài liệu của tôi"
       onPackageUpdated={() => { void fetchDepartmentFiles(); onQuotaUpdated?.(); }}
       parentBreadcrumb={apiBreadcrumb} onNavigateParent={navigateToFolder}
       onDownloadPackage={() => archiveFile ? handleDownload(archiveFile) : undefined}>
     <div
       onDragOver={(e) => {
+        if (isInternalFileDrag(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); return; }
+        if (e.defaultPrevented) return;
         e.preventDefault();
         setIsDraggingOver(true);
       }}
       onDragLeave={() => setIsDraggingOver(false)}
       onDrop={(e) => {
+        if (isInternalFileDrag(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); setIsDraggingOver(false); return; }
+        if (e.defaultPrevented) return;
         e.preventDefault();
         setIsDraggingOver(false);
         if (e.dataTransfer.files) {
@@ -412,6 +422,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
 
 
 
+        {activeTab === 'trash' && <>
         {/* Row 2: Google Drive Title Breadcrumb & Action Controls */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
           {/* Breadcrumb Title */}
@@ -494,34 +505,6 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               )}
             </div>
 
-            {/* Nút Nộp tài liệu cho Department Admin */}
-            {activeTab === 'files' && (
-              <button
-                onClick={() => docModals.openSubmission()}
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-2xl shadow-sm hover:shadow-md transition-all active:scale-[0.98] cursor-pointer"
-                title="Nộp tài liệu kèm thông tin mô tả (Tiêu đề, Tác giả, Ngày phát hành, Từ khóa...)"
-              >
-                <FileText className="w-4 h-4 stroke-[2.2]" />
-                <span>Nộp tài liệu</span>
-              </button>
-            )}
-
-            {/* Unified "+ Mới" Button (Only in files tab) */}
-            {activeTab === 'files' && (
-              <DriveNewMenu
-                onCreateFolder={() => setIsNewFolderModalOpen(true)}
-                onOpenSubmission={() => docModals.openSubmission()}
-                onSelectFiles={() => directFileInputRef.current?.click()}
-                onSelectFolder={() => {
-                  void pickDirectory(
-                    () => folderInputRef.current?.click(),
-                    handleUploadFiles,
-                    (message) => onAddToast?.('error', message)
-                  );
-                }}
-              />
-            )}
-
             {/* Segmented View Mode Toggle [ ≡ ] [ ☷ ] */}
             <div className="flex items-center border border-slate-300 rounded-full p-0.5 bg-white shadow-2xs">
               <button
@@ -578,6 +561,7 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
               : `${folders.length} thư mục (${folders.filter(f => !f.tags?.includes('Thư mục cá nhân')).length} chung, ${folders.filter(f => f.tags?.includes('Thư mục cá nhân')).length} riêng), ${files.length} tệp tin`}
           </span>
         </div>
+        </>}
       </div>
 
       {/* Error Message Banner */}
@@ -860,468 +844,27 @@ export const DepartmentFilesView: React.FC<DepartmentFilesViewProps> = ({
           )}
         </div>
       ) : (
-        <>
-          {/* ========================================================================= */}
-          {/* 1. GOOGLE DRIVE FOLDERS SECTION                                          */}
-          {/* ========================================================================= */}
-          {folders.length > 0 && (
-            <div className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
-                {folders.map((folder) => {
-                  return (
-                    <div
-                      key={folder.id}
-                      onDoubleClick={() => navigateToFolder(folder.id)}
-                      onClick={() => navigateToFolder(folder.id)}
-                      className={`group relative border rounded-2xl p-3 px-3.5 flex flex-col gap-2 transition-all duration-150 cursor-pointer ${folder.isPendingHandover
-                          ? 'bg-amber-50/60 hover:bg-amber-100/70 border-amber-300'
-                          : 'bg-[#F0F4F9] hover:bg-[#E1E9F4] border-slate-200/70 hover:border-slate-300'
-                        }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${folder.isPendingHandover ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'
-                              }`}
-                          >
-                            <Folder className="w-4 h-4 fill-current" />
-                          </div>
-                          <div className="flex flex-col min-w-0">
-                            <span
-                              className="text-sm font-semibold text-slate-800 group-hover:text-slate-950 truncate"
-                              title={folder.name}
-                            >
-                              {folder.name}
-                            </span>
-                            {folder.isPendingHandover ? (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 mt-0.5 w-fit">
-                                Chờ xác nhận
-                              </span>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 mt-0.5 truncate">
-                                {folder.createdAt || folder.updatedAt}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="relative drive-menu-trigger shrink-0 ml-2">
-                          <button aria-label={`Tùy chọn thư mục ${folder.name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveMenuId(activeMenuId === folder.id ? null : folder.id);
-                            }}
-                            className="p-1 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-200/80 transition-colors cursor-pointer"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-
-                          {/* 3-dots Context Menu */}
-                          {activeMenuId === folder.id && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 drive-menu-dropdown text-xs font-medium"
-                            >
-                              <button
-                                onClick={() => {
-                                  navigateToFolder(folder.id);
-                                  setActiveMenuId(null);
-                                }}
-                                className="w-full px-3 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 text-slate-700"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                                <span>Mở thư mục</span>
-                              </button>
-                              {folder.id !== 'drive-shared' && folder.id !== 'drive-personal' && !folder.isPendingHandover && (
-                                <button type="button" onClick={() => { setShareItem(folder); setActiveMenuId(null); }}
-                                  className="w-full px-3 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 text-slate-700">
-                                  <Share2 className="w-3.5 h-3.5" /> Chia sẻ thư mục
-                                </button>
-                              )}
-                              {folder.id !== 'drive-shared' && folder.id !== 'drive-personal' && (
-                                <button
-                                  onClick={() => {
-                                    setRenameFolderModal({ id: folder.id, name: folder.name });
-                                    setRenameFolderName(folder.name);
-                                    setActiveMenuId(null);
-                                  }}
-                                  className="w-full px-3 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 text-slate-700"
-                                >
-                                  <Pencil className="w-3.5 h-3.5 text-blue-500" />
-                                  <span>Đổi tên</span>
-                                </button>
-                              )}
-                              <div className="h-px bg-slate-100 my-1" />
-                              {folder.id !== 'drive-shared' && folder.id !== 'drive-personal' ? (
-                                <button
-                                  onClick={() => handleTrashFolder(folder.id, folder.name)}
-                                  className="w-full px-3 py-2 text-left hover:bg-rose-50 flex items-center gap-2.5 text-rose-600"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Xóa thư mục</span>
-                                </button>
-                              ) : (
-                                <div className="px-3 py-1.5 text-[11px] text-slate-400 italic">
-                                  Thư mục gốc hệ thống
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>{/* end row wrapper */}
-                      {folder.isPendingHandover && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleConfirmHandover(folder.id);
-                          }}
-                          className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Xác nhận tiếp nhận</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 2. GOOGLE DRIVE FILES SECTION (VISUAL DOCUMENT PREVIEWS)                 */}
-          {/* ========================================================================= */}
-          {([['Thư mục tải lên', packageFiles], ['Tệp tin', plainFiles]] as const).map(([sectionTitle, files]) => files.length > 0 && (
-            <div key={sectionTitle} className="space-y-3 pt-2">
-              {packageFiles.length > 0 && <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">{sectionTitle} ({files.length})</h3>}
-              {viewMode === 'grid' ? (
-                /* GRID VIEW (Document Preview Cards) */
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {files.map((file) => {
-                    const keywordsList: string[] = file.metadata?.keywords
-                      ? file.metadata.keywords.split(',').map((k: string) => k.trim()).filter(Boolean)
-                      : (file.tags && file.tags.length > 0 ? file.tags : []);
-
-                    return (
-                      <div
-                        key={file.id}
-                        onClick={() => (isOpenableArchive(file) ? setArchiveFile(file) : void handleDownload(file))}
-                        className="group relative bg-white hover:bg-slate-50/80 border border-slate-200/90 hover:border-blue-300 rounded-xl p-3.5 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer"
-                      >
-                        {/* Header: File Icon + Title/Name + Actions */}
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                              <div className="shrink-0 mt-0.5">
-                                {getGoogleDriveIcon(file.fileType, file.extension)}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                {renamingFileId === file.id ? (
-                                  <input
-                                    autoFocus
-                                    value={renameFileValue}
-                                    onChange={(e) => { setRenameFileValue(e.target.value); setRenameFileError(''); }}
-                                    onKeyDown={async (e) => {
-                                      if (e.key === 'Enter') {
-                                        const trimmed = renameFileValue.trim();
-                                        if (!trimmed) { setRenameFileError('Tên tệp không hợp lệ.'); return; }
-                                        await renameFile(file.id, trimmed + renameFileExt);
-                                        setRenamingFileId(null);
-                                      } else if (e.key === 'Escape') {
-                                        setRenamingFileId(null);
-                                      }
-                                    }}
-                                    onBlur={async () => {
-                                      const trimmed = renameFileValue.trim();
-                                      if (trimmed) await renameFile(file.id, trimmed + renameFileExt);
-                                      setRenamingFileId(null);
-                                    }}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="text-xs font-bold text-slate-900 border border-blue-400 rounded px-1 py-0.5 w-full focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                  />
-                                ) : (
-                                  <>
-                                    <h4
-                                      className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors leading-snug"
-                                      title={file.metadata?.title || displayFileName(file)}
-                                    >
-                                      {file.metadata?.title || displayFileName(file)}
-                                    </h4>
-                                    {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
-                                      <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
-                                        {file.name}
-                                      </p>
-                                    )}
-                                  </>
-                                )}
-                                {renameFileError && renamingFileId === file.id && (
-                                  <p className="text-[10px] text-red-500 mt-0.5">{renameFileError}</p>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Actions Menu */}
-                            <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setShareItem(file);
-                                }}
-                                className="p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                                title="Chia sẻ"
-                              >
-                                <Share2 className="w-3.5 h-3.5" />
-                              </button>
-
-                              <DocumentContextMenu
-                                file={file}
-                                docModals={docModals}
-                                onDownload={() => handleDownload(file)}
-                                onShare={() => setShareItem(file)}
-                                onRename={() => openFileRename(file.name, file.id)}
-                                onToggleStar={() => handleToggleStar(file.id)}
-                                onDelete={() => handleDeleteItem(file.id, file.name)}
-                              />
-                            </div>
-                          </div>
-
-                          {/* Middle: Keywords Tags */}
-                          <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
-                            {keywordsList.length > 0 ? (
-                              <>
-                                <Tag className="w-3 h-3 text-blue-500 shrink-0" />
-                                {keywordsList.slice(0, 3).map((kw) => (
-                                  <span
-                                    key={kw}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-medium border border-blue-100/80 truncate max-w-[120px]"
-                                    title={kw}
-                                  >
-                                    #{kw}
-                                  </span>
-                                ))}
-                                {keywordsList.length > 3 && (
-                                  <span className="text-[9px] text-slate-400 font-medium">
-                                    +{keywordsList.length - 3}
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="text-[10px] text-slate-300 italic flex items-center gap-1">
-                                <Tag className="w-2.5 h-2.5 text-slate-300" />
-                                Chưa có từ khóa
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Footer: Size • Date • Badges */}
-                        <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
-                          <div className="flex items-center gap-1.5 truncate">
-                            {file.sizeFormatted && (
-                              <span className="font-mono font-medium text-slate-600">{file.sizeFormatted}</span>
-                            )}
-                            {file.sizeFormatted && file.updatedAt && <span>•</span>}
-                            {file.updatedAt && (
-                              <span className="truncate">{file.updatedAt}</span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            <RetentionBadge expiresAt={file.expiresAt} />
-                            {file.scanStatus === 'TooLargeToScan' && (
-                              <span
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200/60 rounded text-[9px] font-medium"
-                                title="Tệp có kích thước quá lớn để quét virus"
-                              >
-                                <ShieldAlert className="w-2.5 h-2.5 text-amber-500" /> Quá lớn
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                /* LIST VIEW (Google Drive List Table) */
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 bg-slate-50/50">
-                        <th className="py-3 px-4">Tên</th>
-                        <th className="py-3 px-4">Chủ sở hữu</th>
-                        <th className="py-3 px-4">Ngày sửa đổi</th>
-                        <th className="py-3 px-4">Kích thước tệp</th>
-                        <th className="py-3 px-4 text-right"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {files.map((file) => (
-                        <tr
-                          key={file.id}
-                          onClick={() => (isOpenableArchive(file) ? setArchiveFile(file) : void handleDownload(file))}
-                          className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
-                        >
-                          <td className="py-3 px-4" onClick={(e) => renamingFileId === file.id ? e.stopPropagation() : undefined}>
-                            <div className="flex items-center gap-3">
-                              {getGoogleDriveIcon(file.fileType, file.extension)}
-                              <div className="min-w-0 flex-1">
-                                {renamingFileId === file.id ? (
-                                  <input
-                                    autoFocus
-                                    value={renameFileValue}
-                                    onChange={(e) => { setRenameFileValue(e.target.value); setRenameFileError(''); }}
-                                    onKeyDown={async (e) => {
-                                      if (e.key === 'Enter') {
-                                        const trimmed = renameFileValue.trim();
-                                        if (!trimmed) { setRenameFileError('Tên tệp không hợp lệ.'); return; }
-                                        await renameFile(file.id, trimmed + renameFileExt);
-                                        setRenamingFileId(null);
-                                      } else if (e.key === 'Escape') {
-                                        setRenamingFileId(null);
-                                      }
-                                    }}
-                                    onBlur={async () => {
-                                      const trimmed = renameFileValue.trim();
-                                      if (trimmed) await renameFile(file.id, trimmed + renameFileExt);
-                                      setRenamingFileId(null);
-                                    }}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="text-xs font-semibold text-slate-900 border border-blue-400 rounded px-1.5 py-1 w-full focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                  />
-                                ) : (
-                                  <>
-                                    <span
-                                      className="font-semibold text-slate-800 group-hover:text-blue-600 transition-colors block truncate"
-                                      title={file.metadata?.title || displayFileName(file)}
-                                    >
-                                      {file.metadata?.title || displayFileName(file)}
-                                    </span>
-                                    {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
-                                      <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
-                                        {file.name}
-                                      </span>
-                                    )}
-                                  </>
-                                )}
-                                {renameFileError && renamingFileId === file.id && (
-                                  <p className="text-[10px] text-red-500 mt-0.5">{renameFileError}</p>
-                                )}
-                                {file.scanStatus === 'TooLargeToScan' && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-medium mt-0.5 mr-1">
-                                    <ShieldAlert className="w-3 h-3" /> Quá lớn để quét virus
-                                  </span>
-                                )}
-                                <RetentionBadge expiresAt={file.expiresAt} className="mt-0.5" />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-slate-600">
-                            {file.owner?.name || department.adminName}
-                          </td>
-                          <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
-                            {file.updatedAt}
-                          </td>
-                          <td className="py-3 px-4 text-slate-600 font-mono text-xs">
-                            {file.sizeFormatted}
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setShareItem(file);
-                                }}
-                                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                                title="Chia sẻ"
-                              >
-                                <Share2 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  docModals.openDetails(file.id);
-                                }}
-                                className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                                title="Xem chi tiết thông tin về tệp"
-                              >
-                                <FileText className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDownload(file);
-                                }}
-                                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                                title="Tải xuống"
-                              >
-                                <Download className="w-4 h-4" />
-                              </button>
-                              <DocumentContextMenu
-                                file={file}
-                                docModals={docModals}
-                                onDownload={() => handleDownload(file)}
-                                onShare={() => setShareItem(file)}
-                                onRename={() => openFileRename(file.name, file.id)}
-                                onToggleStar={() => handleToggleStar(file.id)}
-                                onDelete={() => handleDeleteItem(file.id, file.name)}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          ))}
-
-          {/* Loading Skeleton / Spinner */}
-          {isLoading && (
-            <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500">
-              <Loader2 className="w-9 h-9 animate-spin text-blue-600" />
-              <p className="text-sm font-semibold text-slate-700">Đang đồng bộ Tài liệu của tôi...</p>
-              <p className="text-xs text-slate-400">Kiểm tra phân quyền và tải danh sách tệp tin an toàn</p>
-            </div>
-          )}
-
-          {/* Empty State */}
-          {!isLoading && !errorMessage && folders.length === 0 && files.length === 0 && (
-            <div className="bg-white rounded-3xl border border-slate-200 p-14 text-center max-w-lg mx-auto my-8 shadow-xs">
-              <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4">
-                <Upload className="w-8 h-8 stroke-[1.8]" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 mb-1">
-                Chưa có tài liệu nào trong Tài liệu của tôi
-              </h3>
-              <p className="text-xs text-slate-500 mb-5 leading-relaxed">
-                Tài liệu của tôi hiện chưa có tệp tin nào. Kéo thả tệp từ máy tính của bạn vào đây hoặc bấm nút "Mới" để tải tài liệu lên.
-              </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <button
-                  onClick={() => directFileInputRef.current?.click()}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
-                  title="Tải tệp tin lên kho lưu trữ"
-                >
-                  <UploadCloud className="w-4 h-4 stroke-[2.2]" />
-                  <span>Tải tệp lên</span>
-                </button>
-                <button
-                  onClick={() => docModals.openSubmission()}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
-                  title="Nộp tài liệu kèm thông tin mô tả chuẩn hóa"
-                >
-                  <FileText className="w-4 h-4 text-emerald-600" />
-                  <span>Nộp tài liệu mới</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </>
+        <DriveView items={items.filter(item => item.type === 'file')} folders={ordinaryFolders}
+          currentUser={{ id: authUser?.id ?? '', fullName: authUser?.fullName ?? '', email: authUser?.email ?? '' }}
+          currentFolderId={currentFolderId} setCurrentFolderId={navigateToFolder} onNavigateFolder={navigateToFolder}
+          rootLabel="Tài liệu của tôi" breadcrumb={apiBreadcrumb} searchQuery={searchQuery} onSearchChange={handleSearchChange}
+          activeFilter="all" setActiveFilter={() => {}} onUploadFile={(selected, directories) => { void handleUploadFiles(selected, directories); }}
+          onOpenNewFolderModal={() => { setNewFolderName(''); setIsNewFolderModalOpen(true); }}
+          onOpenItem={item => {
+            if (isOpenableArchive(item)) setArchiveFile(item);
+            else void handleDownload(item);
+          }}
+          onToggleStar={handleToggleStar} onDeleteFile={id => { const item = items.find(row => row.id === id); if (item) void handleDeleteItem(id, item.name); }}
+          onTrashFolder={id => { const folder = ordinaryFolders.find(row => row.id === id); if (folder) void baseHandleTrashFolder(id, folder.name); }}
+          onShareItem={setShareItem} onShareFolder={folder => { const item = items.find(row => row.id === folder.id); if (item) setShareItem(item); }}
+          onDownloadItem={handleDownload} driveKind="Personal" driveOwnerId={authUser?.id}
+          onConfirmHandover={handleConfirmHandover}
+          onMoveFile={moveReadOnly ? undefined : fileMoveApi.move}
+          onRefreshAfterMove={refreshAfterMove}
+          onRefreshItems={() => { void fetchDepartmentFiles(); }}
+          onRenameFolder={renameFolder}
+          onRenameFile={renameFile}
+          downloadsDisabled={downloadsDisabled} />
       )}
 
       {/* ========================================================================= */}
