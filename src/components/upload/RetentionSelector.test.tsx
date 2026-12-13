@@ -23,11 +23,12 @@ describe('RetentionSelector & UploadRetentionConfirmModal', () => {
     expect(onChange).toHaveBeenCalledWith(90);
   });
 
-  it('clamps retention days between 1 and 3650', () => {
+  it('clamps retention days at minimum 1 (no upper bound by default)', () => {
     expect(clampRetentionDays(0)).toBe(1);
     expect(clampRetentionDays(-10)).toBe(1);
-    expect(clampRetentionDays(5000)).toBe(3650);
+    expect(clampRetentionDays(5000)).toBe(5000);
     expect(clampRetentionDays(180)).toBe(180);
+    expect(clampRetentionDays(36500)).toBe(36500);
   });
 
   it('computes retention badge tone for expired, urgent, warning and normal', () => {

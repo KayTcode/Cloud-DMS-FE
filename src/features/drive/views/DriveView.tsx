@@ -110,6 +110,12 @@ interface DriveViewProps {
   onRefreshTrash?: () => void;
   onRestoreItem?: (id: string, name: string, kind: 'file' | 'folder') => void;
   onPermanentDelete?: (id: string, name: string, kind: 'file' | 'folder') => void;
+  /** Nhãn tùy chỉnh cho tab Thùng rác (mặc định: "Thùng rác") */
+  trashLabel?: string;
+  /** Dòng thống kê thư mục/tệp hiển thị bên phải filter bar */
+  folderStatsText?: string;
+  /** Giá trị sort mặc định (mặc định: 'updatedAt', hoặc 'name' với virtualContents) */
+  defaultSortField?: 'name' | 'updatedAt' | 'size';
 }
 
 type SortField = 'name' | 'updatedAt' | 'size';
@@ -163,6 +169,9 @@ export const DriveView: React.FC<DriveViewProps> = ({
   onRefreshTrash,
   onRestoreItem,
   onPermanentDelete,
+  trashLabel = 'Thùng rác',
+  folderStatsText,
+  defaultSortField,
 }) => {
   const isReadOnly = virtualContents || suppliedReadOnly;
   // F7 fix round 1: real UnscannedDownloadDialog owned here (instead of a
@@ -183,7 +192,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
   };
   const [folderError, setFolderError] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortField, setSortField] = useState<SortField>(virtualContents ? 'name' : 'updatedAt');
+  const [sortField, setSortField] = useState<SortField>(defaultSortField ?? (virtualContents ? 'name' : 'updatedAt'));
   const [sortAsc, setSortAsc] = useState<boolean>(virtualContents);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
@@ -634,7 +643,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
               }`}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Thùng rác</span>
+              <span>{trashLabel}</span>
               {trashTotalCount > 0 && (
                 <span className="ml-0.5 px-1.5 py-0.5 bg-rose-200/70 text-rose-800 rounded-full text-[10px] font-bold">
                   {trashTotalCount}
@@ -643,6 +652,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
             </button>
           )}
         </div>
+
+        {/* Thống kê thư mục/tệp (tùy chọn — dùng bởi dept-admin) */}
+        {folderStatsText && activeFilter !== 'trash' && (
+          <span className="text-[11px] text-slate-400 hidden md:block">{folderStatsText}</span>
+        )}
 
         {/* Sort Trigger */}
         <div className="flex items-center gap-2 text-xs text-slate-500 shrink-0">
@@ -670,33 +684,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
       {/* ── TRASH TAB CONTENT ───────────────────────────────────────────── */}
       {activeFilter === 'trash' && trashItems !== undefined && (
         <div className="space-y-4">
-          {/* Banner */}
-          <div className="bg-gradient-to-r from-rose-50 to-amber-50/40 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Trash2 className="w-4 h-4 stroke-[2]" />
-              </div>
-              <div>
-                <p className="font-bold text-rose-950 text-sm">
-                  Thùng rác chứa {trashTotalCount} tài liệu · {formatBytes(trashTotalSizeBytes)}
-                </p>
-                <p className="text-[11px] text-rose-700 mt-0.5">
-                  Các tệp trong thùng rác có thể khôi phục về vị trí ban đầu hoặc xóa vĩnh viễn để giải phóng Quota.
-                </p>
-              </div>
-            </div>
-            {onRefreshTrash && (
-              <button
-                onClick={() => onRefreshTrash()}
-                disabled={isLoadingTrash}
-                className="px-3 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-semibold text-xs transition-colors cursor-pointer self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingTrash ? 'animate-spin' : ''}`} />
-                Làm mới
-              </button>
-            )}
-          </div>
-
           {/* Loading */}
           {isLoadingTrash && (
             <div className="py-20 flex flex-col items-center gap-3 text-slate-500">
