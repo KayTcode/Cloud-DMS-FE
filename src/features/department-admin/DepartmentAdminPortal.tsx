@@ -54,6 +54,11 @@ const DepartmentAdminPortalContent: React.FC = () => {
     hasDepartment,
     summary,
     employees,
+    employeesPagination,
+    isEmployeesLoading,
+    employeeIsActiveFilter,
+    setEmployeePage,
+    setEmployeeFilters,
     isLoading,
     refreshData,
     allocateQuota,
@@ -91,6 +96,15 @@ const DepartmentAdminPortalContent: React.FC = () => {
       refreshData?.();
     }
   }, [quotaRefreshVersion, refreshData]);
+
+  // Debounce tìm kiếm nhân viên xuống Backend khi đang ở tab Quản lý nhân sự
+  useEffect(() => {
+    if (activeTab !== 'staff' || !setEmployeeFilters) return;
+    const timer = setTimeout(() => {
+      setEmployeeFilters({ searchTerm: searchQuery });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [activeTab, searchQuery, setEmployeeFilters]);
 
   // Sync activeNav from Sidebar with activeTab
   useEffect(() => {
@@ -169,7 +183,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
     growthDeltaSinceAprGB: 0,
   };
 
-  // Map summary.users + employees to DepartmentMember list
+  // Map employees (từ GetDepartmentMembersWithPaginationQuery) sang DepartmentMember list
   const colors = [
     'bg-blue-600',
     'bg-indigo-600',
@@ -181,30 +195,32 @@ const DepartmentAdminPortalContent: React.FC = () => {
     'bg-cyan-600',
   ];
 
-  const members: DepartmentMember[] = (summary?.users || []).map((u, idx) => {
-    const words = (u.fullName || u.email).trim().split(' ');
+  const members: DepartmentMember[] = (employees || []).map((emp, idx) => {
+    const fullName = emp.fullName || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email;
+    const words = fullName.trim().split(/\s+/);
     const initials =
       words.length > 1
         ? `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase()
-        : (u.fullName || 'NV').slice(0, 2).toUpperCase();
+        : fullName.slice(0, 2).toUpperCase();
 
-    const matchingEmp = employees.find((e) => e.id === u.userId || e.email.toLowerCase() === u.email.toLowerCase());
-    const role = matchingEmp?.roles?.[0] || 'Employee';
-    const isUserActive = u.isActive !== undefined ? u.isActive : (matchingEmp?.isActive ?? true);
+    const role = emp.roles?.[0] || 'Employee';
+    const quotaBytes = emp.storageQuotaBytes ?? 0;
+    const usedBytes = emp.storageUsedBytes ?? 0;
+    const usagePct = emp.usagePercentage ?? (quotaBytes > 0 ? (usedBytes / quotaBytes) * 100 : 0);
 
     return {
-      id: u.userId,
-      name: u.fullName || u.email,
-      email: u.email,
+      id: emp.id,
+      name: fullName,
+      email: emp.email,
       role: role === 'DepartmentAdmin' ? 'Trưởng phòng' : 'Nhân viên',
       subTeam: summary?.departmentName || 'Phòng ban',
-      allocatedQuotaGB: bytesToGB(u.quotaBytes),
-      usedSpaceGB: bytesToGB(u.usedBytes),
-      quotaBytes: u.quotaBytes,
-      usedBytes: u.usedBytes,
-      fileCount: u.fileCount || (u as any).FileCount || 0,
-      lastActive: isUserActive ? 'Đang hoạt động' : 'Tạm dừng',
-      status: !isUserActive ? 'paused' : (u.usagePercentage >= 90 ? 'warning' : 'active'),
+      allocatedQuotaGB: bytesToGB(quotaBytes),
+      usedSpaceGB: bytesToGB(usedBytes),
+      quotaBytes,
+      usedBytes,
+      fileCount: 0,
+      lastActive: emp.isActive ? 'Đang hoạt động' : 'Tạm dừng',
+      status: !emp.isActive ? 'paused' : (usagePct >= 90 ? 'warning' : 'active'),
       avatarInitials: initials,
       avatarColor: colors[idx % colors.length],
     };
@@ -270,7 +286,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
         <div className="mb-4">
           <DepartmentBanner
             department={departmentInfo}
-            membersCount={members.length}
+            membersCount={summary?.totalUsersCount ?? members.length}
             onOpenAddMember={() => setIsAddMemberOpen(true)}
             onNavigateToHub={() => handleNavigateTab('hub')}
           />
@@ -283,7 +299,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
         {activeTab === 'hub' && (
           <DepartmentHubView
             department={departmentInfo}
-            membersCount={members.length}
+            membersCount={summary?.totalUsersCount ?? members.length}
             availableQuotaGB={availableDeptGB}
             onNavigateTab={handleNavigateTab}
             onOpenAddMember={() => setIsAddMemberOpen(true)}
@@ -332,9 +348,25 @@ const DepartmentAdminPortalContent: React.FC = () => {
             <StaffManagementView
               members={members}
               department={departmentInfo}
+              summary={summary}
+              pagination={
+                employeesPagination
+                  ? {
+                      ...employeesPagination,
+                      isLoading: isEmployeesLoading,
+                      onPageChange: setEmployeePage,
+                    }
+                  : undefined
+              }
+              serverStatusFilter={employeeIsActiveFilter === true ? 'active' : employeeIsActiveFilter === false ? 'paused' : 'all'}
+              onServerStatusFilterChange={(status) => {
+                if (!setEmployeeFilters) return;
+                if (status === 'active') setEmployeeFilters({ isActive: true });
+                else if (status === 'paused') setEmployeeFilters({ isActive: false });
+                else setEmployeeFilters({ isActive: null });
+              }}
               onEditQuota={(m) => setSelectedMemberForQuota(m)}
               onAddMember={() => setIsAddMemberOpen(true)}
-              onToggleStatus={() => { }}
               onOffboardMember={(m) => setSelectedMemberForOffboard(m)}
               searchFilter={searchQuery}
               onSearchChange={setSearchQuery}

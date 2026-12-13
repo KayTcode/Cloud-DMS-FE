@@ -143,6 +143,8 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
       await onCreate(payload);
       resetForm();
       onClose();
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Lỗi khi tạo tổ chức.');
     } finally {
       setIsSubmitting(false);
     }

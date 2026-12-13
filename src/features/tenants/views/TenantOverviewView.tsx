@@ -65,9 +65,6 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
             <p className="text-[11px] text-slate-400 mt-1">Tổng tài khoản đang hoạt động</p>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <p className="text-[11px] text-blue-600 font-medium text-right">Xem chi tiết →</p>
-          </div>
         </div>
 
         {/* KPI 2: Cơ cấu Phòng ban Trực thuộc */}
@@ -85,17 +82,15 @@ export const TenantOverviewView: React.FC<TenantOverviewViewProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-end text-[11px] text-slate-500">
-              {vacantDepartmentsCount > 0 ? (
+          {vacantDepartmentsCount > 0 && (
+            <div className="mt-4 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-end text-[11px] text-slate-500">
                 <span className="text-amber-600 font-semibold bg-amber-50 px-1.5 py-0.5 rounded text-[10px] shrink-0 border border-amber-200/80">
                   {vacantDepartmentsCount} khuyết Lead
                 </span>
-              ) : (
-                <span className="text-emerald-600 font-medium text-[10px] shrink-0">Đủ quản trị</span>
-              )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* KPI 3: Hạn mức Quota Toàn sàn */}

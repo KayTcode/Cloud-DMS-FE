@@ -13,7 +13,7 @@ vi.mock('@/context/AppContext', () => ({
 }));
 vi.mock('./context/DepartmentContext', () => ({
   DepartmentProvider: ({ children }: React.PropsWithChildren) => children,
-  useDepartment: () => ({ hasDepartment: true, summary: { users: [] }, employees: [] }),
+  useDepartment: () => ({ hasDepartment: true, summary: null, employees: [] }),
 }));
 vi.mock('./views', () => ({
   DepartmentHubView: ({ onNavigateTab }: { onNavigateTab?: (tab: string) => void }) => (

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Input } from '@/components/common';
 import { LoadingSpinner } from '@/components/feedback';
-import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
 import { usePendingInvitations } from '../hooks/usePendingInvitations';
 import { resendCooldownRemainingMs } from '../utils/resendCooldown';
 import { normalizeUtcTimestamp } from '../utils/normalizeUtcTimestamp';
@@ -210,7 +209,6 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
                 <th className="py-3 px-4">Vai trò</th>
                 <th className="py-3 px-4">Tổ chức</th>
                 <th className="py-3 px-4">Phòng ban</th>
-                <th className="py-3 px-4">Hạn mức</th>
                 <th className="py-3 px-4">Trạng thái</th>
                 <th className="py-3 px-4 text-right">Hành động</th>
               </tr>
@@ -228,7 +226,6 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
                     </td>
                     <td className="py-3.5 px-4 text-slate-600">{inv.tenantName ?? '—'}</td>
                     <td className="py-3.5 px-4 text-slate-600">{inv.departmentName ?? '—'}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{formatQuotaAuto(inv.quotaBytes)}</td>
                     <td className="py-3.5 px-4">
                       <InvitationStatusBadge
                         isExpired={inv.isExpired}

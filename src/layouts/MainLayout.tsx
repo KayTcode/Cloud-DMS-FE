@@ -194,10 +194,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           onOpenNotifications={() => {
             setIsNotificationOpen(true);
-            refreshNotifications().then(() => {
-              // Tự đánh dấu tất cả đã đọc sau 2 giây (người dùng kịp thấy badge unread)
-              setTimeout(() => markAllNotificationsRead(), 2000);
-            });
+            refreshNotifications();
           }}
           notificationCount={notificationCount}
         />
