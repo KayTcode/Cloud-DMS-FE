@@ -35,6 +35,8 @@ interface DepartmentContextType {
   isMutating: boolean;
   error: string | null;
   refreshData: () => Promise<void>;
+  /** Tăng mỗi khi dữ liệu sau thao tác tạo đã đồng bộ xong — view dùng làm reloadToken cho bảng lời mời. */
+  dataVersion: number;
   allocateQuota: (userId: string, quotaBytes: number) => Promise<UserStorageQuotaDto>;
   createEmployee: (payload: CreateEmployeePayload) => Promise<CreateEmployeeResult>;
   setupDepartment: (payload: SetupDepartmentPayload) => Promise<DepartmentDto>;
@@ -63,6 +65,8 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isMutating, setIsMutating] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  // Bộ đếm báo cho các bảng tự nạp dữ liệu riêng (vd. Lời mời đang chờ) biết cần tải lại
+  const [dataVersion, setDataVersion] = useState<number>(0);
   const loadedDeptIdRef = useRef<string | null>(null);
   const queryRef = useRef({ pageNumber: 1, searchTerm: '', isActive: null as boolean | null });
 
@@ -201,12 +205,50 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
     }
   };
 
+  // Tải lại dữ liệu phòng ban sau khi tạo nhân viên, có retry: ngay sau khi tạo, scope phòng ban
+  // bị khóa (IsUpdating) ~1-2s đến khi outbox worker xử lý xong nên request đọc trả lỗi tạm thời.
+  // Gọi API trực tiếp (không qua loadDepartmentPayload) để lỗi không bị nuốt thành danh sách rỗng.
+  const refreshAfterCreateWithRetry = useCallback(async (deptId: string) => {
+    const delaysMs = [500, 1000, 1500, 2000];
+    for (const delay of delaysMs) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      // Người dùng đã chuyển sang phòng ban khác thì dừng, tránh ghi đè state
+      if (loadedDeptIdRef.current !== deptId) return;
+      try {
+        const { pageNumber, searchTerm, isActive } = queryRef.current;
+        const [quotaSummary, empPage] = await Promise.all([
+          departmentApi.getQuotaSummary(deptId),
+          departmentApi.getEmployees(deptId, pageNumber, DEFAULT_PAGE_SIZE, searchTerm, isActive),
+        ]);
+        if (loadedDeptIdRef.current !== deptId) return;
+        setSummary(quotaSummary);
+        applyEmployeePageResult(empPage);
+        // Scope đã mở khóa — báo bảng "Lời mời đang chờ" tải lại để hiện trạng thái Chờ kích hoạt
+        setDataVersion((v) => v + 1);
+        return;
+      } catch {
+        // Scope còn đang cập nhật — thử lại ở vòng sau; hết lượt thì giữ dữ liệu đã hiển thị tạm
+      }
+    }
+    // Hết lượt retry vẫn cho bảng lời mời thử tải lại một lần
+    if (loadedDeptIdRef.current === deptId) setDataVersion((v) => v + 1);
+  }, [applyEmployeePageResult]);
+
   const createEmployee = async (payload: CreateEmployeePayload): Promise<CreateEmployeeResult> => {
     if (!departmentId) throw new Error('Chưa thiết lập phòng ban');
     setIsMutating(true);
     try {
       const res = await departmentApi.createEmployee(departmentId, payload);
-      await refreshData();
+
+      // Hiển thị ngay nhân viên vừa tạo từ response (giống luồng tạo Trưởng phòng), không chờ API đọc
+      if (res?.user?.id) {
+        const createdEmployee: DepartmentEmployeeDto = { ...res.user, emailConfirmed: false };
+        setEmployees((prev) => [createdEmployee, ...prev.filter((e) => e.id !== createdEmployee.id)]);
+        setEmployeesPagination((prev) => ({ ...prev, totalCount: prev.totalCount + 1 }));
+      }
+
+      // Đồng bộ lại số liệu thật từ server ở nền (không bắt người dùng chờ)
+      void refreshAfterCreateWithRetry(departmentId);
       return res;
     } finally {
       setIsMutating(false);
@@ -269,6 +311,7 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
         isMutating,
         error,
         refreshData,
+        dataVersion,
         allocateQuota,
         createEmployee,
         setupDepartment,

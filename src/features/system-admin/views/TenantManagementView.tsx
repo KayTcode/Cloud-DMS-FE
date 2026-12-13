@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, Search, ShieldAlert, Building2, Clock, MailCheck, UserX, Loader2, RefreshCw, AlertCircle, UserCheck, UserPlus } from 'lucide-react';
 import { AdminUserDto, SystemTenant } from '../types';
 import { quotaApi } from '@/features/quota';
@@ -27,6 +27,8 @@ interface TenantManagementViewProps {
   onOpenAllocateQuotaModal?: (user: AdminUserDto) => void;
   onRefreshUsers?: () => void;
   onRefreshTenants?: () => void;
+  /** Đổi giá trị từ bên ngoài (vd. sau khi tạo tổ chức qua modal) để bảng "Lời mời đang chờ" tải lại. */
+  invitationsReloadSignal?: number;
 }
 
 export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
@@ -47,6 +49,7 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
   onOpenAllocateQuotaModal,
   onRefreshUsers,
   onRefreshTenants,
+  invitationsReloadSignal,
 }) => {
   const { toast } = useToast();
   // Filter states
@@ -59,6 +62,14 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
   const [actionNotice, setActionNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [invitationsReloadToken, setInvitationsReloadToken] = useState(0);
+
+  // Nhận tín hiệu tải lại từ portal; bỏ qua lần mount đầu để không gọi API trùng với lần nạp ban đầu
+  const lastReloadSignalRef = useRef(invitationsReloadSignal);
+  useEffect(() => {
+    if (lastReloadSignalRef.current === invitationsReloadSignal) return;
+    lastReloadSignalRef.current = invitationsReloadSignal;
+    setInvitationsReloadToken((t) => t + 1);
+  }, [invitationsReloadSignal]);
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitationDto[]>([]);
 
   // Tập hợp danh sách email và userId đang có lời mời chờ kích hoạt
