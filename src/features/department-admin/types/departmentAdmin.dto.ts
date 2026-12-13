@@ -25,7 +25,8 @@ export interface DepartmentUsersQuotaSummaryDto {
   departmentUsagePercentage: number;
   totalAllocatedToUsersBytes: number;
   unallocatedDepartmentQuotaBytes: number;
-  users: UserStorageQuotaDto[];
+  activeUsersCount?: number;
+  totalUsersCount?: number;
 }
 
 export interface CreateEmployeePayload {
@@ -95,6 +96,9 @@ export interface DepartmentEmployeeDto {
   departmentId?: string;
   createdAt: string;
   storageQuotaBytes?: number;
+  storageUsedBytes?: number;
+  storageAvailableBytes?: number;
+  usagePercentage?: number;
 }
 
 export interface PaginatedResult<T> {

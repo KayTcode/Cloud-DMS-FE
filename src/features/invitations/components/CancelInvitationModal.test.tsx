@@ -13,7 +13,6 @@ const makeInvitation = (over: Partial<PendingInvitationDto> = {}): PendingInvita
   tenantName: 'Tenant 1',
   departmentId: 'd1',
   departmentName: 'Phòng Kế toán',
-  quotaBytes: 5 * 1024 ** 3,
   createdAt: '2026-11-01T00:00:00Z',
   lastInvitationSentAt: null,
   tokenExpiresAt: '2026-11-20T00:00:00Z',

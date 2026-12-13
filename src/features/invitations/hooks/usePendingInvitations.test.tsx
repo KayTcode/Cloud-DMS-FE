@@ -23,7 +23,6 @@ const row = (id: string): PendingInvitationDto => ({
   tenantName: null,
   departmentId: null,
   departmentName: null,
-  quotaBytes: 0,
   createdAt: '2026-01-01T00:00:00Z',
   lastInvitationSentAt: null,
   tokenExpiresAt: '2026-01-02T00:00:00Z',

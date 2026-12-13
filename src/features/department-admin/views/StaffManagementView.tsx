@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Search,
-  Sliders,
   Database,
   HardDrive,
   Users,
@@ -9,7 +8,8 @@ import {
   Clock,
   UserPlus,
 } from 'lucide-react';
-import { DepartmentMember, DepartmentInfo } from '../types';
+import { DepartmentMember, DepartmentInfo, DepartmentUsersQuotaSummaryDto } from '../types';
+import { bytesToGB } from '../utils/quotaUtils';
 import { useDepartment } from '../context/DepartmentContext';
 import { useToast } from '@/hooks/useToast';
 import {
@@ -19,12 +19,27 @@ import {
   cancelToastMessage,
 } from '@/features/invitations';
 
+interface StaffPaginationProps {
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+  isLoading?: boolean;
+  onPageChange: (page: number) => void;
+}
+
 interface StaffManagementViewProps {
   members: DepartmentMember[];
   department: DepartmentInfo;
+  summary?: DepartmentUsersQuotaSummaryDto | null;
+  pagination?: StaffPaginationProps;
+  serverStatusFilter?: 'all' | 'active' | 'paused';
+  onServerStatusFilterChange?: (status: string) => void;
   onEditQuota: (member: DepartmentMember) => void;
   onAddMember: () => void;
-  onToggleStatus: (memberId: string) => void;
+  onToggleStatus?: (memberId: string) => void;
   onOffboardMember?: (member: DepartmentMember) => void;
   searchFilter: string;
   onSearchChange: (q: string) => void;
@@ -34,9 +49,11 @@ interface StaffManagementViewProps {
 export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   members,
   department,
+  summary,
+  pagination,
+  onServerStatusFilterChange,
   onEditQuota,
   onAddMember,
-  onToggleStatus,
   onOffboardMember,
   searchFilter,
   onSearchChange,
@@ -73,29 +90,41 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
 
   const subTeams = Array.from(new Set(members.map((m) => m.subTeam)));
 
-  const filteredMembers = members.filter((m) => {
-    const matchesSearch =
-      m.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      m.email.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      m.role.toLowerCase().includes(searchFilter.toLowerCase());
+  const getStatusPriority = (status: DepartmentMember['status']): number => {
+    if (status === 'active' || status === 'warning') return 0;
+    if (status === 'pending') return 1;
+    return 2;
+  };
 
-    const matchesTeam = selectedTeam === 'all' || m.subTeam === selectedTeam;
+  const filteredMembers = members
+    .filter((m) => {
+      const matchesSearch =
+        m.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
+        m.email.toLowerCase().includes(searchFilter.toLowerCase()) ||
+        m.role.toLowerCase().includes(searchFilter.toLowerCase());
 
-    const effectiveStatus = getEffectiveStatus(m);
-    const percent = m.allocatedQuotaGB > 0 ? (m.usedSpaceGB / m.allocatedQuotaGB) * 100 : 0;
-    const matchesStatus =
-      selectedStatus === 'all' ||
-      (selectedStatus === 'warning' && effectiveStatus !== 'pending' && percent >= 80) ||
-      (selectedStatus === 'active' && effectiveStatus === 'active') ||
-      (selectedStatus === 'pending' && effectiveStatus === 'pending') ||
-      (selectedStatus === 'paused' && effectiveStatus === 'paused');
+      const matchesTeam = selectedTeam === 'all' || m.subTeam === selectedTeam;
 
-    return matchesSearch && matchesTeam && matchesStatus;
-  });
+      const effectiveStatus = getEffectiveStatus(m);
+      const percent = m.allocatedQuotaGB > 0 ? (m.usedSpaceGB / m.allocatedQuotaGB) * 100 : 0;
+      const matchesStatus =
+        selectedStatus === 'all' ||
+        (selectedStatus === 'warning' && effectiveStatus !== 'pending' && percent >= 80) ||
+        (selectedStatus === 'active' && effectiveStatus === 'active') ||
+        (selectedStatus === 'pending' && effectiveStatus === 'pending') ||
+        (selectedStatus === 'paused' && effectiveStatus === 'paused');
 
-  const totalUsedSpace = members.reduce((acc, m) => acc + m.usedSpaceGB, 0);
-  const totalAllocated = members.reduce((acc, m) => acc + m.allocatedQuotaGB, 0);
-  const activeCount = members.filter((m) => getEffectiveStatus(m) === 'active').length;
+      return matchesSearch && matchesTeam && matchesStatus;
+    })
+    .sort((a, b) => getStatusPriority(getEffectiveStatus(a)) - getStatusPriority(getEffectiveStatus(b)));
+
+  const totalUsedSpace = summary
+    ? bytesToGB(summary.departmentUsedBytes)
+    : members.reduce((acc, m) => acc + m.usedSpaceGB, 0);
+  const totalAllocated = summary
+    ? bytesToGB(summary.totalAllocatedToUsersBytes)
+    : members.reduce((acc, m) => acc + m.allocatedQuotaGB, 0);
+  const activeCount = summary?.activeUsersCount ?? members.filter((m) => getEffectiveStatus(m) === 'active').length;
 
   const { departmentId } = useDepartment();
   const { toast } = useToast();
@@ -151,10 +180,6 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
             <span className="text-sm font-normal text-slate-400 ml-1.5 font-sans">GB</span>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Bình quân nhân sự:</span>
-            <span className="text-slate-700 font-semibold font-mono text-[10px]">
-              ~{activeCount > 0 ? (totalUsedSpace / activeCount).toFixed(1) : 0} GB / người
-            </span>
           </div>
         </div>
       </div>
@@ -202,7 +227,11 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
             <span className="text-slate-500 font-medium whitespace-nowrap">Trạng thái:</span>
             <select
               value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedStatus(next);
+                onServerStatusFilterChange?.(next);
+              }}
               className="px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-full text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
               <option value="all">Tất cả</option>
@@ -225,7 +254,6 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                 <th className="py-3 px-4">Nhân viên</th>
                 <th className="py-3 px-4">Chức danh & Nhóm</th>
                 <th className="py-3 px-4 min-w-[200px]">Hạn mức Quota</th>
-                <th className="py-3 px-4 text-center">Tệp tin</th>
                 <th className="py-3 px-4">Trạng thái</th>
                 <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
@@ -233,7 +261,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
             <tbody className="divide-y divide-slate-100">
               {filteredMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
                     Không tìm thấy nhân viên phù hợp với điều kiện tìm kiếm.
                   </td>
                 </tr>
@@ -253,7 +281,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                     >
                       {/* STT */}
                       <td className="py-3.5 px-4 text-center font-mono text-slate-400 font-medium">
-                        {index + 1}
+                        {pagination ? (pagination.pageNumber - 1) * pagination.pageSize + index + 1 : index + 1}
                       </td>
 
                       {/* Name & Email */}
@@ -297,36 +325,28 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                               {member.usedSpaceGB} GB / {member.allocatedQuotaGB} GB
                             </span>
                             <span
-                              className={`font-bold tabular-nums ${
-                                isHigh
+                              className={`font-bold tabular-nums ${isHigh
                                   ? 'text-rose-600'
                                   : isMedium
-                                  ? 'text-amber-600'
-                                  : 'text-blue-600'
-                              }`}
+                                    ? 'text-amber-600'
+                                    : 'text-blue-600'
+                                }`}
                             >
                               {percent}%
                             </span>
                           </div>
                           <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                             <div
-                              className={`h-full rounded-full transition-all duration-500 ${
-                                isHigh
+                              className={`h-full rounded-full transition-all duration-500 ${isHigh
                                   ? 'bg-rose-500'
                                   : isMedium
-                                  ? 'bg-amber-500'
-                                  : 'bg-blue-600'
-                              }`}
+                                    ? 'bg-amber-500'
+                                    : 'bg-blue-600'
+                                }`}
                               style={{ width: `${Math.min(100, percent)}%` }}
                             />
                           </div>
                         </div>
-                      </td>
-
-                      {/* File Count */}
-                      <td className="py-3.5 px-4 text-center font-semibold text-slate-700 tabular-nums">
-                        {member.fileCount.toLocaleString()}
-                        <span className="text-[10px] text-slate-400 ml-1 font-normal">tệp</span>
                       </td>
 
                       {/* Status */}
@@ -363,15 +383,6 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                           >
                             Hạn mức
                           </button>
-                          {effectiveStatus !== 'pending' && (
-                            <button
-                              onClick={() => onToggleStatus(member.id)}
-                              title={effectiveStatus === 'paused' ? 'Kích hoạt lại' : 'Tạm dừng đồng bộ'}
-                              className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
-                            >
-                              <Sliders className="w-3.5 h-3.5" />
-                            </button>
-                          )}
                           {onOffboardMember && member.role !== 'Trưởng phòng' && effectiveStatus !== 'paused' && effectiveStatus !== 'pending' && (
                             <button
                               onClick={() => onOffboardMember(member)}
@@ -390,6 +401,41 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
             </tbody>
           </table>
         </div>
+
+        {pagination && (
+          <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+            <div>
+              Hiển thị{' '}
+              <span className="font-semibold text-slate-800">{filteredMembers.length}</span> /{' '}
+              <span className="font-semibold text-slate-800">{pagination.totalCount}</span> nhân viên
+              {pagination.totalPages > 1 && (
+                <span className="ml-2 text-slate-400">
+                  (Trang {pagination.pageNumber}/{pagination.totalPages})
+                </span>
+              )}
+            </div>
+            {pagination.totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!pagination.hasPreviousPage || pagination.isLoading}
+                  onClick={() => pagination.onPageChange(pagination.pageNumber - 1)}
+                  className="px-3 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Trước
+                </button>
+                <button
+                  type="button"
+                  disabled={!pagination.hasNextPage || pagination.isLoading}
+                  onClick={() => pagination.onPageChange(pagination.pageNumber + 1)}
+                  className="px-3 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Sau
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Lời mời đang chờ */}

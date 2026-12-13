@@ -11,11 +11,26 @@ import {
   DepartmentDto,
 } from '../types';
 
+export interface EmployeesPaginationState {
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
 interface DepartmentContextType {
   departmentId: string | null;
   hasDepartment: boolean;
   summary: DepartmentUsersQuotaSummaryDto | null;
   employees: DepartmentEmployeeDto[];
+  employeesPagination: EmployeesPaginationState;
+  isEmployeesLoading: boolean;
+  employeeSearchTerm: string;
+  employeeIsActiveFilter: boolean | null;
+  setEmployeePage: (page: number) => void;
+  setEmployeeFilters: (filters: { searchTerm?: string; isActive?: boolean | null }) => void;
   isLoading: boolean;
   isMutating: boolean;
   error: string | null;
@@ -31,21 +46,93 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
   const { user, updateUser } = useAuth();
   const departmentId = departmentIdOverride || user?.departmentId || null;
 
+  const DEFAULT_PAGE_SIZE = 10;
   const [summary, setSummary] = useState<DepartmentUsersQuotaSummaryDto | null>(null);
   const [employees, setEmployees] = useState<DepartmentEmployeeDto[]>([]);
+  const [employeesPagination, setEmployeesPagination] = useState<EmployeesPaginationState>({
+    pageNumber: 1,
+    pageSize: DEFAULT_PAGE_SIZE,
+    totalPages: 1,
+    totalCount: 0,
+    hasPreviousPage: false,
+    hasNextPage: false,
+  });
+  const [employeeSearchTerm, setEmployeeSearchTerm] = useState<string>('');
+  const [employeeIsActiveFilter, setEmployeeIsActiveFilter] = useState<boolean | null>(null);
+  const [isEmployeesLoading, setIsEmployeesLoading] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isMutating, setIsMutating] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const loadedDeptIdRef = useRef<string | null>(null);
+  const queryRef = useRef({ pageNumber: 1, searchTerm: '', isActive: null as boolean | null });
+
+  const applyEmployeePageResult = useCallback((empPage: any) => {
+    setEmployees(empPage?.items || []);
+    setEmployeesPagination({
+      pageNumber: empPage?.pageNumber ?? 1,
+      pageSize: DEFAULT_PAGE_SIZE,
+      totalPages: Math.max(1, empPage?.totalPages ?? 1),
+      totalCount: empPage?.totalCount ?? (empPage?.items?.length ?? 0),
+      hasPreviousPage: Boolean(empPage?.hasPreviousPage),
+      hasNextPage: Boolean(empPage?.hasNextPage),
+    });
+  }, []);
 
   const loadDepartmentPayload = useCallback(async (deptId: string) => {
-    const [quotaSummary, empList] = await Promise.all([
+    const { pageNumber, searchTerm, isActive } = queryRef.current;
+    const [quotaSummary, empPage] = await Promise.all([
       departmentApi.getQuotaSummary(deptId),
-      departmentApi.getEmployees(deptId, 1, 100).catch(() => ({ items: [] })),
+      departmentApi.getEmployees(deptId, pageNumber, DEFAULT_PAGE_SIZE, searchTerm, isActive).catch(() => ({
+        items: [],
+        pageNumber: 1,
+        totalPages: 1,
+        totalCount: 0,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      })),
     ]);
     setSummary(quotaSummary);
-    setEmployees(empList?.items || []);
-  }, []);
+    applyEmployeePageResult(empPage);
+  }, [applyEmployeePageResult]);
+
+  const fetchEmployeesOnly = useCallback(async (
+    deptId: string,
+    pageNumber: number,
+    searchTerm: string,
+    isActive: boolean | null
+  ) => {
+    setIsEmployeesLoading(true);
+    try {
+      const empPage = await departmentApi.getEmployees(deptId, pageNumber, DEFAULT_PAGE_SIZE, searchTerm, isActive);
+      applyEmployeePageResult(empPage);
+    } catch (err) {
+      console.error('[DepartmentContext] Lỗi nạp danh sách nhân viên:', err);
+    } finally {
+      setIsEmployeesLoading(false);
+    }
+  }, [applyEmployeePageResult]);
+
+  const setEmployeePage = useCallback((page: number) => {
+    const nextPage = Math.max(1, page);
+    queryRef.current = { ...queryRef.current, pageNumber: nextPage };
+    if (departmentId) {
+      void fetchEmployeesOnly(departmentId, nextPage, queryRef.current.searchTerm, queryRef.current.isActive);
+    }
+  }, [departmentId, fetchEmployeesOnly]);
+
+  const setEmployeeFilters = useCallback((filters: { searchTerm?: string; isActive?: boolean | null }) => {
+    const nextSearch = filters.searchTerm !== undefined ? filters.searchTerm : queryRef.current.searchTerm;
+    const nextIsActive = filters.isActive !== undefined ? filters.isActive : queryRef.current.isActive;
+    if (nextSearch === queryRef.current.searchTerm && nextIsActive === queryRef.current.isActive) {
+      return;
+    }
+    queryRef.current = { pageNumber: 1, searchTerm: nextSearch, isActive: nextIsActive };
+    setEmployeeSearchTerm(nextSearch);
+    setEmployeeIsActiveFilter(nextIsActive);
+    if (departmentId) {
+      void fetchEmployeesOnly(departmentId, 1, nextSearch, nextIsActive);
+    }
+  }, [departmentId, fetchEmployeesOnly]);
 
   const fetchDepartmentData = useCallback(async (deptId: string) => {
     setIsLoading(true);
@@ -172,6 +259,12 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
         hasDepartment: !!departmentId,
         summary,
         employees,
+        employeesPagination,
+        isEmployeesLoading,
+        employeeSearchTerm,
+        employeeIsActiveFilter,
+        setEmployeePage,
+        setEmployeeFilters,
         isLoading,
         isMutating,
         error,

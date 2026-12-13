@@ -18,7 +18,6 @@ const makeInvitation = (over: Partial<PendingInvitationDto> = {}): PendingInvita
   tenantName: 'Tenant 1',
   departmentId: 'd1',
   departmentName: 'Phòng Kế toán',
-  quotaBytes: 5 * 1024 ** 3,
   createdAt: '2026-11-01T00:00:00Z',
   lastInvitationSentAt: null,
   tokenExpiresAt: hoursFromNow(48),
@@ -65,7 +64,7 @@ describe('PendingInvitationsTable', () => {
     expect(screen.getByText('Employee')).toBeInTheDocument();
     expect(screen.getByText('b@example.com')).toBeInTheDocument();
     expect(screen.getByText('DepartmentAdmin')).toBeInTheDocument();
-    expect(screen.getAllByText('5.0 GB')).toHaveLength(2);
+    expect(screen.queryByText('5.0 GB')).not.toBeInTheDocument();
   });
 
   it('shows the expired badge when isExpired is true even if tokenExpiresAt is in the future', async () => {
@@ -208,7 +207,6 @@ describe('PendingInvitationsTable', () => {
       'Vai trò',
       'Tổ chức',
       'Phòng ban',
-      'Hạn mức',
       'Trạng thái',
       'Hành động',
     ]);

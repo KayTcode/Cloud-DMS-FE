@@ -64,7 +64,6 @@ const invitation = (over: Partial<PendingInvitationDto> = {}): PendingInvitation
   tenantName: 'Công ty A',
   departmentId: null,
   departmentName: null,
-  quotaBytes: 1024 ** 3,
   createdAt: '2026-11-01T00:00:00Z',
   lastInvitationSentAt: null,
   tokenExpiresAt: new Date(Date.now() + 48 * 3600_000).toISOString(),

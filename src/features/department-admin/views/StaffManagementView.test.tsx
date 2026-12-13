@@ -186,4 +186,44 @@ describe('StaffManagementView - Offboard action button visibility', () => {
 
     mockPendingItems.length = 0;
   });
+
+  it('orders active and warning employees before pending and paused employees', () => {
+    const pendingMember: DepartmentMember = {
+      ...activeMember,
+      id: 'emp-pending',
+      name: 'Pending Employee',
+      email: 'pending@example.com',
+      status: 'pending',
+    };
+    const warningMember: DepartmentMember = {
+      ...activeMember,
+      id: 'emp-warning',
+      name: 'Warning Employee',
+      email: 'warning@example.com',
+      usedSpaceGB: 46,
+      allocatedQuotaGB: 50,
+      status: 'warning',
+    };
+
+    render(
+      <StaffManagementView
+        members={[pausedMember, pendingMember, warningMember, activeMember]}
+        department={mockDepartment}
+        onEditQuota={vi.fn()}
+        onAddMember={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOffboardMember={vi.fn()}
+        searchFilter=""
+        onSearchChange={vi.fn()}
+      />
+    );
+
+    const rows = screen.getAllByRole('row').slice(1);
+    const orderedNames = rows.map((row) => within(row).getAllByRole('cell')[1].textContent);
+
+    expect(orderedNames[0]).toContain('Warning Employee');
+    expect(orderedNames[1]).toContain('Active Employee');
+    expect(orderedNames[2]).toContain('Pending Employee');
+    expect(orderedNames[3]).toContain('E2 Nguyen');
+  });
 });

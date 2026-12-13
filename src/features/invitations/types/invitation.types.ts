@@ -13,7 +13,6 @@ export interface PendingInvitationDto {
   tenantName: string | null;
   departmentId: string | null;
   departmentName: string | null;
-  quotaBytes: number;
   createdAt: string;
   lastInvitationSentAt: string | null;
   tokenExpiresAt: string;

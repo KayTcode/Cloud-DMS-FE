@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, HardDrive, AlertCircle, Info, Sparkles } from 'lucide-react';
 import { quotaApi } from '../api/quotaApi';
 import { QuotaRequestDto } from '../types/quota.types';
-import { GB_IN_BYTES, bytesToGB, checkAvailability } from '../utils/quotaAvailability';
+import { checkAvailability } from '../utils/quotaAvailability';
 import { QuotaUnit, UNIT_BYTES, unitToBytes, formatQuotaAuto } from '@/utils/quotaUnitUtils';
 
 interface RequestQuotaModalProps {
@@ -34,9 +34,12 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
       if (initialRequestedBytes < UNIT_BYTES.GB) {
         setRequestedUnit('MB');
         setRequestedAmount(Math.max(1, Math.ceil(initialRequestedBytes / UNIT_BYTES.MB)));
+      } else if (initialRequestedBytes >= UNIT_BYTES.TB) {
+        setRequestedUnit('TB');
+        setRequestedAmount(Math.ceil(initialRequestedBytes / UNIT_BYTES.TB));
       } else {
         setRequestedUnit('GB');
-        setRequestedAmount(Math.ceil(initialRequestedBytes / GB_IN_BYTES));
+        setRequestedAmount(Math.ceil(initialRequestedBytes / UNIT_BYTES.GB));
       }
     }
   }, [isOpen, initialRequestedBytes]);
@@ -97,7 +100,15 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
   const quickChoices: { amount: number; unit: QuotaUnit }[] =
     maxAvailableBytes != null && maxAvailableBytes < UNIT_BYTES.GB
       ? [100, 250, 500, 750].map((amount) => ({ amount, unit: 'MB' as QuotaUnit }))
-      : [2, 5, 10, 20, 50].map((amount) => ({ amount, unit: 'GB' as QuotaUnit }));
+      : maxAvailableBytes == null || maxAvailableBytes >= UNIT_BYTES.TB
+        ? [
+            { amount: 5, unit: 'GB' },
+            { amount: 20, unit: 'GB' },
+            { amount: 100, unit: 'GB' },
+            { amount: 1, unit: 'TB' },
+            { amount: 2, unit: 'TB' },
+          ]
+        : [2, 5, 10, 20, 50].map((amount) => ({ amount, unit: 'GB' as QuotaUnit }));
 
   return (
     <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs ${!isOpen ? 'hidden' : ''}`}>
@@ -148,7 +159,7 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
             <div className="flex gap-2">
               <input
                 type="number"
-                min={1}
+                min={0.01}
                 step="any"
                 required
                 value={requestedAmount || ''}
@@ -164,6 +175,7 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
               >
                 <option value="MB">MB</option>
                 <option value="GB">GB</option>
+                <option value="TB">TB</option>
               </select>
             </div>
             <div className="mt-1 text-[11px] text-slate-500">
@@ -196,7 +208,7 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
               <div className="mt-2.5 p-3 bg-blue-50/70 border border-blue-100 rounded-xl flex items-start gap-2.5 text-xs text-blue-800">
                 <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <span>
-                  Hạn mức còn trống của cấp trên: <strong>{bytesToGB(maxAvailableBytes)} GB</strong>.
+                  Hạn mức còn trống của cấp trên: <strong>{formatQuotaAuto(maxAvailableBytes)}</strong>.
                 </span>
               </div>
             ) : (
