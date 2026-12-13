@@ -29,6 +29,7 @@ import { userApi } from '@/features/user/api/userApi';
 import { getMeApi } from '@/features/auth/api/authApi';
 import { DepartmentDriveContainer as DepartmentFilesView } from '@/features/department-admin/views/DepartmentDriveContainer';
 import { SharedStoreView } from '@/features/department-admin/views/SharedStoreView';
+import apiClient from '@/api/axiosClient';
 
 const file = { id: 'file', name: 'report.txt', archiveKind: 'file', sizeBytes: 10, folderId: null, createdAt: '2026-12-12' };
 const ordinaryFile = { ...file, type: 'file' as const, archiveKind: 'file' as const, parentId: null, size: 10, sizeFormatted: '10 B',
@@ -53,6 +54,46 @@ function drop(container: HTMLElement) {
   fireEvent.dragStart(container.querySelector('[data-move-file="file"]')!, { dataTransfer });
   fireEvent.drop(container.querySelector('[data-move-folder="folder"]')!, { dataTransfer });
 }
+
+function useNumericFolderResponse(shared = false, changes: Record<string, unknown> = {}, isReadOnly = false) {
+  // Exercise the actual folder API adapter, rather than returning normalized DTOs from a spy.
+  vi.mocked(folderApi.getRoot).mockRestore();
+  vi.mocked(folderApi.getDriveChildren).mockRestore();
+  return vi.spyOn(apiClient, 'get').mockResolvedValue({ value: { ...tree(), isReadOnly,
+    folders: [{ ...folder, driveKind: shared ? 1 : 0, driveOwnerId: shared ? 'department' : 'user', ...changes }] } });
+}
+
+it.each([
+  ['employee', 'grid'], ['employee', 'list'], ['department-private', 'grid'],
+  ['department-private', 'list'], ['department-shared', 'grid'], ['department-shared', 'list'],
+])('moves %s files in %s using numeric folder API responses', async (kind, layout) => {
+  if (kind !== 'employee') auth.user.role = 'DepartmentAdmin';
+  const get = useNumericFolderResponse(kind === 'department-shared');
+  const view = render(kind === 'employee' ? <UserPortal /> : kind === 'department-private'
+    ? <DepartmentFilesView department={department} availableQuotaGB={10} /> : <SharedStoreView />);
+  await screen.findByText('Destination');
+  await screen.findByText('report.txt');
+  if (layout === 'list') fireEvent.click(screen.getByTitle('Xem dạng danh sách'));
+  await waitFor(() => expect(view.container.querySelector('[data-move-file="file"]')).toHaveAttribute('draggable', 'true'));
+  drop(view.container);
+  await screen.findByText('Đã di chuyển “report.txt”.');
+  expect(fileMoveApi.move).toHaveBeenCalledExactlyOnceWith('file', 'folder', expect.any(String));
+  expect(get).toHaveBeenCalledWith('/drive/children', expect.objectContaining({ params: expect.objectContaining({
+    drive: kind === 'department-shared' ? 'shared' : 'personal',
+  }) }));
+});
+
+it.each(['employee-shared', 'department-readonly', 'other-owner', 'other-drive', 'handover-recipient'])(
+  'preserves %s restrictions after numeric normalization', async kind => {
+    auth.user.role = kind === 'employee-shared' || kind === 'other-owner' || kind === 'other-drive' ? 'Employee' : 'DepartmentAdmin';
+    useNumericFolderResponse(kind === 'employee-shared', kind === 'other-owner' ? { driveOwnerId: 'someone-else' }
+      : kind === 'other-drive' ? { driveKind: 1 } : kind === 'handover-recipient' ? { isHandoverRecipient: true } : {}, kind === 'department-readonly');
+    const view = render(kind === 'employee-shared' ? <SharedStoreView /> : auth.user.role === 'Employee'
+      ? <UserPortal /> : <DepartmentFilesView department={department} availableQuotaGB={10} />);
+    await screen.findByText('Destination'); await screen.findByText('report.txt');
+    drop(view.container);
+    expect(fileMoveApi.move).not.toHaveBeenCalled();
+  });
 
 it.each(['employee', 'department-private', 'department-shared'])('connects %s to the move endpoint and refreshes the correct logical drive', async kind => {
   if (kind !== 'employee') auth.user.role = 'DepartmentAdmin';
