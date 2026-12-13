@@ -224,7 +224,7 @@ const TenantPortalContent: React.FC<TenantPortalProps> = ({ tenantId: propTenant
 
           {/* Tab 6: Hồ sơ cá nhân */}
           {activeTab === 'settings' && (
-            <TenantSettingsView onBackToOverview={() => setActiveTab('overview')} />
+            <TenantSettingsView onBackToOverview={() => setActiveTab('overview')} onOrganizationSaved={() => refreshTenantData(effectiveTenantId ?? undefined)} />
           )}
         </div>
       )}

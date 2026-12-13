@@ -19,5 +19,5 @@ export const saveOwnProfile = async (values: ProfileFields): Promise<void> => {
 };
 export const getOrganizationInformation = (kind: OrganizationKind): Promise<OrganizationInformation> =>
   apiClient.get<any, OrganizationInformation>('/' + kind + '/information');
-export const saveOrganizationInformation = (kind: OrganizationKind, values: Pick<OrganizationInformation, 'name' | 'description'>): Promise<OrganizationInformation> =>
-  apiClient.put<any, OrganizationInformation>('/' + kind + '/information', { name: values.name, description: values.description });
+export const saveOrganizationInformation = (kind: OrganizationKind, values: Pick<OrganizationInformation, 'code' | 'name' | 'description'>): Promise<OrganizationInformation> =>
+  apiClient.put<any, OrganizationInformation>('/' + kind + '/information', { code: values.code.trim(), name: values.name, description: values.description });

@@ -1,12 +1,14 @@
 import { OwnProfileForm } from '@/features/profile/OwnProfileForm';
+import { OrganizationInformationForm } from '@/features/profile/OrganizationInformationForm';
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 interface TenantSettingsViewProps {
   onBackToOverview: () => void;
+  onOrganizationSaved?: () => Promise<void>;
 }
 
-export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({ onBackToOverview }) => (
+export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({ onBackToOverview, onOrganizationSaved }) => (
   <div className="w-full max-w-3xl space-y-4 animate-in fade-in duration-150">
     <div className="flex items-center justify-between gap-3">
       <div>
@@ -23,6 +25,7 @@ export const TenantSettingsView: React.FC<TenantSettingsViewProps> = ({ onBackTo
     </div>
     <div className="space-y-6 mt-4">
       <OwnProfileForm />
+      <OrganizationInformationForm kind="tenant" onSaved={onOrganizationSaved} />
     </div>
   </div>
 );

@@ -43,8 +43,8 @@ export function OrganizationInformationForm({ kind, onSaved }: { kind: Organizat
     {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{message}</p>}
     {loading ? <p className="text-xs text-slate-500">Đang tải thông tin...</p> : !value ? <button onClick={load} className={profileButton}>Thử lại</button> :
       <form onSubmit={save} className="space-y-3.5">
-        <label className={`${profileLabel} max-w-xs`}>Mã định danh<input className={`${profileInput} bg-slate-50 text-slate-500`} value={value.code} readOnly /></label>
         <fieldset disabled={saving} className="max-w-2xl space-y-3">
+          <label className={`${profileLabel} max-w-xs`}>Mã định danh<input className={profileInput} required maxLength={50} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" value={value.code} onChange={e => { setMessage(''); setValue({ ...value, code: e.target.value }); }} /></label>
           <label className={profileLabel}>Tên<input className={profileInput} required maxLength={200} value={value.name} onChange={e => { setMessage(''); setValue({ ...value, name: e.target.value }); }} /></label>
           <label className={profileLabel}>Mô tả<textarea rows={3} className={`${profileInput} h-auto min-h-20 resize-y py-2`} maxLength={500} value={value.description ?? ''} onChange={e => { setMessage(''); setValue({ ...value, description: e.target.value || null }); }} /></label>
         </fieldset>
