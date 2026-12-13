@@ -4,7 +4,7 @@ import apiClient from '@/api/axiosClient';
 
 export const DEFAULT_RETENTION_DAYS = 30;
 export const MIN_RETENTION_DAYS = 1;
-export const MAX_RETENTION_DAYS = 3650;
+export const MAX_RETENTION_DAYS = 36500; // ~100 năm; fallback khi API không trả về policy
 
 export interface RetentionPolicy {
   maxRetentionDays: number;

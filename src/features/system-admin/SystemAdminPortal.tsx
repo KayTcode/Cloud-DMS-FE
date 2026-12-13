@@ -67,6 +67,8 @@ export const SystemAdminPortal: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoadingTenants, setIsLoadingTenants] = useState(false);
+  // Tăng sau khi tạo tổ chức xong để bảng "Lời mời đang chờ" trong TenantManagementView tải lại
+  const [invitationsReloadSignal, setInvitationsReloadSignal] = useState(0);
 
   // Dữ liệu cho các phần khác (Nhật ký hoạt động, Cấu hình Storage, Audit Logs)
   const [activities, setActivities] = useState<SystemActivityItem[]>([]);
@@ -100,6 +102,37 @@ export const SystemAdminPortal: React.FC = () => {
     } catch (err: any) {
       console.error('Error fetching system tenants:', err);
       if (throwOnError) throw err;
+    } finally {
+      setIsLoadingTenants(false);
+    }
+  }, []);
+
+  // Tải lại trang 1 sau khi tạo tổ chức: thử lại đến khi API đọc thành công VÀ thấy tổ chức mới
+  // (so theo tên), tránh phải F5. Hết lượt thì áp dụng kết quả cuối cùng lấy được.
+  const refreshTenantsAfterCreate = useCallback(async (createdName: string) => {
+    const target = createdName.trim().toLowerCase();
+    const delaysMs = [0, 500, 1000, 1500, 2000];
+    let lastResult: Awaited<ReturnType<typeof getSystemTenantsApi>> | null = null;
+    setIsLoadingTenants(true);
+    try {
+      for (const delay of delaysMs) {
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+        try {
+          const result = await getSystemTenantsApi({ pageNumber: 1, pageSize: 10, searchTerm: '' }, true);
+          lastResult = result;
+          if (result.items.some((t) => t.name?.trim().toLowerCase() === target)) break;
+        } catch {
+          // Scope bảo mật còn đang cập nhật — thử lại ở vòng sau
+        }
+      }
+      if (lastResult) {
+        setTenants(lastResult.items);
+        setCurrentPage(lastResult.pageNumber);
+        setTotalPages(lastResult.totalPages);
+        setTotalCount(lastResult.totalCount);
+      }
+      // Scope đã mở khóa (hoặc hết lượt) — cho bảng lời mời tải lại để hiện TenantAdmin Chờ kích hoạt
+      setInvitationsReloadSignal((v) => v + 1);
     } finally {
       setIsLoadingTenants(false);
     }
@@ -211,8 +244,9 @@ export const SystemAdminPortal: React.FC = () => {
       };
       setActivities((prev) => [newActivity, ...prev]);
 
-      // Tải lại trang 1 để thấy bản ghi vừa tạo
-      fetchTenants(1, '');
+      // Tải lại trang 1 để thấy bản ghi vừa tạo — có retry vì ngay sau khi tạo, scope bảo mật
+      // đang khóa (IsUpdating) ~1-2s nên request đọc có thể lỗi tạm thời hoặc chưa thấy bản ghi mới.
+      void refreshTenantsAfterCreate(payload.name);
     } catch (err: any) {
       addToast('error', err.message || 'Lỗi khi tạo tổ chức.');
       throw err;
@@ -282,6 +316,7 @@ export const SystemAdminPortal: React.FC = () => {
           onOpenCreateModal={() => setIsCreateModalOpen(true)}
           onSelectTenant={(t) => setSelectedQuickTenant(t)}
           onRefreshTenants={() => fetchTenants(currentPage, searchQuery)}
+          invitationsReloadSignal={invitationsReloadSignal}
         />
       )}
 

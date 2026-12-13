@@ -44,6 +44,8 @@ interface StaffManagementViewProps {
   searchFilter: string;
   onSearchChange: (q: string) => void;
   onBackToHub?: () => void;
+  /** Đổi giá trị để bảng "Lời mời đang chờ" tải lại (vd. sau khi thêm nhân viên qua modal). */
+  invitationsReloadToken?: number;
 }
 
 export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
@@ -57,6 +59,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   onOffboardMember,
   searchFilter,
   onSearchChange,
+  invitationsReloadToken,
 }) => {
   const [selectedTeam, setSelectedTeam] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
@@ -445,6 +448,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
         </h3>
         <PendingInvitationsTable
           departmentId={departmentId ?? undefined}
+          reloadToken={invitationsReloadToken}
           onItemsLoaded={setPendingInvitations}
           onResent={(r) => toast.success(resendToastMessage(r))}
           onCancelled={(r) => toast.success(cancelToastMessage(r))}

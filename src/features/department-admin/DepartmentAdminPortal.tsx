@@ -63,6 +63,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
     refreshData,
     allocateQuota,
     createEmployee,
+    dataVersion,
   } = useDepartment();
 
   const [activeTab, setActiveTab] = useState<DepartmentNavTab>('hub');
@@ -365,6 +366,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
                 else if (status === 'paused') setEmployeeFilters({ isActive: false });
                 else setEmployeeFilters({ isActive: null });
               }}
+              invitationsReloadToken={dataVersion}
               onEditQuota={(m) => setSelectedMemberForQuota(m)}
               onAddMember={() => setIsAddMemberOpen(true)}
               onOffboardMember={(m) => setSelectedMemberForOffboard(m)}
