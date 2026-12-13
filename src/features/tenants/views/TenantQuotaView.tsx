@@ -176,10 +176,6 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
               </p>
             </div>
           </div>
-          <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1.5 self-start sm:self-auto">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span>Điều phối tự động thông minh (FIFO)</span>
-          </div>
         </div>
 
         {!tenant.allocations || tenant.allocations.length === 0 ? (
