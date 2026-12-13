@@ -1,4 +1,5 @@
 import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
+import { PersonalQuotaNotice } from './components/PersonalQuotaNotice';
 import type { ShareTarget } from '@/features/drive/components/ShareModal';
 import { isOpenableArchive } from '@/features/drive/utils/archiveItem';
 import { ArchiveExplorerBoundary } from '@/features/drive/components/ArchiveBrowser';
@@ -541,6 +542,9 @@ export const UserPortal: React.FC = () => {
       )}
 
       {/* Main Tab View */}
+      {activeTab === 'documents' && activeFilter !== 'trash' && (
+        <PersonalQuotaNotice quota={personalQuota} onRefresh={fetchPersonalQuota} />
+      )}
       <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)}
         onPackageUpdated={() => { void fetchDriveItems(currentFolderId); void fetchPersonalQuota(); }}
         rootLabel={activeTab === 'shared' ? 'Được chia sẻ' : 'Drive của tôi'}

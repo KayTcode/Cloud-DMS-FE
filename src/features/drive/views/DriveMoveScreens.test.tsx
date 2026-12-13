@@ -25,6 +25,8 @@ import { folderApi } from '../api/folderApi';
 import { driveApi } from '../api/driveApi';
 import { driveTrashApi } from '../api/driveTrashApi';
 import { UserPortal } from '@/features/user/UserPortal';
+import { userApi } from '@/features/user/api/userApi';
+import { getMeApi } from '@/features/auth/api/authApi';
 import { DepartmentDriveContainer as DepartmentFilesView } from '@/features/department-admin/views/DepartmentDriveContainer';
 import { SharedStoreView } from '@/features/department-admin/views/SharedStoreView';
 
@@ -36,6 +38,8 @@ const department: any = { id: 'department', name: 'Department', allocatedQuotaGB
 const tree = () => ({ files: [file], folders: [folder], breadcrumb: [], isReadOnly: false });
 beforeEach(() => {
   vi.restoreAllMocks(); vi.clearAllMocks(); auth.user.role = 'Employee'; auth.user.departmentId = 'department';
+  vi.mocked(userApi.getMyQuota).mockResolvedValue(null as any);
+  vi.mocked(getMeApi).mockResolvedValue({} as any);
   vi.spyOn(folderApi, 'getRoot').mockResolvedValue(tree() as any);
   vi.spyOn(folderApi, 'getDriveChildren').mockResolvedValue(tree() as any);
   vi.spyOn(driveApi, 'getDriveItems').mockResolvedValue([ordinaryFile]);
@@ -78,4 +82,15 @@ it('blocks private handover writes when the department listing is read-only', as
   await screen.findByText('report.txt');
   expect(view.container.querySelector('[data-move-file="file"]')).toHaveAttribute('draggable', 'false');
   drop(view.container); expect(fileMoveApi.move).not.toHaveBeenCalled();
+});
+
+it('shows a transferred employee their zero quota and refreshes after the department admin grants capacity', async () => {
+  vi.mocked(userApi.getMyQuota).mockResolvedValue({ userId: 'user', fullName: 'User', quotaBytes: 0,
+    usedBytes: 0, availableBytes: 0, usagePercent: 0 });
+  render(<UserPortal />);
+  expect(await screen.findByText(/chưa được cấp hạn mức lưu trữ/)).toHaveTextContent('liên hệ Trưởng phòng');
+  vi.mocked(userApi.getMyQuota).mockResolvedValue({ userId: 'user', fullName: 'User', quotaBytes: 1024,
+    usedBytes: 0, availableBytes: 1024, usagePercent: 0 });
+  fireEvent.click(screen.getByRole('button', { name: 'Cập nhật hạn mức' }));
+  await waitFor(() => expect(screen.queryByText(/chưa được cấp hạn mức lưu trữ/)).toBeNull());
 });
