@@ -22,6 +22,7 @@ import { documentApi } from '../api/documentApi';
 import { driveApi, formatBytes, FileShareRecipient, detectFileType } from '@/features/drive/api/driveApi';
 import { DriveItem } from '@/features/drive/types';
 import { ShareModal } from '@/features/drive/components/ShareModal';
+import { FileActivitySection } from './FileActivitySection';
 import { DocumentDetailsDto, DocumentMetadataDto } from '../types/document.types';
 
 interface DocumentDetailsModalProps {
@@ -594,6 +595,8 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                   )}
                 </div>
               )}
+
+              {activeTab === 'details' && <FileActivitySection fileId={details.fileId} />}
 
               {/* Bottom Actions Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-100">

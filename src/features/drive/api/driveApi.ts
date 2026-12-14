@@ -717,6 +717,15 @@ export const driveApi = {
     return res?.value ?? res?.data ?? res ?? [];
   },
 
+  getFileActivity: async (
+    fileId: string,
+    pageNumber = 1,
+    pageSize = 20,
+  ): Promise<{ items: FileActivityItem[]; hasNextPage: boolean }> => {
+    const res: any = await apiClient.get(`/files/${fileId}/activity`, { params: { pageNumber, pageSize } });
+    return res?.value ?? res?.data ?? res;
+  },
+
   rollbackFileVersion: async (fileId: string, version: number): Promise<any> => {
     const res: any = await apiClient.post(`/files/${fileId}/versions/${version}/rollback`);
     return res?.value ?? res?.data ?? res;
@@ -737,6 +746,13 @@ export const driveApi = {
     window.URL.revokeObjectURL(url);
   },
 };
+
+export interface FileActivityItem {
+  occurredAt: string;
+  actorName: string;
+  action: string;
+  version: number | null;
+}
 
 export interface FileVersionDto {
   id: string;
