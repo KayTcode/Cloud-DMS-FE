@@ -1002,6 +1002,15 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 <ShieldCheck className="w-2.5 h-2.5 text-emerald-500" /> Đã quét virus
                               </span>
                             )}
+                            {/* Tệp vừa tải lên, đang chờ worker nền quét virus */}
+                            {file.scanStatus === 'Pending' && (
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-sky-50 text-sky-700 border border-sky-200/60 rounded text-[9px] font-medium"
+                                title="Tệp đang được quét virus"
+                              >
+                                <Loader2 className="w-2.5 h-2.5 text-sky-500 animate-spin" /> Đang quét virus
+                              </span>
+                            )}
                             {driveKind === 'DepartmentShared' && file.authorName && (
                               <span className="text-slate-500 truncate max-w-[80px]" title={file.authorName}>
                                 {file.authorName}
@@ -1131,6 +1140,12 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   {file.scanStatus === 'Clean' && (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] rounded font-medium mt-0.5 mr-1">
                                       <ShieldCheck className="w-3 h-3" /> Đã quét virus
+                                    </span>
+                                  )}
+                                  {/* Tệp vừa tải lên, đang chờ worker nền quét virus */}
+                                  {file.scanStatus === 'Pending' && (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-sky-100 text-sky-700 text-[10px] rounded font-medium mt-0.5 mr-1">
+                                      <Loader2 className="w-3 h-3 animate-spin" /> Đang quét virus
                                     </span>
                                   )}
                                   <RetentionBadge expiresAt={file.expiresAt} className="mt-0.5" />
