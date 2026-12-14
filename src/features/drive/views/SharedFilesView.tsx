@@ -32,6 +32,7 @@ import { driveApi } from '../api/driveApi';
 import { SharedFolderBrowser } from '../components/SharedFolderBrowser';
 import { SharedByMeView } from '../components/SharedByMeView';
 import { DocumentDetailsModal } from '@/features/document-submission';
+import { KeywordTags, splitKeywords } from '../components/KeywordTags';
 
 export interface SharedFilesViewProps {
   onOpenItem?: (file: DriveItem) => void;
@@ -123,6 +124,7 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
   const toDriveItem = (item: SharedFileItem): DriveItem => {
     return {
       id: item.id,
+      resourceRef: item.resourceRef,
       archiveKind: item.archiveKind,
       originalSizeBytes: item.originalSizeBytes,
       name: item.name,
@@ -139,7 +141,8 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
       starred: false,
       trashed: false,
       sharedWith: ['me'],
-      tags: [item.fileType?.toUpperCase() || 'FILE'],
+      tags: splitKeywords(item.metadata?.keywords),
+      metadata: item.metadata,
       department: item.department,
       scanStatus: (item.scanStatus as DriveItem['scanStatus']) ?? null,
     };
@@ -572,6 +575,7 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
                   </div>
                 </div>
 
+                <KeywordTags keywords={file.metadata?.keywords} />
                 {/* Owner info */}
                 <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50/70 border border-slate-100">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 shadow-2xs">
@@ -652,6 +656,7 @@ export const SharedFilesView: React.FC<SharedFilesViewProps> = ({
                             )}
                             <span className="uppercase font-mono">{file.extension}</span>
                           </div>
+                          <KeywordTags keywords={file.metadata?.keywords} />
                         </div>
                       </div>
                     </td>

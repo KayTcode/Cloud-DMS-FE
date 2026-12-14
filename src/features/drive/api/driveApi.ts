@@ -90,6 +90,10 @@ export const mapSharedFileItemDto = (dto: any): SharedFileItem => {
   const { type: fileType, ext } = detectFileType(name, dto.contentType);
   const sizeBytes = dto.originalSizeBytes ?? dto.sizeBytes ?? dto.size ?? 0;
   const sharedAt = dto.sharedAt || dto.createdAt || new Date().toISOString();
+  // Older shared responses expose metadata flat; current responses also supply the full object.
+  const metadata = dto.metadata ?? (dto.keywords != null || dto.title != null || dto.author != null || dto.abstract != null
+    ? { id: '', fileEntryId: dto.id, title: dto.title ?? '', author: dto.author ?? '',
+        keywords: dto.keywords ?? null, abstract: dto.abstract ?? null } : null);
 
   return {
     id: dto.resourceType === 'archiveEntry' ? archiveEntryKey(dto.id) : dto.id,
@@ -120,10 +124,10 @@ export const mapSharedFileItemDto = (dto: any): SharedFileItem => {
     department: dto.departmentName || undefined,
     createdAt: dto.createdAt ? new Date(dto.createdAt).toLocaleDateString('vi-VN') : '',
     scanStatus: dto.scanStatus || 'Clean',
-    metadata: dto.metadata ? {
-      ...dto.metadata,
-      releaseYear: dto.metadata.issueYear || dto.metadata.releaseYear || 0,
-      issueYear: dto.metadata.issueYear || dto.metadata.releaseYear || 0,
+    metadata: metadata ? {
+      ...metadata,
+      releaseYear: metadata.issueYear ?? metadata.releaseYear ?? 0,
+      issueYear: metadata.issueYear ?? metadata.releaseYear ?? 0,
     } : null,
   };
 };
