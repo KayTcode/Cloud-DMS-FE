@@ -16,7 +16,7 @@ const ACTION_LABELS: Record<string, string> = {
   Purged: 'xoá vĩnh viễn',
 };
 
-export const FileActivitySection: React.FC<{ fileId: string }> = ({ fileId }) => {
+const FileActivityList: React.FC<{ fileId: string }> = ({ fileId }) => {
   const [items, setItems] = useState<FileActivityItem[]>([]);
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
@@ -76,3 +76,8 @@ export const FileActivitySection: React.FC<{ fileId: string }> = ({ fileId }) =>
     </div>
   );
 };
+
+// key theo fileId: doi tep thi remount, state (items/page/hasNext/error) luon bat dau lai tu trang 1.
+export const FileActivitySection: React.FC<{ fileId: string }> = ({ fileId }) => (
+  <FileActivityList key={fileId} fileId={fileId} />
+);

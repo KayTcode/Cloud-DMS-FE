@@ -50,6 +50,31 @@ describe('FileActivitySection', () => {
     expect(await screen.findByText(/thực hiện thao tác/)).toBeTruthy();
   });
 
+  it('resets rows and page when fileId changes', async () => {
+    mock
+      .mockResolvedValueOnce({
+        items: [{ occurredAt: at, actorName: 'A1', action: 'Uploaded', version: null }],
+        hasNextPage: true,
+      })
+      .mockResolvedValueOnce({
+        items: [{ occurredAt: at, actorName: 'A2', action: 'Renamed', version: null }],
+        hasNextPage: true,
+      })
+      .mockResolvedValueOnce({
+        items: [{ occurredAt: at, actorName: 'B1', action: 'Shared', version: null }],
+        hasNextPage: false,
+      });
+    const { rerender } = render(<FileActivitySection fileId="A" />);
+    fireEvent.click(await screen.findByText('Xem thêm'));
+    await screen.findByText(/A2/);
+    rerender(<FileActivitySection fileId="B" />);
+    await screen.findByText(/B1/);
+    expect(screen.queryByText(/A1/)).toBeNull();
+    expect(screen.queryByText(/A2/)).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(mock).toHaveBeenLastCalledWith('B', 1);
+  });
+
   it('Xem thêm loads page 2 and appends', async () => {
     mock
       .mockResolvedValueOnce({
