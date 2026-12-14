@@ -76,11 +76,14 @@ it('combines provider selection and quota records in one tab without the overvie
   expect(screen.getByText('Mã: ACME')).toBeInTheDocument();
   expect(screen.queryByText(/internal-tenant-id|ID:/)).not.toBeInTheDocument();
   const values = {
-    'Tổng hạn mức Tenant hiện tại': '100 GB', 'Có thể cấp thêm từ kho này': '15 GB',
+    'Tổng hạn mức Tenant hiện tại': '100 GB',
     'Dữ liệu toàn Tenant': '20 GB', 'Dung lượng chưa dùng của Tenant': '80 GB', 'Có thể thu hồi toàn Tenant': '30 GB',
     'Đã cấp phòng ban': '70 GB', 'Dữ liệu phòng ban': '15 GB', 'Chưa dùng trong phòng ban': '55 GB',
   };
   Object.entries(values).forEach(([label, value]) => expect(metric(label).querySelector('dd')).toHaveTextContent(value));
+  for (const label of ['Có thể cấp thêm từ kho này', 'Có thể thu hồi từ kho này', 'Quota Tenant chưa phân bổ trên kho này']) {
+    expect(screen.queryByText(label)).not.toBeInTheDocument();
+  }
   expect(screen.queryByText(/Bấm vào thẻ|Chỉ thu hồi phần|Tối đa:|≈/)).not.toBeInTheDocument();
   expect(screen.getByLabelText(/Hạn mức Tenant trên kho đã chọn/)).toHaveValue(60);
 });
@@ -110,7 +113,6 @@ it('updates provider-specific figures inline, grants from that source and refres
   expect(api.providers).toHaveBeenCalledTimes(2);
   expect(metric('Đã cấp Tenant trên kho này')).toHaveTextContent('50 GB');
   expect(metric('Đã cấp Tenant khác trên kho này')).toHaveTextContent('40 GB');
-  expect(metric('Có thể cấp thêm từ kho này')).toHaveTextContent('0 GB');
 });
 
 it('keeps protected minimums and zero/empty validation in the redesigned form', async () => {

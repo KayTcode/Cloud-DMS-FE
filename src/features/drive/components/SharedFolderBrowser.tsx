@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Folder, Download, ChevronRight, RefreshCw, FolderOpen, Eye, FileText } from 'lucide-react';
 import { driveApi } from '../api/driveApi';
 import { SharedFileItem } from '../types';
+import { KeywordTags } from './KeywordTags';
 
 interface Props {
   onFolderChange?: (id?: string) => void;
@@ -164,6 +165,7 @@ export const SharedFolderBrowser: React.FC<Props> = ({
                           {file.name}
                         </button>
                       </div>
+                      <KeywordTags keywords={file.metadata?.keywords} />
                       <div className="flex items-center justify-end gap-1 pt-2 border-t border-slate-100">
                         <button
                           type="button"
@@ -198,13 +200,16 @@ export const SharedFolderBrowser: React.FC<Props> = ({
                     key={file.id}
                     className="flex items-center justify-between gap-3 px-3.5 py-2 hover:bg-blue-50/30 transition-colors"
                   >
-                    <button
-                      type="button"
-                      className="text-xs font-medium text-slate-700 hover:text-blue-600 hover:underline text-left truncate cursor-pointer"
-                      onClick={() => onOpenFile(file)}
-                    >
-                      {file.name}
-                    </button>
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        className="text-xs font-medium text-slate-700 hover:text-blue-600 hover:underline text-left truncate cursor-pointer"
+                        onClick={() => onOpenFile(file)}
+                      >
+                        {file.name}
+                      </button>
+                      <KeywordTags keywords={file.metadata?.keywords} />
+                    </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"

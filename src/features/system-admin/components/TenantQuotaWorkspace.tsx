@@ -64,9 +64,6 @@ export function TenantQuotaWorkspace({ editor: e }: Props) {
         <Metric label="Đã phân bổ cấp dưới trên kho này" value={assigned} />
         <Metric label="Dữ liệu Tenant trên kho này" value={used} />
         <Metric label="Dung lượng Tenant chưa dùng trên kho này" value={remainingQuota(granted, used)} />
-        <Metric label="Quota Tenant chưa phân bổ trên kho này" value={remainingQuota(granted, assigned)} />
-        <Metric label="Có thể cấp thêm từ kho này" value={extra} accent />
-        <Metric label="Có thể thu hồi từ kho này" value={remainingQuota(granted, e.minAllowedBytes)} accent />
         <Metric label="Hạn mức tối thiểu trên kho này" value={e.minAllowedBytes} />
         <Metric label="Hạn mức tối đa trên kho này" value={e.providerAvailable ? e.maxAllowedBytes : null} />
       </dl>

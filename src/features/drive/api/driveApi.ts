@@ -90,6 +90,10 @@ export const mapSharedFileItemDto = (dto: any): SharedFileItem => {
   const { type: fileType, ext } = detectFileType(name, dto.contentType);
   const sizeBytes = dto.originalSizeBytes ?? dto.sizeBytes ?? dto.size ?? 0;
   const sharedAt = dto.sharedAt || dto.createdAt || new Date().toISOString();
+  // Older shared responses expose metadata flat; current responses also supply the full object.
+  const metadata = dto.metadata ?? (dto.keywords != null || dto.title != null || dto.author != null || dto.abstract != null
+    ? { id: '', fileEntryId: dto.id, title: dto.title ?? '', author: dto.author ?? '',
+        keywords: dto.keywords ?? null, abstract: dto.abstract ?? null } : null);
 
   return {
     id: dto.resourceType === 'archiveEntry' ? archiveEntryKey(dto.id) : dto.id,
@@ -120,10 +124,10 @@ export const mapSharedFileItemDto = (dto: any): SharedFileItem => {
     department: dto.departmentName || undefined,
     createdAt: dto.createdAt ? new Date(dto.createdAt).toLocaleDateString('vi-VN') : '',
     scanStatus: dto.scanStatus ?? null,
-    metadata: dto.metadata ? {
-      ...dto.metadata,
-      releaseYear: dto.metadata.issueYear || dto.metadata.releaseYear || 0,
-      issueYear: dto.metadata.issueYear || dto.metadata.releaseYear || 0,
+    metadata: metadata ? {
+      ...metadata,
+      releaseYear: metadata.issueYear ?? metadata.releaseYear ?? 0,
+      issueYear: metadata.issueYear ?? metadata.releaseYear ?? 0,
     } : null,
   };
 };
@@ -728,6 +732,15 @@ export const driveApi = {
     return res?.value ?? res?.data ?? res ?? [];
   },
 
+  getFileActivity: async (
+    fileId: string,
+    pageNumber = 1,
+    pageSize = 20,
+  ): Promise<{ items: FileActivityItem[]; hasNextPage: boolean }> => {
+    const res: any = await apiClient.get(`/files/${fileId}/activity`, { params: { pageNumber, pageSize } });
+    return res?.value ?? res?.data ?? res;
+  },
+
   rollbackFileVersion: async (fileId: string, version: number): Promise<any> => {
     const res: any = await apiClient.post(`/files/${fileId}/versions/${version}/rollback`);
     return res?.value ?? res?.data ?? res;
@@ -748,6 +761,13 @@ export const driveApi = {
     window.URL.revokeObjectURL(url);
   },
 };
+
+export interface FileActivityItem {
+  occurredAt: string;
+  actorName: string;
+  action: string;
+  version: number | null;
+}
 
 export interface FileVersionDto {
   id: string;
