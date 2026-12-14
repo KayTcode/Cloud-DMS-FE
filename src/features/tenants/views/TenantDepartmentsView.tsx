@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserPlus, Building2, Crown, Mail, ShieldAlert, RefreshCw, Loader2, HardDrive, UserX, ArrowRight } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
 import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
@@ -22,11 +22,20 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
   onOpenDepartment,
 }) => {
   const { addToast } = useAppContext();
-  const { tenant, departments, users, isLoadingDepartments, refreshDepartments, refreshTenantData } = useTenantAdminContext();
+  const { tenant, departments, users, isLoadingDepartments, refreshDepartments, refreshTenantData, reloadUsers } = useTenantAdminContext();
   const [selectedDeptForQuota, setSelectedDeptForQuota] = useState<Department | null>(null);
   const [selectedDeptForOffboard, setSelectedDeptForOffboard] = useState<Department | null>(null);
   const [selectedDeptForReplaceLead, setSelectedDeptForReplaceLead] = useState<Department | null>(null);
   const [invitationReloadToken, setInvitationReloadToken] = useState(0);
+
+  // Khi mount lại sau khi tạo admin, backend giữ IsUpdating lock ~1-2s nên fetch đầu có thể rỗng.
+  // Gọi lại 3 lần (0s / 1s / 2.5s) để đảm bảo hiển thị đúng lời mời vừa tạo.
+  useEffect(() => {
+    setInvitationReloadToken((t) => t + 1);
+    const t1 = setTimeout(() => setInvitationReloadToken((t) => t + 1), 1000);
+    const t2 = setTimeout(() => setInvitationReloadToken((t) => t + 1), 2500);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, []);
 
   // Find Department Admins who are not yet assigned to any specific department
   const unassignedAdmins = users.filter(
@@ -313,9 +322,10 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
           onResent={(r) => addToast('success', resendToastMessage(r))}
           onCancelled={(r) => {
             addToast('success', cancelToastMessage(r));
-            refreshDepartments();
-            refreshTenantData();
-            setInvitationReloadToken((t) => t + 1);
+            // Reload lại danh sách user 3 lần (0s / 1s / 2.5s) để tránh backend lock
+            void reloadUsers();
+            setTimeout(() => void reloadUsers(), 1000);
+            setTimeout(() => void reloadUsers(), 2500);
           }}
         />
       </section>

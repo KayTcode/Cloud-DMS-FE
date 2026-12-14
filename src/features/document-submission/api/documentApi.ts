@@ -15,7 +15,8 @@ export const documentApi = {
    */
   uploadWithMetadata: async (
     payload: UploadDocumentPayload,
-    onProgress?: (percent: number) => void
+    onProgress?: (percent: number) => void,
+    signal?: AbortSignal
   ): Promise<DocumentSubmissionResultDto> => {
     const formData = new FormData();
     formData.append('file', payload.file);
@@ -88,6 +89,7 @@ export const documentApi = {
         }
       },
       timeout: 300000,
+      signal,
     });
 
     return res?.value ?? res?.data ?? res;

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { NavItem } from '@/features/tenants/types';
 import { ToastMessage } from '@/types/common.types';
 import { useAuth } from '@/context/AuthContext';
@@ -110,7 +110,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, []);
 
-  const [activeNav, setActiveNavState] = useState<NavItem>(() => getInitialNav(authUser?.role));
+  const [activeNav, setActiveNavState] = useState<NavItem>(
+    () => getInitialNav(authUser?.role)
+  );
 
   useEffect(() => {
     if (authUser?.role) {

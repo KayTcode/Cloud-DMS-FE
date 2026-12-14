@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
+import { mergeJustCreated } from '@/utils/mergeJustCreated';
 import {
   ActiveTab,
   NavItem,
@@ -158,11 +159,18 @@ export interface TenantAdminContextType {
   quotaData: TenantQuotaData | null;
 
   // ─────────────────────────────────────────────────────────────
-  // [DATA LOADING] Load & refresh toàn bộ dữ liệu Tenant từ API
-  // Tiêu thụ: TenantPortal.tsx (gọi khi chuyển tab), SystemAdminPortal.tsx (gọi khi chọn tenant)
+  // [DATA LOADING] Load & refresh dữ liệu Tenant từ API
+  // Tiêu thụ: TenantPortal.tsx (gọi theo tab), SystemAdminPortal.tsx (gọi khi chọn tenant)
   // ─────────────────────────────────────────────────────────────
+  /** Full reload sau mutation — dùng cho allocate quota, tạo admin, v.v. */
   refreshTenantData: (targetIdOverride?: string) => Promise<void>;
   setCurrentTenantId: (id: string, initialMeta?: Partial<TenantInfo>) => void;
+  /** Hub: overview summary + recent events */
+  loadHubData: (tid: string) => Promise<void>;
+  /** Departments tab: overview summary + phòng ban + users */
+  loadDepartmentsData: (tid: string) => Promise<void>;
+  /** Overview / Quota tab: chỉ overview summary */
+  loadOverviewData: (tid: string) => Promise<void>;
 
   // ─────────────────────────────────────────────────────────────
   // [TABS] Điều hướng tab nội bộ bên trong TenantAdmin portal
@@ -196,6 +204,9 @@ export interface TenantAdminContextType {
   // ImpersonateModal → nút Xác nhận đăng nhập ẩn danh (gọi AppContext.setIsImpersonating)
   handleConfirmImpersonate: () => void;
 
+  /** Tải lại danh sách user của tenant hiện tại — dùng sau khi hủy lời mời để cover backend lock. */
+  reloadUsers: () => Promise<void>;
+
   // TenantDepartmentsView / DepartmentCard → nút "Thêm nhân viên vào phòng này"
   handleOpenCreateDepartmentUser: (deptName?: string) => void;
 
@@ -220,6 +231,7 @@ export interface TenantAdminContextType {
 
 const TenantAdminContext = createContext<TenantAdminContextType | undefined>(undefined);
 
+// Vỏ bọc cấp và dữ liệu dùng chung cho TenantPortal.tsx
 export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user: authUser } = useAuth();
   const { addToast, setIsImpersonating, bumpQuotaRefreshVersion } = useAppContext();
@@ -249,20 +261,10 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
   const [quotaData, setQuotaData] = useState<TenantQuotaData | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [isLoadingDepartments, setIsLoadingDepartments] = useState(false);
+  // Lưu Department Admin vừa tạo để ghép vào nếu server chưa kịp trả về (backend khoá ~1-2s)
+  const pendingCreatedUserRef = useRef<TenantUser | null>(null);
 
-  // Auto-fetch departments nhẹ lúc mount (không block UI)
-  useEffect(() => {
-    const tid = authUser?.tenantId || tenant.id;
-    if (tid && departments.length === 0) {
-      getTenantDepartments(tid)
-        .then((depts) => {
-          if (Array.isArray(depts) && depts.length > 0) setDepartments(depts);
-        })
-        .catch((err) => {
-          console.warn('[TenantAdminContext] Auto-fetch departments error:', err);
-        });
-    }
-  }, [authUser?.tenantId, tenant.id, departments.length]);
+  // Auto-fetch departments đã được loại bỏ — departments chỉ load khi vào tab departments (lazy)
 
   // ── TABS & MODALS ────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<ActiveTab>(
@@ -271,6 +273,154 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
   const [targetDeptForCreate, setTargetDeptForCreate] = useState<string | undefined>(undefined);
   const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
   const [isImpersonateModalOpen, setIsImpersonateModalOpen] = useState(false);
+
+  // ── HELPERS — tái sử dụng trong nhiều loader ─────────────────
+
+  // Áp dụng overview summary lên tenant + quotaData state
+  const applyOverviewSummary = useCallback((summary: any, targetId: string) => {
+    setQuotaData({
+      tenantId: summary.tenantId,
+      tenantName: summary.tenantName,
+      tenantCode: summary.tenantCode,
+      isActive: summary.isActive,
+      storageProviderId: summary.storageProviderId,
+      storageProviderName: summary.storageProviderName,
+      storageQuotaBytes: summary.storageQuotaBytes,
+      storageUsedBytes: summary.unallocatedBytes,
+      allocatedToDepartmentsBytes: summary.allocatedToDepartmentsBytes,
+      unallocatedBytes: summary.unallocatedBytes,
+      actualStorageUsedBytes: summary.actualStorageUsedBytes,
+      availableBytes: summary.availableBytes,
+      usagePercentage: summary.usagePercentage,
+      allocations: summary.allocations,
+    });
+    const qBytes = summary.storageQuotaBytes;
+    const effectiveAllocatedBytes = summary.allocatedToDepartmentsBytes;
+    const allocatedTB = Number((qBytes / (1024 ** 4)).toFixed(3));
+    const usedTB = Number((effectiveAllocatedBytes / (1024 ** 4)).toFixed(3));
+    setTenant((prev) => ({
+      ...prev,
+      id: targetId,
+      name: summary.tenantName || prev.name,
+      usersCount: summary.usersCount,
+      departmentsCount: summary.departmentsCount,
+      totalFilesCount: summary.totalFilesCount,
+      fileCategories: summary.fileCategories,
+      diskAllocatedTB: allocatedTB > 0 ? allocatedTB : prev.diskAllocatedTB,
+      diskUsedTB: usedTB > 0 ? usedTB : prev.diskUsedTB,
+      storageQuotaBytes: qBytes,
+      storageUsedBytes: summary.actualStorageUsedBytes,
+      allocatedToDepartmentsBytes: effectiveAllocatedBytes,
+      unallocatedBytes: summary.unallocatedBytes,
+      availableBytes: summary.availableBytes,
+      storageProviderName: summary.storageProviderName,
+      usagePercentage: summary.usagePercentage,
+      allocations: summary.allocations,
+    }));
+  }, []);
+
+  // Map kết quả audit log API thành events cho HubView
+  const applyAuditLogsToEvents = useCallback((logsResult: any) => {
+    if (!logsResult) { setEvents([]); return; }
+    const rawLogs = (logsResult as any)?.items || (Array.isArray(logsResult) ? logsResult : []);
+    const filteredLogs = Array.isArray(rawLogs)
+      ? rawLogs.filter((log: any) => {
+        const act = (log.action || '').toLowerCase();
+        return act !== 'upload' && !act.includes('upload');
+      })
+      : [];
+    if (filteredLogs.length > 0) {
+      setEvents(filteredLogs.map((log: any) => ({
+        id: log.id || `evt-${Date.now()}-${Math.random()}`,
+        text: log.details || `${log.actor || 'Hệ thống'}: ${log.action}`,
+        timeAgo: formatTimeAgoVi(log.timestamp),
+        timestamp: log.timestamp
+          ? new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : '',
+        type: (log.action || '').toLowerCase().includes('user')
+          ? 'user'
+          : (log.action || '').toLowerCase().includes('quota')
+            ? 'storage'
+            : 'system',
+      })));
+    } else {
+      setEvents([]);
+    }
+  }, []);
+
+  // ── TAB-SPECIFIC LOADERS ──────────────────────────────────────
+
+  // Hub: overview summary + recent events (audit log)
+  const loadHubData = useCallback(async (tid: string) => {
+    if (!tid) return;
+    setIsLoadingData(true);
+    try {
+      const [summaryRes, logsRes] = await Promise.allSettled([
+        getTenantOverviewSummary(tid),
+        getTenantAuditLogs(tid, 1, 6, undefined, undefined, undefined, true),
+      ]);
+      if (summaryRes.status === 'fulfilled' && summaryRes.value) {
+        applyOverviewSummary(summaryRes.value, tid);
+      }
+      applyAuditLogsToEvents(logsRes.status === 'fulfilled' ? logsRes.value : null);
+    } catch (err) {
+      console.error('[TenantAdminContext] loadHubData error:', err);
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, [applyOverviewSummary, applyAuditLogsToEvents]);
+
+  // Departments: overview summary + danh sách phòng ban + users
+  const loadDepartmentsData = useCallback(async (tid: string) => {
+    if (!tid) return;
+    setIsLoadingData(true);
+    setIsLoadingDepartments(true);
+    try {
+      const [summaryRes, deptsRes, usersRes] = await Promise.allSettled([
+        getTenantOverviewSummary(tid),
+        getTenantDepartments(tid),
+        getTenantUsers(tid),
+      ]);
+      if (summaryRes.status === 'fulfilled' && summaryRes.value) {
+        applyOverviewSummary(summaryRes.value, tid);
+      }
+      let loadedDepts: Department[] = [];
+      let loadedUsers: TenantUser[] = [];
+      if (deptsRes.status === 'fulfilled') { loadedDepts = deptsRes.value; setDepartments(loadedDepts); }
+      if (usersRes.status === 'fulfilled') {
+        // Ghép Department Admin vừa tạo nếu server chưa kịp trả về (backend khoá ~1-2s)
+        const { items: mergedUsers } = mergeJustCreated(usersRes.value, pendingCreatedUserRef);
+        loadedUsers = mergedUsers;
+        setUsers(loadedUsers);
+      }
+      // Sync headcount từ users thực (dùng danh sách đã ghép)
+      if (loadedDepts.length > 0 && loadedUsers.length > 0) {
+        setDepartments(loadedDepts.map((d) => {
+          const count = loadedUsers.filter((u) => u.department === d.name).length;
+          return count > 0 ? { ...d, headCount: count } : d;
+        }));
+      }
+    } catch (err) {
+      console.error('[TenantAdminContext] loadDepartmentsData error:', err);
+    } finally {
+      setIsLoadingData(false);
+      setIsLoadingDepartments(false);
+    }
+  }, [applyOverviewSummary]);
+
+  // Overview / Quota: chỉ cần overview summary
+  const loadOverviewData = useCallback(async (tid: string) => {
+    if (!tid) return;
+    setIsLoadingData(true);
+    try {
+      const summary = await getTenantOverviewSummary(tid);
+      if (summary) applyOverviewSummary(summary, tid);
+    } catch (err) {
+      console.error('[TenantAdminContext] loadOverviewData error:', err);
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, [applyOverviewSummary]);
 
   // ── REFRESH TENANT DATA ──────────────────────────────────────
   const refreshTenantData = useCallback(async (targetIdOverride?: string) => {
@@ -362,9 +512,9 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
         const rawLogs = (logsRes.value as any)?.items || (Array.isArray(logsRes.value) ? logsRes.value : []);
         const filteredLogs = Array.isArray(rawLogs)
           ? rawLogs.filter((log: any) => {
-              const act = (log.action || '').toLowerCase();
-              return act !== 'upload' && !act.includes('upload');
-            })
+            const act = (log.action || '').toLowerCase();
+            return act !== 'upload' && !act.includes('upload');
+          })
           : [];
 
         if (filteredLogs.length > 0) {
@@ -378,8 +528,8 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
             type: (log.action || '').toLowerCase().includes('user')
               ? 'user'
               : (log.action || '').toLowerCase().includes('quota')
-              ? 'storage'
-              : 'system',
+                ? 'storage'
+                : 'system',
           }));
           setEvents(mappedEvents);
         } else {
@@ -453,22 +603,34 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
   };
 
+  // Tải lại danh sách user sau khi hủy lời mời — để cover backend IsUpdating lock
+  const reloadUsers = useCallback(async () => {
+    if (!tenant.id) return;
+    try {
+      const fetched = await getTenantUsers(tenant.id);
+      const { items: merged } = mergeJustCreated(fetched, pendingCreatedUserRef);
+      setUsers(merged);
+    } catch (err) {
+      console.error('[TenantAdminContext] reloadUsers error:', err);
+    }
+  }, [tenant.id]);
+
   const setCurrentTenantId = useCallback((id: string, initialMeta?: Partial<TenantInfo>) => {
     setTenant((prev) => ({ ...prev, ...(initialMeta ?? {}), id }));
-    refreshTenantData(id);
-  }, [refreshTenantData]);
+    loadHubData(id);
+  }, [loadHubData]);
 
-  // Initial load khi tenantId có từ AuthUser (TenantAdmin tự đăng nhập)
+  // Initial load: chỉ nạp hub data (summary + recent events) khi mount
   useEffect(() => {
     const isRegularUser = authUser?.role === 'User' || authUser?.role === 'Employee';
     if (!isRegularUser) {
       if (authUser?.tenantId && authUser.tenantId !== tenant.id) {
         setCurrentTenantId(authUser.tenantId);
       } else if (authUser?.tenantId) {
-        refreshTenantData(authUser.tenantId);
+        loadHubData(authUser.tenantId);
       }
     }
-  }, [authUser?.tenantId, authUser?.role, setCurrentTenantId, refreshTenantData]);
+  }, [authUser?.tenantId, authUser?.role, setCurrentTenantId, loadHubData]);
 
   // ── ACTIONS ──────────────────────────────────────────────────
 
@@ -539,6 +701,8 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
       const createdAdmin = await createDepartmentAdminApi(tenant.id, payload);
 
       setUsers((prev) => [createdAdmin, ...prev]);
+      // Lưu ref để merge nếu loadDepartmentsData nạp về trước khi server xử lý xong
+      pendingCreatedUserRef.current = createdAdmin;
 
       if (payload.departmentId) {
         setDepartments((prev) =>
@@ -587,26 +751,26 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
       const displayGB = Number((quotaBytes / (1024 ** 3)).toFixed(1));
       const updatedAllocations = Array.isArray(updatedQuota?.allocations)
         ? updatedQuota.allocations.map((a: any) => ({
-            allocationId: a.allocationId || a.id,
-            storageProviderId: a.storageProviderId,
-            storageProviderName: a.storageProviderName || 'Cloud Storage',
-            storageProviderType: a.storageProviderType ?? 0,
-            grantedBytes: Number(a.grantedBytes || 0),
-            allocatedToChildrenBytes: Number(a.allocatedToChildrenBytes || 0),
-            usedBytes: Number(a.usedBytes || 0),
-            createdAt: a.createdAt,
-          }))
+          allocationId: a.allocationId || a.id,
+          storageProviderId: a.storageProviderId,
+          storageProviderName: a.storageProviderName || 'Cloud Storage',
+          storageProviderType: a.storageProviderType ?? 0,
+          grantedBytes: Number(a.grantedBytes || 0),
+          allocatedToChildrenBytes: Number(a.allocatedToChildrenBytes || 0),
+          usedBytes: Number(a.usedBytes || 0),
+          createdAt: a.createdAt,
+        }))
         : undefined;
 
       setDepartments((prev) =>
         prev.map((d) =>
           d.id === departmentId
             ? {
-                ...d,
-                allocatedStorageGB: displayGB,
-                storageQuotaBytes: quotaBytes,
-                ...(updatedAllocations !== undefined ? { allocations: updatedAllocations } : {}),
-              }
+              ...d,
+              allocatedStorageGB: displayGB,
+              storageQuotaBytes: quotaBytes,
+              ...(updatedAllocations !== undefined ? { allocations: updatedAllocations } : {}),
+            }
             : d
         )
       );
@@ -687,6 +851,9 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
         refreshDepartments,
         refreshTenantData,
         setCurrentTenantId,
+        loadHubData,
+        loadDepartmentsData,
+        loadOverviewData,
         // Tabs & Modals
         activeTab,
         setActiveTab,
@@ -697,6 +864,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
         isImpersonateModalOpen,
         setIsImpersonateModalOpen,
         // Actions
+        reloadUsers,
         handleSuspendToggle,
         handleDownloadBackup,
         handleConfirmImpersonate,
@@ -712,6 +880,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
   );
 };
 
+//Hook lấy state và actions của TenantAdmin
 export const useTenantAdminContext = () => {
   const context = useContext(TenantAdminContext);
   if (!context) {

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { mergeJustCreated } from '@/utils/mergeJustCreated';
 import { useAppContext } from '@/context/AppContext';
 import {
   SystemTenant,
@@ -26,10 +27,10 @@ import {
   StorageProvidersView,
   AuditLogsView,
   AdminHubView,
-  QuotaRequestsView
+  QuotaRequestsView,
+  CreateTenantView,
 } from './views';
 import {
-  CreateTenantModal,
   TenantDetailsModal
 } from './components';
 import { ArrowLeft } from 'lucide-react';
@@ -67,8 +68,8 @@ export const SystemAdminPortal: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoadingTenants, setIsLoadingTenants] = useState(false);
-  // Tăng sau khi tạo tổ chức xong để bảng "Lời mời đang chờ" trong TenantManagementView tải lại
-  const [invitationsReloadSignal, setInvitationsReloadSignal] = useState(0);
+  // Lưu Tenant vừa tạo để ghép vào nếu server chưa kịp trả về (backend khoá ~1-2s)
+  const pendingCreatedTenantRef = useRef<SystemTenant | null>(null);
 
   // Dữ liệu cho các phần khác (Nhật ký hoạt động, Cấu hình Storage, Audit Logs)
   const [activities, setActivities] = useState<SystemActivityItem[]>([]);
@@ -77,8 +78,6 @@ export const SystemAdminPortal: React.FC = () => {
   const [isLoadingAuditLogs, setIsLoadingAuditLogs] = useState(false);
   const [auditLogsError, setAuditLogsError] = useState<string | null>(null);
 
-  // State quản lý Trạng thái bật/tắt của các Dialog / Pop-up (Modals)
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedQuickTenant, setSelectedQuickTenant] = useState<SystemTenant | null>(null);
 
   // ---------------------------------------------------------------------------------------
@@ -95,10 +94,19 @@ export const SystemAdminPortal: React.FC = () => {
         pageSize: 10,
         searchTerm: search,
       }, throwOnError);
-      setTenants(result.items);
-      setCurrentPage(result.pageNumber);
-      setTotalPages(result.totalPages);
-      setTotalCount(result.totalCount);
+      // Ghép Tenant vừa tạo nếu trang 1, không tìm kiếm, và server chưa kịp trả về
+      if (page === 1 && !search && pendingCreatedTenantRef.current) {
+        const { items: merged, merged: didMerge } = mergeJustCreated(result.items, pendingCreatedTenantRef);
+        setTenants(merged);
+        setCurrentPage(result.pageNumber);
+        setTotalPages(result.totalPages);
+        setTotalCount(didMerge ? result.totalCount + 1 : result.totalCount);
+      } else {
+        setTenants(result.items);
+        setCurrentPage(result.pageNumber);
+        setTotalPages(result.totalPages);
+        setTotalCount(result.totalCount);
+      }
     } catch (err: any) {
       console.error('Error fetching system tenants:', err);
       if (throwOnError) throw err;
@@ -107,36 +115,6 @@ export const SystemAdminPortal: React.FC = () => {
     }
   }, []);
 
-  // Tải lại trang 1 sau khi tạo tổ chức: thử lại đến khi API đọc thành công VÀ thấy tổ chức mới
-  // (so theo tên), tránh phải F5. Hết lượt thì áp dụng kết quả cuối cùng lấy được.
-  const refreshTenantsAfterCreate = useCallback(async (createdName: string) => {
-    const target = createdName.trim().toLowerCase();
-    const delaysMs = [0, 500, 1000, 1500, 2000];
-    let lastResult: Awaited<ReturnType<typeof getSystemTenantsApi>> | null = null;
-    setIsLoadingTenants(true);
-    try {
-      for (const delay of delaysMs) {
-        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-        try {
-          const result = await getSystemTenantsApi({ pageNumber: 1, pageSize: 10, searchTerm: '' }, true);
-          lastResult = result;
-          if (result.items.some((t) => t.name?.trim().toLowerCase() === target)) break;
-        } catch {
-          // Scope bảo mật còn đang cập nhật — thử lại ở vòng sau
-        }
-      }
-      if (lastResult) {
-        setTenants(lastResult.items);
-        setCurrentPage(lastResult.pageNumber);
-        setTotalPages(lastResult.totalPages);
-        setTotalCount(lastResult.totalCount);
-      }
-      // Scope đã mở khóa (hoặc hết lượt) — cho bảng lời mời tải lại để hiện TenantAdmin Chờ kích hoạt
-      setInvitationsReloadSignal((v) => v + 1);
-    } finally {
-      setIsLoadingTenants(false);
-    }
-  }, []);
 
   // ---------------------------------------------------------------------------------------
   // 4. SIDE-EFFECT CONTROLLER
@@ -215,13 +193,6 @@ export const SystemAdminPortal: React.FC = () => {
     }
   }, [activeNav, fetchAuditLogs]);
 
-  // Trigger 5: Tự động nạp Storage Providers khi mở CreateTenantModal nếu chưa có
-  useEffect(() => {
-    if (isCreateModalOpen && providers.length === 0) {
-      refreshProviders();
-    }
-  }, [isCreateModalOpen, providers.length, refreshProviders]);
-
   // ---------------------------------------------------------------------------------------
   // 5. COMMAND HANDLERS
   // ---------------------------------------------------------------------------------------
@@ -229,28 +200,29 @@ export const SystemAdminPortal: React.FC = () => {
   // [POST API] Tạo Doanh nghiệp (Tenant) mới -> POST /api/admin/tenants
   // additionalAllocations được gửi cùng payload chính, backend xử lý toàn bộ trong CreateTenantAdminCommand.
   const handleCreateTenant = async (payload: CreateSystemTenantPayload) => {
-    try {
-      const newTenant = await createSystemTenantApi(payload);
+    const newTenant = await createSystemTenantApi(payload);
 
-      addToast('success', `Đã tạo thành công tổ chức ${newTenant.name || payload.name}!`);
-
-      // Ghi log hoạt động phía client để hiển thị tức thời (Optimistic UI Update)
-      const newActivity: SystemActivityItem = {
-        id: `act-${Date.now()}`,
-        title: `Tổ chức ${newTenant.name || payload.name} đã được khởi tạo`,
-        timeAgo: 'Vừa xong',
-        actor: 'System Admin',
-        type: 'upgrade',
-      };
-      setActivities((prev) => [newActivity, ...prev]);
-
-      // Tải lại trang 1 để thấy bản ghi vừa tạo — có retry vì ngay sau khi tạo, scope bảo mật
-      // đang khóa (IsUpdating) ~1-2s nên request đọc có thể lỗi tạm thời hoặc chưa thấy bản ghi mới.
-      void refreshTenantsAfterCreate(payload.name);
-    } catch (err: any) {
-      addToast('error', err.message || 'Lỗi khi tạo tổ chức.');
-      throw err;
+    // Chèn ngay vào đầu danh sách (trang 1, không tìm kiếm) để UI thấy ngay bản ghi mới
+    if (currentPage === 1 && !searchQuery) {
+      setTenants((prev) => [newTenant, ...prev]);
+      setTotalCount((prev) => prev + 1);
     }
+
+    // Ghi log hoạt động phía client để hiển thị tức thời
+    const newActivity: SystemActivityItem = {
+      id: `act-${Date.now()}`,
+      title: `Tổ chức ${newTenant.name || payload.name} đã được khởi tạo`,
+      timeAgo: 'Vừa xong',
+      actor: 'System Admin',
+      type: 'upgrade',
+    };
+    setActivities((prev) => [newActivity, ...prev]);
+
+    // Lưu ref để merge nếu fetchTenants nạp về trước khi scope backend mở khóa
+    pendingCreatedTenantRef.current = newTenant;
+
+    addToast('success', `Đã tạo thành công tổ chức ${newTenant.name || payload.name}!`);
+    setActiveNav('tenants');
   };
 
   // =======================================================================================
@@ -264,7 +236,7 @@ export const SystemAdminPortal: React.FC = () => {
       {/* --------------------------------------------------------------------------------- */}
       {/* THANH ĐIỀU HƯỚNG QUAY LẠI HUB (Google Drive Breadcrumb style)                    */}
       {/* --------------------------------------------------------------------------------- */}
-      {activeNav !== 'hub' && (
+      {activeNav !== 'hub' && activeNav !== 'create-tenant' && (
         <div className="mb-4 flex items-center justify-between">
           <button
             onClick={() => setActiveNav('hub')}
@@ -283,7 +255,7 @@ export const SystemAdminPortal: React.FC = () => {
       {(activeNav === 'hub' || !activeNav) && (
         <AdminHubView
           onNavigate={(nav) => setActiveNav(nav)}
-          onOpenCreateTenantModal={() => setIsCreateModalOpen(true)}
+          onOpenCreateTenantModal={() => setActiveNav('create-tenant')}
         />
       )}
 
@@ -313,10 +285,9 @@ export const SystemAdminPortal: React.FC = () => {
           totalPages={totalPages}
           searchQuery={searchQuery}
           onPageChange={(page) => setCurrentPage(page)}
-          onOpenCreateModal={() => setIsCreateModalOpen(true)}
+          onOpenCreateModal={() => setActiveNav('create-tenant')}
           onSelectTenant={(t) => setSelectedQuickTenant(t)}
           onRefreshTenants={() => fetchTenants(currentPage, searchQuery)}
-          invitationsReloadSignal={invitationsReloadSignal}
         />
       )}
 
@@ -351,15 +322,14 @@ export const SystemAdminPortal: React.FC = () => {
       )}
 
       {/* --------------------------------------------------------------------------------- */}
-      {/* 7. DIALOGS & POP-UPS (CÁC MODAL FORM NHẬP LIỆU)                                    */}
-      {/* Chỉ hiển thị đè lên màn hình khi biến isOpen === true                             */}
+      {/* SUB-VIEW 5: Màn hình tạo Tenant mới (thay modal cũ)                               */}
       {/* --------------------------------------------------------------------------------- */}
-      <CreateTenantModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onCreate={handleCreateTenant}
-        providers={providers}
-      />
+      {activeNav === 'create-tenant' && (
+        <CreateTenantView
+          onBack={() => setActiveNav('tenants')}
+          onCreate={handleCreateTenant}
+        />
+      )}
 
       <TenantDetailsModal
         tenant={selectedQuickTenant}

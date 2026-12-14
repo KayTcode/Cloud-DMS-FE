@@ -21,7 +21,7 @@ export const TenantUsersView: React.FC<TenantUsersViewProps> = ({
   onBackToOverview,
   onCreateDepartmentUser,
 }) => {
-  const { tenant, departments, isLoadingData, refreshDepartments, refreshTenantData } = useTenantAdminContext();
+  const { tenant, departments, isLoadingData, refreshDepartments, refreshTenantData, reloadUsers } = useTenantAdminContext();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
@@ -205,9 +205,10 @@ export const TenantUsersView: React.FC<TenantUsersViewProps> = ({
           onResent={(r) => toast.success(resendToastMessage(r))}
           onCancelled={(r) => {
             toast.success(cancelToastMessage(r));
-            refreshDepartments();
-            refreshTenantData();
-            setInvitationReloadToken((t) => t + 1);
+            // Reload lại danh sách user 3 lần (0s / 1s / 2.5s) để tránh backend lock
+            void reloadUsers();
+            setTimeout(() => void reloadUsers(), 1000);
+            setTimeout(() => void reloadUsers(), 2500);
           }}
         />
       </section>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search,
   Database,
@@ -64,6 +64,15 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   const [selectedTeam, setSelectedTeam] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitationDto[]>([]);
+  // ID các member vừa bị hủy lời mời — ẩn ngay, dọn khi server xác nhận biến mất
+  const [cancellingUserIds, setCancellingUserIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (cancellingUserIds.size === 0) return;
+    const memberIds = new Set(members.map((m) => m.id));
+    const remaining = new Set([...cancellingUserIds].filter((id) => memberIds.has(id)));
+    if (remaining.size !== cancellingUserIds.size) setCancellingUserIds(remaining);
+  }, [members]);
 
   const pendingEmailsSet = useMemo(() => {
     const set = new Set<string>();
@@ -100,6 +109,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   };
 
   const filteredMembers = members
+    .filter((m) => !cancellingUserIds.has(m.id))
     .filter((m) => {
       const matchesSearch =
         m.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
@@ -129,7 +139,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
     : members.reduce((acc, m) => acc + m.allocatedQuotaGB, 0);
   const activeCount = summary?.activeUsersCount ?? members.filter((m) => getEffectiveStatus(m) === 'active').length;
 
-  const { departmentId } = useDepartment();
+  const { departmentId, reloadEmployees } = useDepartment();
   const { toast } = useToast();
 
   return (
@@ -451,7 +461,14 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
           reloadToken={invitationsReloadToken}
           onItemsLoaded={setPendingInvitations}
           onResent={(r) => toast.success(resendToastMessage(r))}
-          onCancelled={(r) => toast.success(cancelToastMessage(r))}
+          onCancelled={(r) => {
+            toast.success(cancelToastMessage(r));
+            // Ẩn ngay member bị hủy, reload 3 lần để cover backend IsUpdating lock (~1-2s)
+            setCancellingUserIds((prev) => new Set([...prev, r.targetUserId]));
+            reloadEmployees();
+            setTimeout(() => reloadEmployees(), 1000);
+            setTimeout(() => reloadEmployees(), 2500);
+          }}
         />
       </section>
     </div>

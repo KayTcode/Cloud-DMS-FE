@@ -75,6 +75,9 @@ const TenantPortalContent: React.FC<TenantPortalProps> = ({ tenantId: propTenant
     handleUserCreated,
     setCurrentTenantId,
     refreshTenantData,
+    loadHubData,
+    loadDepartmentsData,
+    loadOverviewData,
   } = useTenantAdminContext();
 
   const { user } = useAuth();
@@ -124,24 +127,29 @@ const TenantPortalContent: React.FC<TenantPortalProps> = ({ tenantId: propTenant
   }, [activeTab, setActiveTab]);
 
   // ---------------------------------------------------------------------------------------
-  // 3. EFFECT ĐỒNG BỘ DỮ LIỆU TENANT (Tương tự Data Binding / Load Entity by ID)
-  // - Khi ở Tab 'hub': KHÔNG nạp dữ liệu gì từ API (0 API load ban đầu).
-  // - Khi người dùng chuyển sang các tab nghiệp vụ: Tự động nạp thông tin Tenant tương ứng từ BE.
+  // 3. LAZY LOAD: Chỉ nạp dữ liệu khi người dùng bấm vào tab tương ứng
   // ---------------------------------------------------------------------------------------
   useEffect(() => {
-    if (activeTab !== 'departments') {
-      setOpenedDepartmentId(null);
-    }
-    if (activeTab === 'hub') {
+    if (activeTab !== 'departments') setOpenedDepartmentId(null);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!effectiveTenantId) return;
+    if (effectiveTenantId !== tenant.id) {
+      // TenantId mới (SysAdmin chọn tenant khác) → load hub data trước
+      setCurrentTenantId(effectiveTenantId);
       return;
     }
-
-    if (effectiveTenantId && effectiveTenantId !== tenant.id) {
-      setCurrentTenantId(effectiveTenantId);
-    } else if (effectiveTenantId) {
-      refreshTenantData(effectiveTenantId);
+    // Lazy load theo tab
+    if (activeTab === 'hub') {
+      loadHubData(effectiveTenantId);
+    } else if (activeTab === 'departments' || activeTab === 'create-department-user') {
+      loadDepartmentsData(effectiveTenantId);
+    } else if (activeTab === 'overview' || activeTab === 'quota') {
+      loadOverviewData(effectiveTenantId);
     }
-  }, [activeTab, effectiveTenantId, tenant.id, setCurrentTenantId, refreshTenantData]);
+    // 'activity': TenantActivityView tự fetch; 'settings': không cần dữ liệu từ context
+  }, [activeTab, effectiveTenantId, tenant.id, setCurrentTenantId, loadHubData, loadDepartmentsData, loadOverviewData]);
 
   // =======================================================================================
   // 4. JSX RENDER (Tương đương Tenant Sub-View Router)

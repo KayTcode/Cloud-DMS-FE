@@ -198,6 +198,12 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
     }
   };
 
+  // Ref để callback retry luôn dùng bản mới nhất (tránh stale closure trong setTimeout)
+  const onRefreshTenantsRef = useRef(onRefreshTenants);
+  const onRefreshUsersRef = useRef(onRefreshUsers);
+  useEffect(() => { onRefreshTenantsRef.current = onRefreshTenants; }, [onRefreshTenants]);
+  useEffect(() => { onRefreshUsersRef.current = onRefreshUsers; }, [onRefreshUsers]);
+
   // v2.1.0 (EARS-26/27): Hủy và xóa hẳn lời mời Quản trị viên Doanh nghiệp mới (HardDelete)
   const handleCancelNewTenantAdmin = async (tenantId: string, tenantName: string) => {
     const confirmed = window.confirm(
@@ -213,15 +219,18 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
       await cancelVacantTenantAdminInvitationApi(tenantId);
       setActionNotice({ type: 'success', message: 'Đã hủy lời mời và xóa sạch tài khoản thành công (Smart Cleanup).' });
       setInvitationsReloadToken((t) => t + 1);
-      if (onRefreshTenants) onRefreshTenants();
-      if (onRefreshUsers) onRefreshUsers();
+      // Giữ badge "Đang hủy..." và refresh 3 lần để cover backend IsUpdating lock (~1-2s)
+      const refresh = () => { onRefreshTenantsRef.current?.(); onRefreshUsersRef.current?.(); };
+      refresh();
+      setTimeout(refresh, 1000);
+      setTimeout(() => { refresh(); setCancellingTenantId(null); }, 2500);
     } catch (err: any) {
       setActionNotice({
         type: 'error',
         message: err?.response?.data?.message || err?.response?.data?.error || err.message || 'Lỗi khi hủy lời mời.',
       });
-    } finally {
       setCancellingTenantId(null);
+    } finally {
       setTimeout(() => setActionNotice(null), 6000);
     }
   };
@@ -229,7 +238,8 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
   // Nguồn dữ liệu bảng: Lấy trực tiếp từ Tenants (chuẩn Single Source of Truth)
   const allRows = useMemo(() => {
     if (effectiveTenants && effectiveTenants.length > 0) {
-      return effectiveTenants.map((t) => {
+      return effectiveTenants
+        .map((t) => {
         const hasPending = !!t.hasPendingInvitation;
         const depCount = t.departmentsCount || 0;
         return {
@@ -644,8 +654,11 @@ export const TenantManagementView: React.FC<TenantManagementViewProps> = ({
           }}
           onCancelled={(r) => {
             toast.success(cancelToastMessage(r));
-            setInvitationsReloadToken((t) => t + 1);
-            onRefreshUsers?.();
+            // Refresh 3 lần để cover backend IsUpdating lock (~1-2s)
+            const refresh = () => { onRefreshTenantsRef.current?.(); onRefreshUsersRef.current?.(); };
+            refresh();
+            setTimeout(refresh, 1000);
+            setTimeout(refresh, 2500);
           }}
         />
       </section>

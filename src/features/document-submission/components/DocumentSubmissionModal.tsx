@@ -60,6 +60,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState('');
+  // Dùng để hủy request đang chạy khi người dùng bấm Hủy bỏ
+  const abortRef = useRef<AbortController | null>(null);
   const [dragActive, setDragActive] = useState(false);
 
   // Hàm xóa sạch trắng form khi nộp xong hoặc mở lại form mới
@@ -92,6 +94,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
 
   const executeSubmit = async (fileToSubmit: File, replaceFileId?: string) => {
     const LARGE_FILE_THRESHOLD = 50 * 1024 * 1024; // 50 MB
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsSubmitting(true);
     setUploadPercent(0);
     setErrorMessage('');
@@ -110,7 +114,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim());
         };
 
-        const archive = await packageLargeFile(fileToSubmit);
+        const archive = await packageLargeFile(fileToSubmit, undefined, controller.signal);
         const initRes = await documentApi.initSubmission({
           fileName: fileToSubmit.name.normalize('NFC'),
           fileSize: archive.size,
@@ -201,7 +205,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
             drive,
             departmentId: departmentId || null,
           },
-          (percent) => setUploadPercent(percent)
+          (percent) => setUploadPercent(percent),
+          controller.signal
         );
       }
 
@@ -211,6 +216,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
       }
       onClose();
     } catch (err: any) {
+      // Người dùng bấm Hủy — không hiện thông báo lỗi
+      if (err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
       const msg =
         err?.response?.data?.detail ||
         err?.response?.data?.message ||
@@ -218,6 +225,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
         'Đã có lỗi xảy ra trong quá trình nộp tài liệu.';
       setErrorMessage(msg);
     } finally {
+      abortRef.current = null;
       setIsSubmitting(false);
     }
   };
@@ -240,7 +248,12 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
   });
 
   const handleClose = () => {
-    if (!isSubmitting && !isCheckingConflicts) {
+    if (isSubmitting) {
+      // Hủy request đang chạy; finally trong executeSubmit sẽ gọi resetForm và setIsSubmitting(false)
+      abortRef.current?.abort();
+      abortRef.current = null;
+    }
+    if (!isCheckingConflicts) {
       resetForm();
       onClose();
     }
@@ -534,10 +547,10 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
             <button
               type="button"
               onClick={handleClose}
-              disabled={isSubmitting || isCheckingConflicts}
+              disabled={isCheckingConflicts}
               className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
             >
-              Hủy bỏ
+              {isSubmitting ? 'Dừng tải lên' : 'Hủy bỏ'}
             </button>
             <button
               type="submit"

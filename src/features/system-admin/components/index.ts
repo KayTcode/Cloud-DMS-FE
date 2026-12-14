@@ -5,7 +5,6 @@ export * from './StoragePoolDistributionCard';
 export * from './TenantCapacityAlertsCard';
 export * from './RecentTenantsCard';
 export * from './RecentActivitiesCard';
-export * from './CreateTenantModal';
 export * from './TenantDetailsModal';
 export * from './EditUserModal';
 export * from './ResetPasswordModal';

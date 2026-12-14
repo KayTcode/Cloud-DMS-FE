@@ -5,3 +5,4 @@ export * from './AuditLogsView';
 export * from './AdminHubView';
 export * from './QuotaRequestsView';
 export * from './QuotaApprovalsView';
+export * from './CreateTenantView';

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { departmentApi } from '../api';
+import { mergeJustCreated } from '@/utils/mergeJustCreated';
 import {
   DepartmentUsersQuotaSummaryDto,
   UserStorageQuotaDto,
@@ -35,8 +36,8 @@ interface DepartmentContextType {
   isMutating: boolean;
   error: string | null;
   refreshData: () => Promise<void>;
-  /** Tăng mỗi khi dữ liệu sau thao tác tạo đã đồng bộ xong — view dùng làm reloadToken cho bảng lời mời. */
-  dataVersion: number;
+  /** Tải lại danh sách nhân viên theo query hiện tại — dùng để lazy load khi vào tab Staff. */
+  reloadEmployees: () => void;
   allocateQuota: (userId: string, quotaBytes: number) => Promise<UserStorageQuotaDto>;
   createEmployee: (payload: CreateEmployeePayload) => Promise<CreateEmployeeResult>;
   setupDepartment: (payload: SetupDepartmentPayload) => Promise<DepartmentDto>;
@@ -46,6 +47,7 @@ const DepartmentContext = createContext<DepartmentContextType | undefined>(undef
 
 export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOverride?: string }> = ({ children, departmentIdOverride }) => {
   const { user, updateUser } = useAuth();
+  //Lấy ID của department 
   const departmentId = departmentIdOverride || user?.departmentId || null;
 
   const DEFAULT_PAGE_SIZE = 10;
@@ -65,10 +67,10 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isMutating, setIsMutating] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  // Bộ đếm báo cho các bảng tự nạp dữ liệu riêng (vd. Lời mời đang chờ) biết cần tải lại
-  const [dataVersion, setDataVersion] = useState<number>(0);
   const loadedDeptIdRef = useRef<string | null>(null);
   const queryRef = useRef({ pageNumber: 1, searchTerm: '', isActive: null as boolean | null });
+  // Lưu nhân viên vừa tạo để ghép vào nếu server chưa kịp trả về (backend khoá ~1-2s)
+  const pendingCreatedRef = useRef<DepartmentEmployeeDto | null>(null);
 
   const applyEmployeePageResult = useCallback((empPage: any) => {
     setEmployees(empPage?.items || []);
@@ -82,6 +84,7 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
     });
   }, []);
 
+  // Lấy quota của phòng ban và danh sách nhân viên 
   const loadDepartmentPayload = useCallback(async (deptId: string) => {
     const { pageNumber, searchTerm, isActive } = queryRef.current;
     const [quotaSummary, empPage] = await Promise.all([
@@ -95,6 +98,7 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
         hasNextPage: false,
       })),
     ]);
+    // Lưu vào bảng 
     setSummary(quotaSummary);
     applyEmployeePageResult(empPage);
   }, [applyEmployeePageResult]);
@@ -108,9 +112,19 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
     setIsEmployeesLoading(true);
     try {
       const empPage = await departmentApi.getEmployees(deptId, pageNumber, DEFAULT_PAGE_SIZE, searchTerm, isActive);
-      applyEmployeePageResult(empPage);
+      let items: DepartmentEmployeeDto[] = empPage.items ?? [];
+      let totalCount: number = empPage.totalCount ?? items.length;
+
+      // Ghép bản ghi vừa tạo nếu trang 1, không filter
+      if (pageNumber === 1 && !searchTerm && isActive === null && pendingCreatedRef.current) {
+        const { items: merged, merged: didMerge } = mergeJustCreated(items, pendingCreatedRef);
+        if (didMerge) { items = merged; totalCount += 1; }
+      }
+
+      applyEmployeePageResult({ ...empPage, items, totalCount });
     } catch (err) {
       console.error('[DepartmentContext] Lỗi nạp danh sách nhân viên:', err);
+      // Giữ nguyên state hiện tại — không xoá ref để lần nạp sau thử lại
     } finally {
       setIsEmployeesLoading(false);
     }
@@ -137,6 +151,30 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
       void fetchEmployeesOnly(departmentId, 1, nextSearch, nextIsActive);
     }
   }, [departmentId, fetchEmployeesOnly]);
+
+  // Chỉ nạp summary (quota) — dùng cho initial load, không kéo employees trước
+  const fetchSummaryOnly = useCallback(async (deptId: string) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const quota = await departmentApi.getQuotaSummary(deptId);
+      setSummary(quota);
+    } catch (err: any) {
+      const msg = err?.response?.data?.detail || err?.response?.data?.message || 'Không thể tải dữ liệu phòng ban';
+      setError(msg);
+      console.error('[DepartmentContext] Lỗi nạp summary:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Tải lại danh sách nhân viên theo query hiện tại — lazy, chỉ gọi khi vào tab Staff
+  const reloadEmployees = useCallback(() => {
+    if (!departmentId) return;
+    const { pageNumber, searchTerm, isActive } = queryRef.current;
+    void fetchEmployeesOnly(departmentId, pageNumber, searchTerm, isActive);
+  }, [departmentId, fetchEmployeesOnly]);
+
 
   const fetchDepartmentData = useCallback(async (deptId: string) => {
     setIsLoading(true);
@@ -173,18 +211,22 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
     };
   }, [departmentIdOverride, departmentId, user?.role, updateUser]);
 
+  // Chỉ nạp summary khi departmentId thay đổi — employees được load lazy khi vào tab Staff
   useEffect(() => {
     if (departmentId) {
       if (loadedDeptIdRef.current !== departmentId) {
         loadedDeptIdRef.current = departmentId;
-        void fetchDepartmentData(departmentId);
+        // Xoá bản ghi pending khi chuyển phòng ban để tránh ghép nhầm
+        pendingCreatedRef.current = null;
+        void fetchSummaryOnly(departmentId);
       }
     } else {
       loadedDeptIdRef.current = null;
+      pendingCreatedRef.current = null;
       setSummary(null);
       setEmployees([]);
     }
-  }, [departmentId, fetchDepartmentData]);
+  }, [departmentId, fetchSummaryOnly]);
 
   const refreshData = async () => {
     if (departmentId) {
@@ -205,50 +247,27 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
     }
   };
 
-  // Tải lại dữ liệu phòng ban sau khi tạo nhân viên, có retry: ngay sau khi tạo, scope phòng ban
-  // bị khóa (IsUpdating) ~1-2s đến khi outbox worker xử lý xong nên request đọc trả lỗi tạm thời.
-  // Gọi API trực tiếp (không qua loadDepartmentPayload) để lỗi không bị nuốt thành danh sách rỗng.
-  const refreshAfterCreateWithRetry = useCallback(async (deptId: string) => {
-    const delaysMs = [500, 1000, 1500, 2000];
-    for (const delay of delaysMs) {
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      // Người dùng đã chuyển sang phòng ban khác thì dừng, tránh ghi đè state
-      if (loadedDeptIdRef.current !== deptId) return;
-      try {
-        const { pageNumber, searchTerm, isActive } = queryRef.current;
-        const [quotaSummary, empPage] = await Promise.all([
-          departmentApi.getQuotaSummary(deptId),
-          departmentApi.getEmployees(deptId, pageNumber, DEFAULT_PAGE_SIZE, searchTerm, isActive),
-        ]);
-        if (loadedDeptIdRef.current !== deptId) return;
-        setSummary(quotaSummary);
-        applyEmployeePageResult(empPage);
-        // Scope đã mở khóa — báo bảng "Lời mời đang chờ" tải lại để hiện trạng thái Chờ kích hoạt
-        setDataVersion((v) => v + 1);
-        return;
-      } catch {
-        // Scope còn đang cập nhật — thử lại ở vòng sau; hết lượt thì giữ dữ liệu đã hiển thị tạm
-      }
-    }
-    // Hết lượt retry vẫn cho bảng lời mời thử tải lại một lần
-    if (loadedDeptIdRef.current === deptId) setDataVersion((v) => v + 1);
-  }, [applyEmployeePageResult]);
-
   const createEmployee = async (payload: CreateEmployeePayload): Promise<CreateEmployeeResult> => {
     if (!departmentId) throw new Error('Chưa thiết lập phòng ban');
     setIsMutating(true);
     try {
       const res = await departmentApi.createEmployee(departmentId, payload);
 
-      // Hiển thị ngay nhân viên vừa tạo từ response (giống luồng tạo Trưởng phòng), không chờ API đọc
-      if (res?.user?.id) {
-        const createdEmployee: DepartmentEmployeeDto = { ...res.user, emailConfirmed: false };
-        setEmployees((prev) => [createdEmployee, ...prev.filter((e) => e.id !== createdEmployee.id)]);
-        setEmployeesPagination((prev) => ({ ...prev, totalCount: prev.totalCount + 1 }));
-      }
+      // Chèn ngay vào danh sách; emailConfirmed = false vì chưa qua email kích hoạt
+      const optimisticEmployee: DepartmentEmployeeDto = { ...res.user, emailConfirmed: false };
+      setEmployees((prev) => [optimisticEmployee, ...prev]);
+      setEmployeesPagination((prev) => ({ ...prev, totalCount: prev.totalCount + 1 }));
 
-      // Đồng bộ lại số liệu thật từ server ở nền (không bắt người dùng chờ)
-      void refreshAfterCreateWithRetry(departmentId);
+      // Cập nhật quota summary tại chỗ để UI hub hiển thị đúng ngay
+      setSummary((prev) => prev ? {
+        ...prev,
+        unallocatedDepartmentQuotaBytes: prev.unallocatedDepartmentQuotaBytes - (payload.storageQuotaBytes ?? 0),
+        totalUsersCount: (prev.totalUsersCount ?? 0) + 1,
+      } : prev);
+
+      // Lưu ref để merge nếu lần nạp tiếp theo server chưa kịp trả về bản ghi này
+      pendingCreatedRef.current = optimisticEmployee;
+
       return res;
     } finally {
       setIsMutating(false);
@@ -311,7 +330,7 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
         isMutating,
         error,
         refreshData,
-        dataVersion,
+        reloadEmployees,
         allocateQuota,
         createEmployee,
         setupDepartment,

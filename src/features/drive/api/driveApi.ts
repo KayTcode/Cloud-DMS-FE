@@ -119,7 +119,7 @@ export const mapSharedFileItemDto = (dto: any): SharedFileItem => {
     storageProviderType: dto.storageProviderType || undefined,
     department: dto.departmentName || undefined,
     createdAt: dto.createdAt ? new Date(dto.createdAt).toLocaleDateString('vi-VN') : '',
-    scanStatus: dto.scanStatus || 'Clean',
+    scanStatus: dto.scanStatus ?? null,
     metadata: dto.metadata ? {
       ...dto.metadata,
       releaseYear: dto.metadata.issueYear || dto.metadata.releaseYear || 0,
@@ -157,7 +157,7 @@ export const mapSharedByMeFileItemDto = (dto: any): SharedByMeFileItem => {
     sizeFormatted: formatBytes(sizeBytes),
     updatedAt: dto.updatedAt ? new Date(dto.updatedAt).toLocaleDateString('vi-VN') : '',
     createdAt: dto.createdAt ? new Date(dto.createdAt).toLocaleDateString('vi-VN') : '',
-    scanStatus: dto.scanStatus || 'Clean',
+    scanStatus: dto.scanStatus ?? null,
     storageProvider: dto.storageProviderName || undefined,
     storageProviderType: dto.storageProviderType || undefined,
     department: dto.departmentName || undefined,

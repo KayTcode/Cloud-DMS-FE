@@ -1,4 +1,5 @@
 export * from './ArchiveBrowser';
+export * from './PersonalDriveScreen';
 export * from './FolderBreadcrumb';
 export * from './MoveFolderModal';
 export * from './NewFolderModal';

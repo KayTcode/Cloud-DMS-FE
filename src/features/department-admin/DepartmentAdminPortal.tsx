@@ -11,9 +11,9 @@ import {
   DepartmentStorageReportView,
   DepartmentQuotaView,
   SharedStoreView,
+  AddMemberView,
 } from './views';
 import {
-  AddMemberModal,
   EditQuotaModal,
   OffboardEmployeeModal,
   DepartmentBanner,
@@ -22,7 +22,6 @@ import {
   DepartmentMember,
   DepartmentInfo,
   DepartmentNavTab,
-  CreateEmployeePayload,
 } from './types';
 import { DepartmentProvider, useDepartment } from './context/DepartmentContext';
 import { departmentApi } from './api/departmentApi';
@@ -34,6 +33,33 @@ import { PendingQuotaBanner } from '@/features/quota';
 import { DepartmentSharedFilesView } from './views/DepartmentSharedFilesView';
 import { AiNotebookView } from '@/features/ai-chat/views/AiNotebookView';
 import { DriveTrashView } from '@/features/drive/views/DriveTrashView';
+
+// Lookup tables: đồng bộ activeNav ↔ activeTab
+const NAV_TO_DEPT_TAB: Partial<Record<string, DepartmentNavTab>> = {
+  hub: 'hub',
+  dashboard: 'files',
+  trash: 'trash',
+  tenants: 'staff',
+  'audit-logs': 'logs',
+  'storage-providers': 'quota',
+  'shared-store': 'shared-store',
+  settings: 'settings',
+  shared: 'shared',
+  'ai-notebook': 'ai-notebook',
+};
+
+const DEPT_TAB_TO_NAV: Partial<Record<DepartmentNavTab, string>> = {
+  hub: 'hub',
+  files: 'dashboard',
+  trash: 'trash',
+  staff: 'tenants',
+  logs: 'audit-logs',
+  quota: 'storage-providers',
+  'shared-store': 'shared-store',
+  settings: 'settings',
+  shared: 'shared',
+  'ai-notebook': 'ai-notebook',
+};
 
 const DepartmentAdminPortalContent: React.FC = () => {
   const { user } = useAuth();
@@ -49,6 +75,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
   } = useAppContext();
   // Tên Tenant lấy từ AuthContext — DepartmentAdmin không cần TenantAdminContext
   const tenantName = user?.tenantName ?? '';
+  //Lấy các thông tin từ DepartmentContext 
   const {
     departmentId,
     hasDepartment,
@@ -62,8 +89,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
     isLoading,
     refreshData,
     allocateQuota,
-    createEmployee,
-    dataVersion,
+    reloadEmployees,
   } = useDepartment();
 
   const [activeTab, setActiveTab] = useState<DepartmentNavTab>('hub');
@@ -71,7 +97,6 @@ const DepartmentAdminPortalContent: React.FC = () => {
   // Modals state
   const [selectedMemberForQuota, setSelectedMemberForQuota] = useState<DepartmentMember | null>(null);
   const [selectedMemberForOffboard, setSelectedMemberForOffboard] = useState<DepartmentMember | null>(null);
-  const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
 
   // Toast / Status notification
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
@@ -109,50 +134,21 @@ const DepartmentAdminPortalContent: React.FC = () => {
 
   // Sync activeNav from Sidebar with activeTab
   useEffect(() => {
-    if (activeNav === 'hub') {
-      setActiveTab('hub');
-    } else if (activeNav === 'dashboard') {
-      setActiveTab('files');
-    } else if (activeNav === 'trash') {
-      setActiveTab('trash');
-    } else if (activeNav === 'tenants') {
-      setActiveTab('staff');
-    } else if (activeNav === 'audit-logs') {
-      setActiveTab('logs');
-    } else if (activeNav === 'storage-providers') {
-      setActiveTab('quota');
-    } else if (activeNav === 'shared-store') {
-      setActiveTab('shared-store');
-    } else if (activeNav === 'settings') {
-      setActiveTab('settings');
-    } else if (activeNav === 'shared') {
-      setActiveTab('shared');
-    } else if (activeNav === 'ai-notebook') {
-      setActiveTab('ai-notebook');
-    }
+    const tab = NAV_TO_DEPT_TAB[activeNav];
+    if (tab) setActiveTab(tab);
   }, [activeNav]);
+
+  // Lazy load: chỉ nạp danh sách nhân viên khi người dùng vào tab Nhân sự
+  useEffect(() => {
+    if (activeTab === 'staff' && departmentId) {
+      reloadEmployees();
+    }
+  }, [activeTab, departmentId, reloadEmployees]);
 
   const handleNavigateTab = (tab: DepartmentNavTab) => {
     setActiveTab(tab);
-    if (tab === 'hub') {
-      setActiveNav('hub');
-    } else if (tab === 'files') {
-      setActiveNav('dashboard');
-    } else if (tab === 'trash') {
-      setActiveNav('trash');
-    } else if (tab === 'staff') {
-      setActiveNav('tenants');
-    } else if (tab === 'logs') {
-      setActiveNav('audit-logs');
-    } else if (tab === 'quota') {
-      setActiveNav('storage-providers');
-    } else if (tab === 'shared-store') {
-      setActiveNav('shared-store');
-    } else if (tab === 'shared') {
-      setActiveNav('shared');
-    } else if (tab === 'ai-notebook') {
-      setActiveNav('ai-notebook');
-    }
+    const nav = DEPT_TAB_TO_NAV[tab];
+    if (nav) setActiveNav(nav as any);
   };
 
   if (activeTab === 'settings') {
@@ -196,6 +192,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
     'bg-cyan-600',
   ];
 
+  // Chuyển dữ liệu từ BE thành dữ liệu hiển thị 
   const members: DepartmentMember[] = (employees || []).map((emp, idx) => {
     const fullName = emp.fullName || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email;
     const words = fullName.trim().split(/\s+/);
@@ -243,19 +240,15 @@ const DepartmentAdminPortalContent: React.FC = () => {
     }
   };
 
-  const handleAddMember = async (payload: CreateEmployeePayload) => {
-    try {
-      const { activationEmailSent } = await createEmployee(payload);
-      showNotification(
-        activationEmailSent ? 'success' : 'error',
-        activationEmailSent
-          ? `Đã tạo tài khoản và gửi email mời kích hoạt (48 giờ) tới ${payload.email}.`
-          : `Đã tạo tài khoản ${payload.email} nhưng KHÔNG gửi được email mời kích hoạt. Tài khoản chưa thể kích hoạt — hãy gửi lại lời mời.`
-      );
-    } catch (err: any) {
-      showNotification('error', apiErrorMessage(err, 'Không thể thêm nhân viên. Vui lòng kiểm tra lại.'));
-      throw err;
-    }
+  // Gọi sau khi AddMemberView tạo thành công — điều hướng sang tab nhân sự (lazy load tự refresh)
+  const handleMemberCreated = (activationEmailSent: boolean, email: string) => {
+    showNotification(
+      activationEmailSent ? 'success' : 'error',
+      activationEmailSent
+        ? `Đã tạo tài khoản và gửi email mời kích hoạt (48 giờ) tới ${email}.`
+        : `Đã tạo tài khoản ${email} nhưng KHÔNG gửi được email mời kích hoạt. Tài khoản chưa thể kích hoạt — hãy gửi lại lời mời.`
+    );
+    handleNavigateTab('staff');
   };
 
   const availableDeptGB = bytesToGB(summary?.unallocatedDepartmentQuotaBytes);
@@ -288,7 +281,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
           <DepartmentBanner
             department={departmentInfo}
             membersCount={summary?.totalUsersCount ?? members.length}
-            onOpenAddMember={() => setIsAddMemberOpen(true)}
+            onOpenAddMember={() => handleNavigateTab('add-member')}
             onNavigateToHub={() => handleNavigateTab('hub')}
           />
         </div>
@@ -303,7 +296,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
             membersCount={summary?.totalUsersCount ?? members.length}
             availableQuotaGB={availableDeptGB}
             onNavigateTab={handleNavigateTab}
-            onOpenAddMember={() => setIsAddMemberOpen(true)}
+            onOpenAddMember={() => handleNavigateTab('add-member')}
             onRefreshData={refreshData}
             isLoading={isLoading}
           />
@@ -353,10 +346,10 @@ const DepartmentAdminPortalContent: React.FC = () => {
               pagination={
                 employeesPagination
                   ? {
-                      ...employeesPagination,
-                      isLoading: isEmployeesLoading,
-                      onPageChange: setEmployeePage,
-                    }
+                    ...employeesPagination,
+                    isLoading: isEmployeesLoading,
+                    onPageChange: setEmployeePage,
+                  }
                   : undefined
               }
               serverStatusFilter={employeeIsActiveFilter === true ? 'active' : employeeIsActiveFilter === false ? 'paused' : 'all'}
@@ -366,9 +359,8 @@ const DepartmentAdminPortalContent: React.FC = () => {
                 else if (status === 'paused') setEmployeeFilters({ isActive: false });
                 else setEmployeeFilters({ isActive: null });
               }}
-              invitationsReloadToken={dataVersion}
               onEditQuota={(m) => setSelectedMemberForQuota(m)}
-              onAddMember={() => setIsAddMemberOpen(true)}
+              onAddMember={() => handleNavigateTab('add-member')}
               onOffboardMember={(m) => setSelectedMemberForOffboard(m)}
               searchFilter={searchQuery}
               onSearchChange={setSearchQuery}
@@ -419,16 +411,15 @@ const DepartmentAdminPortalContent: React.FC = () => {
         {activeTab === 'ai-notebook' && (
           <AiNotebookView onShowToast={handleAiToast} />
         )}
-      </div>
 
-      {/* Modals */}
-      <AddMemberModal
-        isOpen={isAddMemberOpen}
-        onClose={() => setIsAddMemberOpen(false)}
-        departmentName={departmentInfo.name}
-        availableQuotaGB={availableDeptGB}
-        onAdd={handleAddMember}
-      />
+        {/* View tạo nhân viên mới — tách khỏi modal để tránh retry reload */}
+        {activeTab === 'add-member' && (
+          <AddMemberView
+            onBack={() => handleNavigateTab('staff')}
+            onCreated={handleMemberCreated}
+          />
+        )}
+      </div>
 
       <EditQuotaModal
         isOpen={!!selectedMemberForQuota}

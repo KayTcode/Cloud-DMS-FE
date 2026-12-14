@@ -23,10 +23,10 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
 
   const debouncedSearch = useDebounce(searchTerm);
 
-  // Only the most recent request may write state, so an abandoned page/search can't overwrite a newer one.
+  // Chỉ request mới nhất được phép ghi state — request bị bỏ rơi không ghi đè
   const requestId = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<PendingInvitationDto[]> => {
     const id = ++requestId.current;
     setIsLoading(true);
     setError(null);
@@ -39,13 +39,15 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
         pageNumber,
         pageSize: PAGE_SIZE,
       });
-      if (id !== requestId.current) return;
+      if (id !== requestId.current) return [];
       setItems(res.items);
       setTotalCount(res.totalCount);
       setTotalPages(res.totalPages);
+      return res.items;
     } catch (e) {
-      if (id !== requestId.current) return;
+      if (id !== requestId.current) return [];
       setError((e as Error).message);
+      return [];
     } finally {
       if (id === requestId.current) setIsLoading(false);
     }
@@ -80,20 +82,13 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
   const cancel = useCallback(
     async (userId: string): Promise<CancelInvitationResultDto> => {
       try {
-        const result = await invitationsApi.cancel(userId);
-        if (items.length === 1 && pageNumber > 1) {
-          // The page change re-triggers the load effect.
-          setPageNumber(pageNumber - 1);
-        } else {
-          await load();
-        }
-        return result;
+        return await invitationsApi.cancel(userId);
       } catch (e) {
         setError((e as Error).message);
         throw e;
       }
     },
-    [load, items.length, pageNumber],
+    [],
   );
 
   return {

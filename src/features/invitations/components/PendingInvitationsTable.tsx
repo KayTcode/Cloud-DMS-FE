@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/common';
 import { LoadingSpinner } from '@/components/feedback';
 import { usePendingInvitations } from '../hooks/usePendingInvitations';
+import { useRefetchUntilGone } from '@/hooks/useRefetchUntilGone';
 import { resendCooldownRemainingMs } from '../utils/resendCooldown';
 import { normalizeUtcTimestamp } from '../utils/normalizeUtcTimestamp';
 import type {
@@ -123,6 +125,12 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
   const [invitationToCancel, setInvitationToCancel] = useState<PendingInvitationDto | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
+  // Hook theo dõi userId cho đến khi biến mất khỏi kết quả server (badge Đang hủy)
+  const { cancellingIds, timedOutIds, watchUntilGone, clearTimedOut } = useRefetchUntilGone(
+    reload,
+    (inv: PendingInvitationDto) => inv.userId,
+  );
+
   // v2.1.0: Redirect sang Replace đã được xử lý tại tầng render (cancelMode === 'ReplaceRequired').
   // handleCancelClick chỉ được gọi khi cancelMode = HardDelete → luôn hủy thật.
   const handleCancelClick = (inv: PendingInvitationDto) => {
@@ -145,10 +153,15 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
     }
     // Outside the try: a throw from the host's toast callback must not be misreported as a
     // failed cancel.
-    if (result) onCancelled?.(result);
+    if (result) {
+      onCancelled?.(result);
+      // Bắt đầu theo dõi — hiện badge "Đang hủy..." và polling cho đến khi server xác nhận
+      watchUntilGone(result.targetUserId);
+    }
   };
 
   const hasRows = items.length > 0;
+  const hasTimedOut = timedOutIds.size > 0;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
@@ -166,6 +179,23 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
           />
         </div>
       </div>
+
+      {/* Banner khi có lời mời hủy chưa đồng bộ sau tối đa 6 lần thử */}
+      {hasTimedOut && (
+        <div className="mx-4 sm:mx-5 mt-4 p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium flex items-center justify-between gap-3">
+          <span>Hệ thống đang đồng bộ dữ liệu. Vui lòng bấm Làm mới để cập nhật.</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              timedOutIds.forEach((id) => clearTimedOut(id));
+              void reload();
+            }}
+          >
+            Làm mới
+          </Button>
+        </div>
+      )}
 
       {error && (
         <div
@@ -217,6 +247,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
               {items.map((inv) => {
                 const remainingSec = Math.ceil(cooldownMs(inv, now) / 1000);
                 const isResending = resendingIds.includes(inv.userId);
+                const isCancellingThis = cancellingIds.has(inv.userId);
                 return (
                   <tr key={inv.userId} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3.5 px-4 font-semibold text-slate-800">{inv.fullName}</td>
@@ -227,17 +258,25 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
                     <td className="py-3.5 px-4 text-slate-600">{inv.tenantName ?? '—'}</td>
                     <td className="py-3.5 px-4 text-slate-600">{inv.departmentName ?? '—'}</td>
                     <td className="py-3.5 px-4">
-                      <InvitationStatusBadge
-                        isExpired={inv.isExpired}
-                        tokenExpiresAt={inv.tokenExpiresAt}
-                      />
+                      {/* Hiện badge Đang hủy khi đang chờ server xác nhận */}
+                      {isCancellingThis ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-700 border border-orange-200">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Đang hủy...
+                        </span>
+                      ) : (
+                        <InvitationStatusBadge
+                          isExpired={inv.isExpired}
+                          tokenExpiresAt={inv.tokenExpiresAt}
+                        />
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex justify-end gap-2">
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={remainingSec > 0}
+                          disabled={remainingSec > 0 || isCancellingThis}
                           isLoading={isResending}
                           onClick={() => handleResend(inv.userId)}
                         >
@@ -248,12 +287,18 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={isCancellingThis}
                             onClick={() => onReplaceRequested(inv)}
                           >
                             Thay thế
                           </Button>
                         ) : (
-                          <Button size="sm" variant="danger" onClick={() => handleCancelClick(inv)}>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            disabled={isCancellingThis}
+                            onClick={() => handleCancelClick(inv)}
+                          >
                             Hủy lời mời
                           </Button>
                         )}
