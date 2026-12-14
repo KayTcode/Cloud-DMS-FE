@@ -91,4 +91,24 @@ describe('FileActivitySection', () => {
     expect(mock).toHaveBeenLastCalledWith('f1', 2);
     expect(screen.queryByText('Xem thêm')).toBeNull();
   });
+
+  it('retry after a failed page 2 re-requests page 2, not page 3', async () => {
+    mock
+      .mockResolvedValueOnce({
+        items: [{ occurredAt: at, actorName: 'A', action: 'Uploaded', version: null }],
+        hasNextPage: true,
+      })
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({
+        items: [{ occurredAt: at, actorName: 'B', action: 'Renamed', version: null }],
+        hasNextPage: false,
+      });
+    render(<FileActivitySection fileId="f1" />);
+    fireEvent.click(await screen.findByText('Xem thêm'));
+    await screen.findByText('Không thể tải hoạt động.');
+    fireEvent.click(await screen.findByText('Xem thêm'));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+    expect(mock.mock.calls.filter((c) => c[1] === 2)).toHaveLength(2);
+    expect(mock.mock.calls.some((c) => c[1] === 3)).toBe(false);
+  });
 });

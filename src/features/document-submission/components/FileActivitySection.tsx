@@ -22,6 +22,7 @@ const FileActivityList: React.FC<{ fileId: string }> = ({ fileId }) => {
   const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0); // thu lai trang vua loi ma khong tang page
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +40,7 @@ const FileActivityList: React.FC<{ fileId: string }> = ({ fileId }) => {
     return () => {
       cancelled = true;
     };
-  }, [fileId, page]);
+  }, [fileId, page, attempt]);
 
   return (
     <div className="pt-4 border-t border-slate-100">
@@ -67,7 +68,7 @@ const FileActivityList: React.FC<{ fileId: string }> = ({ fileId }) => {
       {!loading && hasNext && (
         <button
           type="button"
-          onClick={() => setPage((p) => p + 1)}
+          onClick={() => (error ? setAttempt((a) => a + 1) : setPage((p) => p + 1))}
           className="mt-2 text-sm text-blue-600 hover:underline cursor-pointer"
         >
           Xem thêm
