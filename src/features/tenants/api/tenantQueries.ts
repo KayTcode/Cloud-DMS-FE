@@ -300,7 +300,8 @@ export async function getTenantDepartments(tenantId: string): Promise<Department
     return [];
   } catch (error) {
     console.warn('[Tenant] Không gọi được API getTenantDepartments:', error);
-    return [];
+    // Ném lỗi thay vì trả [] để nơi gọi giữ danh sách cũ, không bị ghi đè thành rỗng
+    throw error;
   }
 }
 
@@ -326,6 +327,67 @@ export interface PaginatedResult<T> {
   totalCount: number;
   hasPreviousPage: boolean;
   hasNextPage: boolean;
+}
+
+const TENANT_ALLOWED_SECURITY_ACTIONS = new Set([
+  'virusscanfailed',
+  'virusdetected',
+  'securitytamperingattempt',
+  'tenantunscanneddownloadpolicychanged',
+  'updateownprofile',
+]);
+
+const TENANT_EXCLUDED_FILE_EXACT_ACTIONS = new Set([
+  'upload',
+  'uploadfile',
+  'download',
+  'downloadfile',
+  'readfile',
+  'viewfile',
+  'filelifecycle',
+  'replaceversion',
+  'rollbackversion',
+  'filedownloadrequested',
+  'filereadaccessissued',
+  'unscannedlargefiledownload',
+  'unscannedarchivememberdownload',
+  'filemoved',
+  'filerenamed',
+  'fileshared',
+  'filesharerevoked',
+  'upsertfilegrant',
+  'revokefilegrant',
+  'extendfileretention',
+  'updatefileretention',
+  'fileexpiredmovedtotrash',
+  'archivemetadataupdated',
+  'archiveentryrenamed',
+  'archivefilesadded',
+  'archivefileshared',
+  'archivesharerevoked',
+]);
+
+/**
+ * Kiểm tra action có thuộc nhóm thao tác tệp tin (tải lên, tải/xem, xóa, khôi phục...) không cần hiển thị ở log Tenant hay không.
+ */
+export function isTenantExcludedFileAction(action?: string): boolean {
+  const act = (action || '').trim().toLowerCase();
+  if (!act) return false;
+  if (TENANT_ALLOWED_SECURITY_ACTIONS.has(act)) return false;
+  if (TENANT_EXCLUDED_FILE_EXACT_ACTIONS.has(act)) return true;
+
+  return (
+    act.includes('upload') ||
+    act.includes('download') ||
+    act.includes('read') ||
+    act.includes('view') ||
+    act.includes('delete') ||
+    act.includes('purge') ||
+    act.includes('bin') ||
+    act.includes('restore') ||
+    act.includes('lifecycle') ||
+    act.includes('file')
+  );
 }
 
 /**

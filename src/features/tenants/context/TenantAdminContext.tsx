@@ -23,6 +23,7 @@ import {
   getTenantStorageQuota,
   getTenantOverviewSummary,
   getTenantAuditLogs,
+  isTenantExcludedFileAction,
   TenantQuotaData,
   exportTenantBackup,
 } from '@/features/tenants/api';
@@ -324,10 +325,7 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
     if (!logsResult) { setEvents([]); return; }
     const rawLogs = (logsResult as any)?.items || (Array.isArray(logsResult) ? logsResult : []);
     const filteredLogs = Array.isArray(rawLogs)
-      ? rawLogs.filter((log: any) => {
-        const act = (log.action || '').toLowerCase();
-        return act !== 'upload' && !act.includes('upload');
-      })
+      ? rawLogs.filter((log: any) => !isTenantExcludedFileAction(log.action))
       : [];
     if (filteredLogs.length > 0) {
       setEvents(filteredLogs.map((log: any) => ({
@@ -598,6 +596,9 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
     try {
       const depts = await getTenantDepartments(tenant.id);
       setDepartments(depts);
+    } catch (err) {
+      // Lỗi tạm thời (vd. backend đang khoá sau khi tạo admin): giữ nguyên danh sách hiện có
+      console.error('[TenantAdminContext] refreshDepartments error:', err);
     } finally {
       setIsLoadingDepartments(false);
     }

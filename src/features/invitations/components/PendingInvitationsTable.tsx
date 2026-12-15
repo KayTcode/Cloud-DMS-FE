@@ -151,11 +151,11 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
       setInvitationToCancel(null);
       setIsCancelling(false);
     }
-    // Outside the try: a throw from the host's toast callback must not be misreported as a
-    // failed cancel.
+    // Nếu mà xóa thành công thì bàn giao để theo dõi   
     if (result) {
       onCancelled?.(result);
       // Bắt đầu theo dõi — hiện badge "Đang hủy..." và polling cho đến khi server xác nhận
+      // Gán targetUserId vào cancellingIds/ Gán 
       watchUntilGone(result.targetUserId);
     }
   };
@@ -188,6 +188,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
             size="sm"
             variant="outline"
             onClick={() => {
+              // Dùng đẻ làm mới danh sách
               timedOutIds.forEach((id) => clearTimedOut(id));
               void reload();
             }}
@@ -341,7 +342,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
           invitation={invitationToCancel}
           isSubmitting={isCancelling}
           // A request in flight must not be dismissed by Escape, the backdrop or the header X.
-          onClose={isCancelling ? () => {} : () => setInvitationToCancel(null)}
+          onClose={isCancelling ? () => { } : () => setInvitationToCancel(null)}
           onConfirm={handleConfirmCancel}
         />
       )}

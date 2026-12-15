@@ -390,12 +390,14 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => onEditQuota(member)}
-                            className="px-2.5 py-1 text-xs font-semibold text-blue-600 bg-blue-50/60 hover:bg-blue-100/80 rounded-full transition-colors cursor-pointer"
-                          >
-                            Hạn mức
-                          </button>
+                          {effectiveStatus !== 'paused' && (
+                            <button
+                              onClick={() => onEditQuota(member)}
+                              className="px-2.5 py-1 text-xs font-semibold text-blue-600 bg-blue-50/60 hover:bg-blue-100/80 rounded-full transition-colors cursor-pointer"
+                            >
+                              Hạn mức
+                            </button>
+                          )}
                           {onOffboardMember && member.role !== 'Trưởng phòng' && effectiveStatus !== 'paused' && effectiveStatus !== 'pending' && (
                             <button
                               onClick={() => onOffboardMember(member)}

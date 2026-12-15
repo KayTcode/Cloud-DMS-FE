@@ -7,3 +7,4 @@ export * from './DepartmentStorageReportView';
 export * from './DepartmentQuotaView';
 export * from './SharedStoreView';
 export * from './AddMemberView';
+export * from './DepartmentExpiringFilesView';

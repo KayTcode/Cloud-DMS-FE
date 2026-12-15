@@ -13,7 +13,7 @@ export const SetupDepartmentView: React.FC = () => {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
-  const [personalQuotaValue, setPersonalQuotaValue] = useState<number>(2);
+  const [personalQuotaValue, setPersonalQuotaValue] = useState<number | null>(2);
   const [personalQuotaUnit, setPersonalQuotaUnit] = useState<QuotaUnit>('GB');
   const [assignedQuotaBytes, setAssignedQuotaBytes] = useState<number>(10 * UNIT_BYTES.GB);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export const SetupDepartmentView: React.FC = () => {
             setPersonalQuotaValue(Math.max(1, Math.round(defaultBytes / UNIT_BYTES.GB)));
           } else {
             setPersonalQuotaUnit('MB');
-            setPersonalQuotaValue(Math.max(100, Math.round(defaultBytes / UNIT_BYTES.MB)));
+            setPersonalQuotaValue(Math.max(1, Math.round(defaultBytes / UNIT_BYTES.MB)));
           }
         }
       } catch (err) {
@@ -72,8 +72,8 @@ export const SetupDepartmentView: React.FC = () => {
       return;
     }
 
-    const personalQuotaBytes = unitToBytes(personalQuotaValue, personalQuotaUnit);
-    if (personalQuotaBytes <= 0) {
+    const personalQuotaBytes = unitToBytes(personalQuotaValue ?? 0, personalQuotaUnit);
+    if (personalQuotaValue === null || !Number.isFinite(personalQuotaValue) || personalQuotaValue <= 0 || personalQuotaBytes <= 0) {
       setErrorMessage('Hạn mức cá nhân giữ lại cho Trưởng phòng phải lớn hơn 0');
       return;
     }
@@ -106,9 +106,14 @@ export const SetupDepartmentView: React.FC = () => {
     }
   };
 
-  const personalQuotaBytes = unitToBytes(personalQuotaValue, personalQuotaUnit);
+  const personalQuotaBytes = unitToBytes(personalQuotaValue ?? 0, personalQuotaUnit);
   const maxPersonalQuotaBytes = assignedQuotaBytes * 0.5;
   const remainingForEmployeesBytes = Math.max(0, assignedQuotaBytes - personalQuotaBytes);
+  const isInvalidPersonalQuota =
+    personalQuotaValue === null ||
+    !Number.isFinite(personalQuotaValue) ||
+    personalQuotaValue <= 0 ||
+    personalQuotaBytes <= 0;
   const isOverPersonalQuotaLimit = personalQuotaBytes > maxPersonalQuotaBytes;
 
   return (
@@ -196,46 +201,18 @@ export const SetupDepartmentView: React.FC = () => {
               value={personalQuotaValue}
               unit={personalQuotaUnit}
               onChange={(val, u) => {
-                setPersonalQuotaValue(val);
+                setPersonalQuotaValue(Number.isFinite(val) && val >= 0 ? val : 0);
+                setPersonalQuotaUnit(u);
+              }}
+              onEmpty={(u) => {
+                setPersonalQuotaValue(null);
                 setPersonalQuotaUnit(u);
               }}
               maxBytes={assignedQuotaBytes}
-              minBytes={100 * UNIT_BYTES.MB}
+              required
+              error={isInvalidPersonalQuota ? 'Hạn mức cá nhân giữ lại cho Trưởng phòng phải lớn hơn 0.' : null}
               placeholder="Nhập dung lượng cá nhân..."
             />
-
-            {/* Quick preset buttons */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[10px] text-slate-400 font-medium">Gợi ý nhanh:</span>
-              {[
-                { label: '500 MB', val: 500, u: 'MB' as QuotaUnit, bytes: 500 * UNIT_BYTES.MB },
-                { label: '1 GB', val: 1, u: 'GB' as QuotaUnit, bytes: 1 * UNIT_BYTES.GB },
-                { label: '2 GB', val: 2, u: 'GB' as QuotaUnit, bytes: 2 * UNIT_BYTES.GB },
-                { label: '5 GB', val: 5, u: 'GB' as QuotaUnit, bytes: 5 * UNIT_BYTES.GB },
-                { label: '10 GB', val: 10, u: 'GB' as QuotaUnit, bytes: 10 * UNIT_BYTES.GB },
-              ]
-                .filter((p) => p.bytes <= assignedQuotaBytes)
-                .map((p) => {
-                  const isSelected = personalQuotaUnit === p.u && personalQuotaValue === p.val;
-                  return (
-                    <button
-                      key={p.label}
-                      type="button"
-                      onClick={() => {
-                        setPersonalQuotaUnit(p.u);
-                        setPersonalQuotaValue(p.val);
-                      }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-blue-600 bg-blue-50 text-blue-700 font-bold'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-            </div>
 
             <div
               className={`pt-2 border-t border-slate-200/60 flex items-start gap-2 text-[11px] leading-relaxed ${isOverPersonalQuotaLimit ? 'text-rose-600' : 'text-slate-500'}`}

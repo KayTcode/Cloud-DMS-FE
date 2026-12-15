@@ -88,6 +88,8 @@ export interface ExpiringFileItemDto {
   ownerName: string;
   departmentId?: string | null;
   departmentName?: string | null;
+  // "Personal" hoặc "DepartmentShared"
+  driveKind?: string | null;
 }
 
 export interface ExpiringFilesSummaryDto {
@@ -98,6 +100,8 @@ export interface ExpiringFilesSummaryDto {
   pageNumber: number;
   pageSize: number;
   hasMore: boolean;
+  sharedCount?: number | null;
+  personalCount?: number | null;
 }
 
 export async function uploadTenantFilesApi(
@@ -292,6 +296,25 @@ export async function getExpiringFilesApi(
  * Lấy danh sách tệp tin sắp hết hạn lưu trữ của chính User hiện tại
  * Khớp BE: GET /api/files/my-expiring
  */
+/**
+ * Lấy danh sách tệp tin sắp hết hạn của phòng ban (kho chung + kho riêng trưởng phòng)
+ * Khớp BE: GET /api/department/{departmentId}/files/expiring
+ */
+export async function getDepartmentExpiringFilesApi(
+  departmentId: string,
+  days: number = 7,
+  pageNumber: number = 1,
+  pageSize: number = 20,
+  driveKind?: 'DepartmentShared' | 'Personal'
+): Promise<ExpiringFilesSummaryDto> {
+  const params: Record<string, any> = { days, pageNumber, pageSize };
+  if (driveKind) params.driveKind = driveKind;
+  const response = await apiClient.get<any, any>(API_ENDPOINTS.DEPARTMENT.EXPIRING_FILES(departmentId), {
+    params,
+  });
+  return response?.value ?? response?.data ?? response;
+}
+
 export async function getMyExpiringFilesApi(
   days: number = 7,
   pageNumber: number = 1,

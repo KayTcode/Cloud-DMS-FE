@@ -21,6 +21,8 @@ import {
 import { getSharedStoreQuotaApi, setSharedStoreQuotaApi, getQuotaBreakdown, DepartmentQuotaBreakdownDto } from '../api/departmentApi';
 import { useDepartment } from '../context/DepartmentContext';
 import { formatBytes } from '../utils/quotaUtils';
+import { QuotaUnitInput } from '@/components/common';
+import { QuotaUnit, UNIT_BYTES, unitToBytes, bytesToUnit, formatQuotaAuto } from '@/utils/quotaUnitUtils';
 
 const formatBytesSimple = (bytes: number): string => {
   if (bytes === 0) return '0 B';
@@ -33,13 +35,15 @@ const formatBytesSimple = (bytes: number): string => {
 
 interface SharedQuotaRowProps {
   departmentId: string;
+  maxAdditionalBytes?: number;
   onShowToast?: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
-const SharedQuotaRow: React.FC<SharedQuotaRowProps> = ({ departmentId, onShowToast }) => {
+const SharedQuotaRow: React.FC<SharedQuotaRowProps> = ({ departmentId, maxAdditionalBytes, onShowToast }) => {
   const [sharedQuota, setSharedQuota] = useState<{ quotaBytes: number; usedBytes: number; uploadableBytes?: number } | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [newQuotaGB, setNewQuotaGB] = useState<number>(0);
+  const [newQuotaValue, setNewQuotaValue] = useState<number | null>(0);
+  const [newQuotaUnit, setNewQuotaUnit] = useState<QuotaUnit>('GB');
   const [isSaving, setIsSaving] = useState(false);
 
   const loadSharedQuota = async () => {
@@ -55,11 +59,21 @@ const SharedQuotaRow: React.FC<SharedQuotaRowProps> = ({ departmentId, onShowToa
     loadSharedQuota();
   }, [departmentId]);
 
+  const targetBytes = unitToBytes(newQuotaValue ?? 0, newQuotaUnit);
+  const maxAllowableBytes =
+    sharedQuota && maxAdditionalBytes !== undefined
+      ? sharedQuota.quotaBytes + Math.max(0, maxAdditionalBytes)
+      : undefined;
+  const isLowerThanUsed = sharedQuota ? targetBytes < sharedQuota.usedBytes : false;
+  const isExceedingAvailable = maxAllowableBytes !== undefined && targetBytes > maxAllowableBytes;
+  const isInvalidInput = newQuotaValue === null || !Number.isFinite(newQuotaValue) || newQuotaValue < 0;
+
   const handleSave = async () => {
+    if (isInvalidInput || isLowerThanUsed || isExceedingAvailable) return;
     setIsSaving(true);
     try {
-      await setSharedStoreQuotaApi(departmentId, newQuotaGB * 1024 * 1024 * 1024);
-      onShowToast?.('success', `Đã cập nhật hạn mức Kho chung phòng lên ${newQuotaGB} GB.`);
+      await setSharedStoreQuotaApi(departmentId, targetBytes);
+      onShowToast?.('success', `Đã cập nhật hạn mức Kho chung phòng lên ${formatQuotaAuto(targetBytes)}.`);
       setIsEditOpen(false);
       await loadSharedQuota();
     } catch (err: any) {
@@ -71,7 +85,17 @@ const SharedQuotaRow: React.FC<SharedQuotaRowProps> = ({ departmentId, onShowToa
   };
 
   const openEdit = () => {
-    setNewQuotaGB(sharedQuota ? Math.round(sharedQuota.quotaBytes / (1024 ** 3)) : 0);
+    const currentBytes = sharedQuota?.quotaBytes ?? 0;
+    if (currentBytes >= UNIT_BYTES.TB) {
+      setNewQuotaUnit('TB');
+      setNewQuotaValue(bytesToUnit(currentBytes, 'TB', 2));
+    } else if (currentBytes >= UNIT_BYTES.GB || currentBytes === 0) {
+      setNewQuotaUnit('GB');
+      setNewQuotaValue(bytesToUnit(currentBytes, 'GB', 2));
+    } else {
+      setNewQuotaUnit('MB');
+      setNewQuotaValue(bytesToUnit(currentBytes, 'MB', 0));
+    }
     setIsEditOpen(true);
   };
 
@@ -124,7 +148,7 @@ const SharedQuotaRow: React.FC<SharedQuotaRowProps> = ({ departmentId, onShowToa
 
       {isEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
@@ -137,20 +161,34 @@ const SharedQuotaRow: React.FC<SharedQuotaRowProps> = ({ departmentId, onShowToa
               </button>
             </div>
             <div className="p-5 space-y-4">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-700">Hạn mức mới (GB)</label>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={newQuotaGB}
-                  onChange={(e) => setNewQuotaGB(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
+              <QuotaUnitInput
+                label="Hạn mức mới"
+                value={newQuotaValue}
+                unit={newQuotaUnit}
+                onChange={(val, u) => {
+                  setNewQuotaValue(Number.isFinite(val) && val >= 0 ? val : 0);
+                  setNewQuotaUnit(u);
+                }}
+                onEmpty={(u) => {
+                  setNewQuotaValue(null);
+                  setNewQuotaUnit(u);
+                }}
+                allowedUnits={['MB', 'GB', 'TB']}
+                preservePrecision
+                maxBytes={maxAllowableBytes}
+                minBytes={sharedQuota.usedBytes}
+                placeholder="Nhập hạn mức..."
+                error={
+                  isInvalidInput
+                    ? 'Vui lòng nhập hạn mức dung lượng.'
+                    : isLowerThanUsed
+                      ? `Không thể thấp hơn dung lượng đã sử dụng (${formatBytesSimple(sharedQuota.usedBytes)}).`
+                      : null
+                }
+              />
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
                 <button onClick={() => setIsEditOpen(false)} disabled={isSaving} className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50">Huỷ</button>
-                <button onClick={handleSave} disabled={isSaving} className="px-4 py-2 text-xs font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5">
+                <button onClick={handleSave} disabled={isSaving || isInvalidInput || isLowerThanUsed || isExceedingAvailable} className="px-4 py-2 text-xs font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
                   {isSaving ? 'Đang lưu...' : 'Cập nhật'}
                 </button>
               </div>
@@ -367,7 +405,11 @@ export const DepartmentQuotaView: React.FC<DepartmentQuotaViewProps> = ({
 
       {/* 4. Kho chung phòng row */}
       {departmentId && (
-        <SharedQuotaRow departmentId={departmentId} onShowToast={(type, msg) => { onShowToast?.(type, msg); loadBreakdown(); }} />
+        <SharedQuotaRow
+          departmentId={departmentId}
+          maxAdditionalBytes={breakdown?.freeBytes}
+          onShowToast={(type, msg) => { onShowToast?.(type, msg); loadBreakdown(); }}
+        />
       )}
 
       {/* 5. Sub Tabs & Content */}

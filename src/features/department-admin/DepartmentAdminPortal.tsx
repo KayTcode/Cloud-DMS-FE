@@ -12,6 +12,7 @@ import {
   DepartmentQuotaView,
   SharedStoreView,
   AddMemberView,
+  DepartmentExpiringFilesView,
 } from './views';
 import {
   EditQuotaModal,
@@ -46,6 +47,7 @@ const NAV_TO_DEPT_TAB: Partial<Record<string, DepartmentNavTab>> = {
   settings: 'settings',
   shared: 'shared',
   'ai-notebook': 'ai-notebook',
+  'expiring-files': 'expiring-files',
 };
 
 const DEPT_TAB_TO_NAV: Partial<Record<DepartmentNavTab, string>> = {
@@ -59,6 +61,7 @@ const DEPT_TAB_TO_NAV: Partial<Record<DepartmentNavTab, string>> = {
   settings: 'settings',
   shared: 'shared',
   'ai-notebook': 'ai-notebook',
+  'expiring-files': 'expiring-files',
 };
 
 const DepartmentAdminPortalContent: React.FC = () => {
@@ -417,6 +420,15 @@ const DepartmentAdminPortalContent: React.FC = () => {
           <AddMemberView
             onBack={() => handleNavigateTab('staff')}
             onCreated={handleMemberCreated}
+          />
+        )}
+
+        {/* Tệp sắp hết hạn: kho chung phòng ban + kho riêng trưởng phòng */}
+        {activeTab === 'expiring-files' && departmentId && (
+          <DepartmentExpiringFilesView
+            departmentId={departmentId}
+            departmentName={departmentInfo.name}
+            onShowToast={showNotification}
           />
         )}
       </div>

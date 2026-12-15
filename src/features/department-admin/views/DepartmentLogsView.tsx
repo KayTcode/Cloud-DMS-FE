@@ -26,11 +26,7 @@ interface DepartmentLogsViewProps {
   onBackToHub: () => void;
 }
 
-export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
-  department,
-  members,
-  onBackToHub,
-}) => {
+export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({ department, members, onBackToHub }) => {
   const { user } = useAuth();
   const deptId = department.id || user?.departmentId || '';
 
@@ -71,7 +67,7 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
         pageNumber,
         pageSize,
         debouncedSearch,
-        actionFilter === 'all' ? undefined : actionFilter
+        actionFilter === 'all' ? undefined : actionFilter,
       );
 
       const items = res?.items ?? [];
@@ -81,9 +77,7 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
     } catch (err: any) {
       console.error('Failed to load department logs:', err);
       const msg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        'Không thể tải dữ liệu nhật ký hoạt động của phòng ban. Vui lòng thử lại sau.';
+        err?.response?.data?.detail || err?.response?.data?.message || 'Không thể tải dữ liệu nhật ký hoạt động của phòng ban. Vui lòng thử lại sau.';
       setError(msg);
     } finally {
       setLoading(false);
@@ -190,6 +184,35 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
     );
   };
 
+  const formatBytes = (bytes: number) => {
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+    if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${bytes} B`;
+  };
+
+  const formatDetails = (log: { action: string; details: string }) => {
+    const act = (log.action || '').toLowerCase();
+    if (act === 'employeequotareclaimed' && log.details?.startsWith('{')) {
+      try {
+        const d = JSON.parse(log.details) as {
+          PreviousQuotaBytes?: number;
+          RetainedQuotaBytes?: number;
+          ReturnedQuotaBytes?: number;
+          AllocationIds?: string[];
+        };
+        const parts: string[] = [];
+        if (d.PreviousQuotaBytes !== undefined) parts.push(`Hạn mức đã cấp: ${formatBytes(d.PreviousQuotaBytes)}`);
+        if (d.ReturnedQuotaBytes !== undefined) parts.push(`Trả về phòng ban: ${formatBytes(d.ReturnedQuotaBytes)}`);
+        if (d.RetainedQuotaBytes !== undefined) parts.push(`Giữ lại theo file: ${formatBytes(d.RetainedQuotaBytes)}`);
+        return parts.join(' · ');
+      } catch {
+        // nếu parse thất bại thì hiện nguyên
+      }
+    }
+    return log.details || '—';
+  };
+
   const getStatusBadge = (status: string) => {
     const st = (status || '').toUpperCase();
     if (st === 'FAILED') {
@@ -229,16 +252,12 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-              Nhật Ký Hoạt Động Nhân Viên
-            </h2>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Nhật Ký Hoạt Động Nhân Viên</h2>
             <span className="text-[10px] font-semibold px-2.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full">
               Dữ liệu thực tế
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Nhật ký hoạt động hiển thị theo phạm vi quyền truy cập trong phòng ban.
-          </p>
+          <p className="text-xs text-slate-500 mt-0.5">Nhật ký hoạt động hiển thị theo phạm vi quyền truy cập trong phòng ban.</p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
@@ -270,12 +289,8 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Tổng số thao tác ghi nhận
-            </div>
-            <div className="text-xl font-bold text-slate-900 mt-0.5">
-              {totalCount} bản ghi
-            </div>
+            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tổng số thao tác ghi nhận</div>
+            <div className="text-xl font-bold text-slate-900 mt-0.5">{totalCount} bản ghi</div>
           </div>
         </div>
 
@@ -284,12 +299,8 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
             <UploadCloud className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Tải lên tài liệu (Trang hiện tại)
-            </div>
-            <div className="text-xl font-bold text-slate-900 mt-0.5">
-              {uploadCount} lượt
-            </div>
+            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tải lên tài liệu (Trang hiện tại)</div>
+            <div className="text-xl font-bold text-slate-900 mt-0.5">{uploadCount} lượt</div>
           </div>
         </div>
 
@@ -298,12 +309,8 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
             <HardDrive className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Điều chỉnh Quota & Nhân sự
-            </div>
-            <div className="text-xl font-bold text-slate-900 mt-0.5">
-              {adminOpsCount} lượt
-            </div>
+            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Điều chỉnh Quota & Nhân sự</div>
+            <div className="text-xl font-bold text-slate-900 mt-0.5">{adminOpsCount} lượt</div>
           </div>
         </div>
       </div>
@@ -399,29 +406,17 @@ export const DepartmentLogsView: React.FC<DepartmentLogsViewProps> = ({
               ) : (
                 logs.map((log, idx) => (
                   <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-3 text-center font-mono text-slate-400 text-xs">
-                      {(pageNumber - 1) * pageSize + idx + 1}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-500 text-[11px] whitespace-nowrap">
-                      {formatTimestamp(log.timestamp)}
-                    </td>
+                    <td className="py-3.5 px-3 text-center font-mono text-slate-400 text-xs">{(pageNumber - 1) * pageSize + idx + 1}</td>
+                    <td className="py-3.5 px-4 font-mono text-slate-500 text-[11px] whitespace-nowrap">{formatTimestamp(log.timestamp)}</td>
                     <td className="py-3.5 px-4">
                       <div>
                         <span className="font-semibold text-slate-900 block">{log.actor}</span>
-                        {log.actorEmail && (
-                          <span className="text-[11px] text-slate-400 block font-mono">{log.actorEmail}</span>
-                        )}
+                        {log.actorEmail && <span className="text-[11px] text-slate-400 block font-mono">{log.actorEmail}</span>}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {getActionBadge(log.action)}
-                    </td>
-                    <td className="py-3.5 px-5 text-slate-700 max-w-md leading-relaxed break-words">
-                      {log.details || '—'}
-                    </td>
-                    <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                      {getStatusBadge(log.status)}
-                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">{getActionBadge(log.action)}</td>
+                    <td className="py-3.5 px-5 text-slate-700 max-w-md leading-relaxed break-words">{formatDetails(log)}</td>
+                    <td className="py-3.5 px-3 text-center whitespace-nowrap">{getStatusBadge(log.status)}</td>
                   </tr>
                 ))
               )}

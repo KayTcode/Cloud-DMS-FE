@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, HardDrive, AlertCircle, Info, Sparkles } from 'lucide-react';
+import { X, HardDrive, AlertCircle, Info } from 'lucide-react';
 import { quotaApi } from '../api/quotaApi';
 import { QuotaRequestDto } from '../types/quota.types';
 import { checkAvailability } from '../utils/quotaAvailability';
@@ -90,26 +90,6 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
     }
   };
 
-  const handleQuickAdd = (amount: number, unit: QuotaUnit) => {
-    setRequestedAmount(amount);
-    setRequestedUnit(unit);
-  };
-
-  // Gợi ý bám theo dung lượng thực sự còn cấp được. Bể chỉ còn vài trăm MB mà chỉ gợi ý
-  // theo GB thì mọi gợi ý đều bấm không được.
-  const quickChoices: { amount: number; unit: QuotaUnit }[] =
-    maxAvailableBytes != null && maxAvailableBytes < UNIT_BYTES.GB
-      ? [100, 250, 500, 750].map((amount) => ({ amount, unit: 'MB' as QuotaUnit }))
-      : maxAvailableBytes == null || maxAvailableBytes >= UNIT_BYTES.TB
-        ? [
-            { amount: 5, unit: 'GB' },
-            { amount: 20, unit: 'GB' },
-            { amount: 100, unit: 'GB' },
-            { amount: 1, unit: 'TB' },
-            { amount: 2, unit: 'TB' },
-          ]
-        : [2, 5, 10, 20, 50].map((amount) => ({ amount, unit: 'GB' as QuotaUnit }));
-
   return (
     <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs ${!isOpen ? 'hidden' : ''}`}>
       <div
@@ -182,40 +162,11 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
               Tương đương {formatQuotaAuto(unitToBytes(requestedAmount || 0, requestedUnit))}
             </div>
 
-            {/* Quick choice chips */}
-            <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
-              <span className="text-[11px] text-slate-500 mr-1 flex items-center gap-1 font-medium">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Chọn nhanh:
-              </span>
-              {quickChoices.map(({ amount, unit }) => (
-                <button
-                  type="button"
-                  key={`${amount}${unit}`}
-                  onClick={() => handleQuickAdd(amount, unit)}
-                  disabled={maxAvailableBytes != null && unitToBytes(amount, unit) > maxAvailableBytes}
-                  className={`px-3 py-1 text-xs font-semibold rounded-full border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                    requestedAmount === amount && requestedUnit === unit
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50'
-                  }`}
-                >
-                  +{amount} {unit}
-                </button>
-              ))}
-            </div>
-
-            {maxAvailableBytes != null ? (
+{maxAvailableBytes != null && (
               <div className="mt-2.5 p-3 bg-blue-50/70 border border-blue-100 rounded-xl flex items-start gap-2.5 text-xs text-blue-800">
                 <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <span>
                   Hạn mức còn trống của cấp trên: <strong>{formatQuotaAuto(maxAvailableBytes)}</strong>.
-                </span>
-              </div>
-            ) : (
-              <div className="mt-2.5 p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-start gap-2.5 text-xs text-slate-600">
-                <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                <span>
-                  Yêu cầu của bạn sẽ được chuyển đến người quản lý trực tiếp để xem xét dựa trên quỹ dung lượng hiện có.
                 </span>
               </div>
             )}

@@ -56,6 +56,7 @@ export const API_ENDPOINTS = {
     EMPLOYEES: (deptId: string) => `/department/${deptId}/employees`,
     EMPLOYEES_OFFBOARD: (deptId: string) => `/department/${deptId}/employees/offboard`,
     FILES: (deptId: string) => `/department/${deptId}/files`,
+    EXPIRING_FILES: (deptId: string) => `/department/${deptId}/files/expiring`,
     LOGS: (deptId: string) => `/department/${deptId}/logs`,
     SHARED_QUOTA: (deptId: string) => `/department/${deptId}/quota/shared`,
     QUOTA_BREAKDOWN: (deptId: string) => `/department/${deptId}/quota/breakdown`,

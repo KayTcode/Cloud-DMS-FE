@@ -23,6 +23,7 @@ export function useRefetchUntilGone<T>(
   const intervalMs = opts?.intervalMs ?? 1000;
   const maxAttempts = opts?.maxAttempts ?? 6;
 
+
   const [cancellingIds, setCancellingIds] = useState<ReadonlySet<string>>(new Set());
   const [timedOutIds, setTimedOutIds] = useState<ReadonlySet<string>>(new Set());
 

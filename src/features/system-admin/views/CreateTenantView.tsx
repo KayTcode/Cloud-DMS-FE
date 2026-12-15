@@ -34,7 +34,7 @@ const getTypeColor = (type: string) =>
 
 interface ProviderAllocation {
   providerId: string;
-  quotaValue: number;
+  quotaValue: number | null;
   quotaUnit: QuotaUnit;
 }
 
@@ -76,20 +76,26 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
   const toggleProvider = (providerId: string) => {
     setAllocations((prev) => {
       if (prev.some((a) => a.providerId === providerId)) return prev.filter((a) => a.providerId !== providerId);
-      return [...prev, { providerId, quotaValue: 50, quotaUnit: 'GB' }];
+      return [...prev, { providerId, quotaValue: null, quotaUnit: 'GB' }];
     });
   };
 
-  const updateAllocation = (providerId: string, quotaValue: number, quotaUnit: QuotaUnit) => {
+  const updateAllocation = (providerId: string, quotaValue: number | null, quotaUnit: QuotaUnit) => {
+    const normalizedValue =
+      quotaValue === null ? null : Number.isFinite(quotaValue) && quotaValue >= 0 ? quotaValue : 0;
     setAllocations((prev) =>
-      prev.map((a) => a.providerId === providerId ? { ...a, quotaValue, quotaUnit } : a)
+      prev.map((a) => a.providerId === providerId ? { ...a, quotaValue: normalizedValue, quotaUnit } : a)
     );
   };
+
+  const invalidQuotaProviders = allocations.filter(
+    (a) => a.quotaValue === null || !Number.isFinite(a.quotaValue) || a.quotaValue <= 0 || unitToBytes(a.quotaValue, a.quotaUnit) <= 0
+  );
 
   const overQuotaProviders = allocations.filter((a) => {
     const p = activeProviders.find((p) => p.id === a.providerId);
     if (!p) return false;
-    return unitToBytes(a.quotaValue, a.quotaUnit) > getAvailableQuotaBytes(p);
+    return unitToBytes(a.quotaValue ?? 0, a.quotaUnit) > getAvailableQuotaBytes(p);
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -108,6 +114,14 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
       return;
     }
 
+    if (invalidQuotaProviders.length > 0) {
+      const names = invalidQuotaProviders
+        .map((a) => activeProviders.find((p) => p.id === a.providerId)?.name ?? a.providerId)
+        .join(', ');
+      setErrorMessage(`Hạn mức cấp cho Tenant phải lớn hơn 0 tại: ${names}.`);
+      return;
+    }
+
     if (overQuotaProviders.length > 0) {
       const names = overQuotaProviders
         .map((a) => activeProviders.find((p) => p.id === a.providerId)?.name ?? a.providerId)
@@ -119,6 +133,7 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
     setIsSubmitting(true);
     try {
       const [primary, ...additional] = allocations;
+      const primaryValue = primary?.quotaValue ?? 0;
       const payload: CreateSystemTenantPayload = {
         name: tenantName.trim(),
         adminEmail: email.trim(),
@@ -126,11 +141,11 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
         adminLastName: lastName.trim(),
         adminPhoneNumber: phoneNumber.trim() || undefined,
         storageProviderId: primary?.providerId,
-        storageQuotaBytes: primary ? unitToBytes(primary.quotaValue, primary.quotaUnit) : undefined,
-        storageAllocated: primary ? `${primary.quotaValue} ${primary.quotaUnit}` : undefined,
+        storageQuotaBytes: primary ? unitToBytes(primaryValue, primary.quotaUnit) : undefined,
+        storageAllocated: primary ? `${primaryValue} ${primary.quotaUnit}` : undefined,
         additionalAllocations: additional.map((a) => ({
           storageProviderId: a.providerId,
-          quotaBytes: unitToBytes(a.quotaValue, a.quotaUnit),
+          quotaBytes: unitToBytes(a.quotaValue ?? 0, a.quotaUnit),
         })),
       };
       await onCreate(payload);
@@ -193,7 +208,7 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-6">
 
           {/* Tên tổ chức */}
           <div>
@@ -202,7 +217,6 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
             </label>
             <input
               type="text"
-              required
               value={tenantName}
               onChange={(e) => setTenantName(e.target.value)}
               placeholder="Nhập tên tổ chức..."
@@ -240,7 +254,14 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                   const availableBytes = getAvailableQuotaBytes(p);
                   const allocation = allocations.find((a) => a.providerId === p.id);
                   const isSelected = !!allocation;
-                  const isOver = isSelected && unitToBytes(allocation.quotaValue, allocation.quotaUnit) > availableBytes;
+                  const allocationBytes = allocation ? unitToBytes(allocation.quotaValue ?? 0, allocation.quotaUnit) : 0;
+                  const isInvalidQuota = isSelected && (
+                    allocation.quotaValue === null ||
+                    !Number.isFinite(allocation.quotaValue) ||
+                    allocation.quotaValue <= 0 ||
+                    allocationBytes <= 0
+                  );
+                  const isOver = isSelected && allocationBytes > availableBytes;
                   const usagePercent = p.totalCapacityBytes && p.usedCapacityBytes
                     ? Math.min(100, Math.round((p.usedCapacityBytes / p.totalCapacityBytes) * 100))
                     : null;
@@ -250,9 +271,11 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                       key={p.id}
                       className={`rounded-xl border transition-all ${
                         isSelected
-                          ? isOver
-                            ? 'border-amber-300 bg-amber-50/40'
-                            : 'border-blue-300 bg-blue-50/40'
+                          ? isInvalidQuota
+                            ? 'border-rose-300 bg-rose-50/30'
+                            : isOver
+                              ? 'border-amber-300 bg-amber-50/40'
+                              : 'border-blue-300 bg-blue-50/40'
                           : 'border-slate-200 bg-white hover:border-slate-300'
                       }`}
                     >
@@ -311,7 +334,9 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                       {/* Quota input — chỉ hiện khi đã chọn */}
                       {isSelected && allocation && (
                         <div
-                          className={`px-3 pb-3 pt-0 border-t ${isOver ? 'border-amber-200' : 'border-blue-100'}`}
+                          className={`px-3 pb-3 pt-0 border-t ${
+                            isInvalidQuota ? 'border-rose-200' : isOver ? 'border-amber-200' : 'border-blue-100'
+                          }`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="mt-2.5">
@@ -319,20 +344,25 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                               value={allocation.quotaValue}
                               unit={allocation.quotaUnit}
                               onChange={(val, u) => updateAllocation(p.id, val, u)}
+                              onEmpty={(u) => updateAllocation(p.id, null, u)}
                               label="Hạn mức cấp cho Tenant"
+                              required
                               placeholder="50"
+                              error={isInvalidQuota ? 'Hạn mức cấp cho Tenant phải lớn hơn 0.' : null}
                             />
                           </div>
-                          {isOver ? (
-                            <p className="text-[11px] text-amber-600 mt-1.5 flex items-center gap-1">
-                              <AlertTriangle className="w-3 h-3 shrink-0" />
-                              Vượt quá dung lượng có thể cấp ({formatDisplayQuota(availableBytes)})
-                            </p>
-                          ) : (
-                            <p className="text-[11px] text-emerald-600 mt-1.5 flex items-center gap-1">
-                              <Sparkles className="w-3 h-3 shrink-0" />
-                              Sẽ cấp {allocation.quotaValue} {allocation.quotaUnit} từ kho này
-                            </p>
+                          {!isInvalidQuota && (
+                            isOver ? (
+                              <p className="text-[11px] text-amber-600 mt-1.5 flex items-center gap-1">
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
+                                Vượt quá dung lượng có thể cấp ({formatDisplayQuota(availableBytes)})
+                              </p>
+                            ) : (
+                              <p className="text-[11px] text-emerald-600 mt-1.5 flex items-center gap-1">
+                                <Sparkles className="w-3 h-3 shrink-0" />
+                                Sẽ cấp {allocation.quotaValue} {allocation.quotaUnit} từ kho này
+                              </p>
+                            )
                           )}
                         </div>
                       )}
@@ -357,17 +387,20 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                 </div>
                 {allocations.map((a) => {
                   const prov = activeProviders.find((p) => p.id === a.providerId);
+                  const isValid = a.quotaValue !== null && Number.isFinite(a.quotaValue) && a.quotaValue > 0 && unitToBytes(a.quotaValue, a.quotaUnit) > 0;
                   return (
                     <div key={a.providerId} className="flex items-center justify-between text-blue-800 py-0.5">
                       <span className="truncate max-w-[200px]">{prov?.name ?? a.providerId}</span>
-                      <span className="font-mono font-semibold ml-2 shrink-0">{a.quotaValue} {a.quotaUnit}</span>
+                      <span className={`font-mono font-semibold ml-2 shrink-0 ${isValid ? '' : 'text-rose-600'}`}>
+                        {isValid ? `${a.quotaValue} ${a.quotaUnit}` : 'Chưa nhập (> 0)'}
+                      </span>
                     </div>
                   );
                 })}
                 <div className="flex items-center justify-between text-blue-900 pt-1.5 mt-1 border-t border-blue-200 font-bold">
                   <span>Tổng cộng</span>
                   <span className="font-mono ml-2 shrink-0">
-                    {formatQuotaAuto(allocations.reduce((sum, a) => sum + unitToBytes(a.quotaValue, a.quotaUnit), 0), 1)}
+                    {formatQuotaAuto(allocations.reduce((sum, a) => sum + unitToBytes(a.quotaValue ?? 0, a.quotaUnit), 0), 1)}
                   </span>
                 </div>
               </div>
@@ -394,7 +427,6 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                 </label>
                 <input
                   type="text"
-                  required
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   placeholder="Nguyễn"
@@ -408,7 +440,6 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                 </label>
                 <input
                   type="text"
-                  required
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   placeholder="Văn An"
@@ -422,7 +453,6 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                 </label>
                 <input
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Nhập email quản trị viên..."
@@ -475,7 +505,7 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
 
             <button
               type="submit"
-              disabled={isSubmitting || overQuotaProviders.length > 0 || allocations.length === 0 || isLoadingProviders}
+              disabled={isSubmitting || invalidQuotaProviders.length > 0 || overQuotaProviders.length > 0 || allocations.length === 0 || isLoadingProviders}
               className="px-5 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-2xs flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (

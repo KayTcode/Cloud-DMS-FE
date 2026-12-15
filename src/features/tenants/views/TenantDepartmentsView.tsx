@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Building2, Crown, Mail, ShieldAlert, RefreshCw, Loader2, HardDrive, UserX, ArrowRight } from 'lucide-react';
+import { UserPlus, Building2, Crown, Mail, RefreshCw, Loader2, HardDrive, UserX, ArrowRight } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
 import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { Department } from '@/features/tenants/types';
@@ -30,62 +30,17 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
 
   // Khi mount lại sau khi tạo admin, backend giữ IsUpdating lock ~1-2s nên fetch đầu có thể rỗng.
   // Gọi lại 3 lần (0s / 1s / 2.5s) để đảm bảo hiển thị đúng lời mời vừa tạo.
+  // Danh sách phòng ban cũng tải lại theo cùng nhịp để không kẹt ở trạng thái rỗng khi lần tải đầu rơi vào lúc khoá.
   useEffect(() => {
     setInvitationReloadToken((t) => t + 1);
-    const t1 = setTimeout(() => setInvitationReloadToken((t) => t + 1), 1000);
-    const t2 = setTimeout(() => setInvitationReloadToken((t) => t + 1), 2500);
+    const t1 = setTimeout(() => { setInvitationReloadToken((t) => t + 1); void refreshDepartments(); }, 1000);
+    const t2 = setTimeout(() => { setInvitationReloadToken((t) => t + 1); void refreshDepartments(); }, 2500);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
 
-  // Find Department Admins who are not yet assigned to any specific department
-  const unassignedAdmins = users.filter(
-    (u) =>
-      u.role.includes('DepartmentAdmin') &&
-      (!u.department || u.department === 'Chưa gán phòng ban' || u.department === 'Chưa phân bổ')
-  );
 
   return (
     <div className="space-y-5 mt-4 animate-in fade-in duration-150">
-      {/* 1. KHỐI CẢNH BÁO TRƯỞNG PHÒNG CHƯA GÁN (NẾU CÓ) */}
-      {unassignedAdmins.length > 0 && (
-        <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-900 mb-1.5">
-            <ShieldAlert className="w-4 h-4 text-amber-600" />
-            <span>Trưởng phòng (Department Admins) chưa chỉ định phòng ban ({unassignedAdmins.length})</span>
-          </div>
-          <p className="text-xs text-amber-800/80 mb-3">
-            Các tài khoản quản trị viên này đã được tạo tại cấp Doanh nghiệp nhưng chưa được liên kết với phòng ban cụ thể.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {unassignedAdmins.map((admin) => (
-              <div
-                key={admin.id}
-                className="bg-white p-3 rounded-xl border border-amber-200 flex items-center justify-between gap-2 shadow-2xs"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
-                    <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span className="truncate">{admin.name}</span>
-                    {admin.status === 'Pending' && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                        Chờ kích hoạt
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-400 font-mono truncate">{admin.email}</div>
-                </div>
-                <button
-                  onClick={() => onCreateDepartmentUser()}
-                  className="text-[11px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-800 px-2.5 py-1 rounded-full cursor-pointer shrink-0 transition-colors"
-                >
-                  Gán phòng
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* 2. KHỐI DANH SÁCH PHÒNG BAN CHÍNH */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
         {/* Header toolbar */}

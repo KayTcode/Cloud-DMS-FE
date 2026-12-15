@@ -4,8 +4,6 @@ import {
   Search,
   Download,
   ArrowLeft,
-  UploadCloud,
-  FileDown,
   HardDrive,
   Users,
   CheckCircle2,
@@ -15,10 +13,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Building2,
-  Filter,
+  ShieldCheck,
 } from 'lucide-react';
 import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
-import { getTenantAuditLogs, TenantAuditLogDto } from '../api';
+import { getTenantAuditLogs, isTenantExcludedFileAction, TenantAuditLogDto } from '../api';
 import { TenantEvent } from '@/features/tenants/types';
 
 interface TenantActivityViewProps {
@@ -74,7 +72,7 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
         selectedDepartmentId === 'all' ? undefined : selectedDepartmentId
       );
 
-      const items = res?.items ?? [];
+      const items = (res?.items ?? []).filter((l) => !isTenantExcludedFileAction(l.action));
       setLogs(items);
       setTotalCount(res?.totalCount ?? items.length);
       setTotalPages(res?.totalPages ?? Math.max(1, Math.ceil((res?.totalCount ?? items.length) / pageSize)));
@@ -143,23 +141,21 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
 
   const getActionBadge = (actionStr: string) => {
     const act = (actionStr || '').toLowerCase();
-    if (act.includes('upload')) {
+    if (
+      act.includes('policy') ||
+      act.includes('virus') ||
+      act.includes('scan') ||
+      act.includes('security') ||
+      act.includes('2fa')
+    ) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-          <UploadCloud className="w-3 h-3 text-blue-600" />
-          <span>Tải lên file</span>
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+          <ShieldCheck className="w-3 h-3 text-amber-600" />
+          <span>Bảo mật & Chính sách</span>
         </span>
       );
     }
-    if (act.includes('download') || act.includes('read') || act.includes('view')) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <FileDown className="w-3 h-3 text-emerald-600" />
-          <span>Tải / Xem file</span>
-        </span>
-      );
-    }
-    if (act.includes('quota')) {
+    if (act.includes('quota') && !act.includes('invite')) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
           <HardDrive className="w-3 h-3 text-purple-600" />
@@ -167,7 +163,18 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
         </span>
       );
     }
-    if (act.includes('employee') || act.includes('member') || act.includes('user')) {
+    if (
+      act.includes('invite') ||
+      act.includes('invitation') ||
+      act.includes('offboard') ||
+      act.includes('transfer') ||
+      act.includes('employee') ||
+      act.includes('member') ||
+      act.includes('user') ||
+      act.includes('lead') ||
+      act.includes('admin') ||
+      act.includes('profile')
+    ) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
           <Users className="w-3 h-3 text-teal-600" />
@@ -175,17 +182,19 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
         </span>
       );
     }
-    if (act.includes('delete') || act.includes('purge') || act.includes('bin')) {
+    if (act.includes('department')) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-          <span>Xóa tệp tin</span>
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+          <Building2 className="w-3 h-3 text-blue-600" />
+          <span>Phòng ban</span>
         </span>
       );
     }
-    if (act.includes('restore') || act.includes('lifecycle')) {
+    if (act.includes('organization')) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-          <span>Khôi phục tệp</span>
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <Building2 className="w-3 h-3 text-indigo-600" />
+          <span>Tổ chức</span>
         </span>
       );
     }
@@ -223,10 +232,26 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
   };
 
   // Quick stats derived from loaded list & total
-  const uploadCount = logs.filter((l) => (l.action || '').toLowerCase().includes('upload')).length;
-  const adminOpsCount = logs.filter((l) => {
+  const quotaOpsCount = logs.filter((l) => {
     const act = (l.action || '').toLowerCase();
-    return act.includes('quota') || act.includes('employee') || act.includes('member');
+    return act.includes('quota') && !act.includes('invite');
+  }).length;
+  const staffOrgOpsCount = logs.filter((l) => {
+    const act = (l.action || '').toLowerCase();
+    if (act.includes('quota') && !act.includes('invite')) return false;
+    return (
+      act.includes('employee') ||
+      act.includes('member') ||
+      act.includes('user') ||
+      act.includes('invite') ||
+      act.includes('invitation') ||
+      act.includes('offboard') ||
+      act.includes('transfer') ||
+      act.includes('department') ||
+      act.includes('organization') ||
+      act.includes('lead') ||
+      act.includes('admin')
+    );
   }).length;
   const distinctDeptsCount = new Set(logs.map((l) => l.departmentName).filter(Boolean)).size;
 
@@ -293,29 +318,29 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
         </div>
 
         <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0">
-            <UploadCloud className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Tải lên tài liệu
-            </div>
-            <div className="text-xl font-bold text-slate-900 mt-0.5">
-              {uploadCount} lượt
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200/80 flex items-center justify-center text-purple-600 shrink-0">
             <HardDrive className="w-5 h-5" />
           </div>
           <div>
             <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Hạn mức & Nhân sự
+              Biến động hạn mức
             </div>
             <div className="text-xl font-bold text-slate-900 mt-0.5">
-              {adminOpsCount} lượt
+              {quotaOpsCount} lượt
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              Nhân sự & Tổ chức
+            </div>
+            <div className="text-xl font-bold text-slate-900 mt-0.5">
+              {staffOrgOpsCount} lượt
             </div>
           </div>
         </div>
@@ -393,11 +418,10 @@ export const TenantActivityView: React.FC<TenantActivityViewProps> = ({
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
             {[
               { id: 'all', label: 'Tất cả hành vi' },
-              { id: 'upload', label: 'Tải lên' },
-              { id: 'download', label: 'Tải / Đọc file' },
-              { id: 'delete', label: 'Xóa tệp tin' },
               { id: 'quota', label: 'Hạn ngạch' },
               { id: 'employee', label: 'Nhân sự' },
+              { id: 'department', label: 'Phòng ban' },
+              { id: 'security', label: 'Chính sách & Bảo mật' },
             ].map((f) => (
               <button
                 key={f.id}

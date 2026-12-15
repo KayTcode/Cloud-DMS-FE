@@ -18,7 +18,7 @@ export const AddMemberView: React.FC<AddMemberViewProps> = ({ onBack, onCreated 
 
   const availableQuotaGB = bytesToGB(summary?.unallocatedDepartmentQuotaBytes);
   const maxQuotaBytes = Math.max(0, availableQuotaGB * 1024 * 1024 * 1024);
-  const defaultInitialQuota = availableQuotaGB >= 5 ? 5 : Math.max(1, Math.floor(availableQuotaGB));
+  const defaultInitialQuota = 0;
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -118,7 +118,7 @@ export const AddMemberView: React.FC<AddMemberViewProps> = ({ onBack, onCreated 
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5">
           {/* Banner kích hoạt email */}
           <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex items-start gap-2.5 text-xs text-blue-900">
             <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
@@ -135,7 +135,6 @@ export const AddMemberView: React.FC<AddMemberViewProps> = ({ onBack, onCreated 
               </label>
               <input
                 type="text"
-                required
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 placeholder="Nguyễn"
@@ -148,7 +147,6 @@ export const AddMemberView: React.FC<AddMemberViewProps> = ({ onBack, onCreated 
               </label>
               <input
                 type="text"
-                required
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 placeholder="Văn An"
@@ -166,7 +164,6 @@ export const AddMemberView: React.FC<AddMemberViewProps> = ({ onBack, onCreated 
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
-                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Nhập email nhân viên..."

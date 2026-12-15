@@ -33,7 +33,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
     setAllocations((prev) => {
       const exists = prev.find((a) => a.providerId === providerId);
       if (exists) return prev.filter((a) => a.providerId !== providerId);
-      return [...prev, { providerId, quotaValue: 10, quotaUnit: 'GB' }];
+      return [...prev, { providerId, quotaValue: 0, quotaUnit: 'GB' }];
     });
   };
 
@@ -136,7 +136,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Department Role Badge (Fixed as Department Admin) */}
             <div>
@@ -156,7 +156,6 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
               </label>
               <input
                 type="text"
-                required
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 placeholder="Nguyễn"
@@ -171,7 +170,6 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
               </label>
               <input
                 type="text"
-                required
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 placeholder="Văn An"
@@ -186,7 +184,6 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
               </label>
               <input
                 type="email"
-                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Nhập email doanh nghiệp..."
