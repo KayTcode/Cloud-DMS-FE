@@ -48,8 +48,14 @@ function toEntries(files: File[]): SelectedEntry[] {
   }));
 }
 
+function isCancelled(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  return code === 'UPLOAD_CANCELLED' || code === 'ERR_CANCELED';
+}
+
 function toErrorResult(err: unknown, fallbackCode: string, fallbackMessage: string) {
   const anyErr = err as { code?: string; message?: string } | null;
+  if (isCancelled(err)) return { code: 'UPLOAD_CANCELLED', message: 'Đã huỷ tải lên.' };
   return { code: anyErr?.code ?? fallbackCode, message: anyErr?.message ?? fallbackMessage };
 }
 
@@ -175,6 +181,12 @@ async function runTree(
           ok: false,
           error: toErrorResult(err, 'UPLOAD_FAILED', 'Tải lên thất bại.'),
         });
+        // Người dùng huỷ một file của thư mục = huỷ cả lô: bỏ các file chưa bắt đầu.
+        if (isCancelled(err)) {
+          queue.length = 0;
+          pending = 0;
+          deps.reportPendingCount(0);
+        }
       }
     }
   }

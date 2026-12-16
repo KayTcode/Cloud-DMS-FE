@@ -294,7 +294,8 @@ export const driveApi = {
     replaceFileId?: string,
     drive?: string,
     departmentId?: string,
-    retentionDays?: number
+    retentionDays?: number,
+    signal?: AbortSignal
   ): Promise<any> => {
     const formData = new FormData();
     const selection = Array.from(files);
@@ -317,6 +318,7 @@ export const driveApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 600000,
       onUploadProgress,
+      signal,
     });
     return { uploaded: [res?.value ?? res?.data ?? res], failed: [], allSucceeded: true };
   },

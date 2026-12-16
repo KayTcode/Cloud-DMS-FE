@@ -190,8 +190,10 @@ export async function completeSession(sessionId: string): Promise<CompleteSessio
   return res;
 }
 
-export async function abortSession(sessionId: string): Promise<void> {
-  await largeUploadClient.delete(API_ENDPOINTS.FILES.UPLOAD_SESSION_ABORT(sessionId));
+/** false = server không huỷ được (phiên đã Completing/Completed), file vẫn sẽ được lưu. */
+export async function abortSession(sessionId: string): Promise<boolean> {
+  const res: unknown = await largeUploadClient.delete(API_ENDPOINTS.FILES.UPLOAD_SESSION_ABORT(sessionId));
+  return res !== false;
 }
 
 export async function createDownloadLink(
