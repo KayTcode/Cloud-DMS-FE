@@ -4,11 +4,7 @@ import { useAppContext } from '@/context/AppContext';
 import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { Department } from '@/features/tenants/types';
 import { AllocateDepartmentQuotaModal, OffboardDepartmentAdminModal, ReplacePendingDepartmentLeadModal } from '@/features/tenants/components';
-import {
-  PendingInvitationsTable,
-  resendToastMessage,
-  cancelToastMessage,
-} from '@/features/invitations';
+import { PendingInvitationsTable, resendToastMessage, cancelToastMessage } from '@/features/invitations';
 
 interface TenantDepartmentsViewProps {
   onBackToOverview: () => void;
@@ -16,11 +12,7 @@ interface TenantDepartmentsViewProps {
   onOpenDepartment?: (departmentId: string) => void;
 }
 
-export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
-  onBackToOverview,
-  onCreateDepartmentUser,
-  onOpenDepartment,
-}) => {
+export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({ onBackToOverview, onCreateDepartmentUser, onOpenDepartment }) => {
   const { addToast } = useAppContext();
   const { tenant, departments, users, isLoadingDepartments, refreshDepartments, refreshTenantData, reloadUsers } = useTenantAdminContext();
   const [selectedDeptForQuota, setSelectedDeptForQuota] = useState<Department | null>(null);
@@ -33,11 +25,19 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
   // Danh sách phòng ban cũng tải lại theo cùng nhịp để không kẹt ở trạng thái rỗng khi lần tải đầu rơi vào lúc khoá.
   useEffect(() => {
     setInvitationReloadToken((t) => t + 1);
-    const t1 = setTimeout(() => { setInvitationReloadToken((t) => t + 1); void refreshDepartments(); }, 1000);
-    const t2 = setTimeout(() => { setInvitationReloadToken((t) => t + 1); void refreshDepartments(); }, 2500);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    const t1 = setTimeout(() => {
+      setInvitationReloadToken((t) => t + 1);
+      void refreshDepartments();
+    }, 1000);
+    const t2 = setTimeout(() => {
+      setInvitationReloadToken((t) => t + 1);
+      void refreshDepartments();
+    }, 2500);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, []);
-
 
   return (
     <div className="space-y-5 mt-4 animate-in fade-in duration-150">
@@ -47,9 +47,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-slate-900">
-                Cơ Cấu Phòng Ban Trực Thuộc ({departments.length})
-              </h3>
+              <h3 className="text-base font-bold text-slate-900">Cơ Cấu Phòng Ban Trực Thuộc ({departments.length})</h3>
               {isLoadingDepartments && (
                 <span className="inline-flex items-center gap-1 text-xs text-blue-600 font-medium">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -57,9 +55,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Các đơn vị phòng ban, tài khoản quản trị viên phụ trách và hạn mức Quota lưu trữ
-            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Các đơn vị phòng ban, tài khoản quản trị viên phụ trách và hạn mức Quota lưu trữ</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -92,9 +88,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
             <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-2.5">
               <Building2 className="w-6 h-6" />
             </div>
-            <div className="text-sm font-bold text-slate-800">
-              Chưa có phòng ban nào được thiết lập trong tổ chức
-            </div>
+            <div className="text-sm font-bold text-slate-800">Chưa có phòng ban nào được thiết lập trong tổ chức</div>
             <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
               Hãy mời Trưởng phòng đầu tiên. Sau khi nhận lời mời và đăng nhập, họ sẽ tự tạo phòng ban của mình.
             </p>
@@ -111,8 +105,8 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
             {departments.map((dept) => {
               const quotaBytes = dept.storageQuotaBytes || 0;
               const usedBytes = dept.storageUsedBytes || 0;
-              const quotaGB = (quotaBytes / (1024 ** 3)).toFixed(1);
-              const usedGB = (usedBytes / (1024 ** 3)).toFixed(1);
+              const quotaGB = (quotaBytes / 1024 ** 3).toFixed(1);
+              const usedGB = (usedBytes / 1024 ** 3).toFixed(1);
               const pct = quotaBytes > 0 ? Math.min(100, Math.round((usedBytes / quotaBytes) * 100)) : 0;
               const hasActiveLead = dept.lead && dept.lead !== 'Chưa chỉ định' && dept.lead !== 'N/A' && dept.adminIsActive !== false;
 
@@ -140,9 +134,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
                           ) : (
                             <span className="text-sm font-bold text-slate-900 truncate block">{dept.name}</span>
                           )}
-                          <span className="text-[11px] text-slate-400 font-medium">
-                            {dept.headCount || 0} thành viên
-                          </span>
+                          <span className="text-[11px] text-slate-400 font-medium">{dept.headCount || 0} thành viên</span>
                         </div>
                       </div>
 
@@ -227,14 +219,6 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
 
                     <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => onCreateDepartmentUser(dept.id)}
-                        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors cursor-pointer"
-                        title="Thêm nhân viên vào phòng này"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
                         onClick={() => setSelectedDeptForQuota(dept)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 rounded-full transition-colors cursor-pointer"
                         title="Điều chỉnh Quota lưu trữ cho phòng ban"
@@ -286,11 +270,7 @@ export const TenantDepartmentsView: React.FC<TenantDepartmentsViewProps> = ({
       </section>
 
       {/* Modal điều chỉnh Quota phòng ban */}
-      <AllocateDepartmentQuotaModal
-        isOpen={!!selectedDeptForQuota}
-        onClose={() => setSelectedDeptForQuota(null)}
-        department={selectedDeptForQuota}
-      />
+      <AllocateDepartmentQuotaModal isOpen={!!selectedDeptForQuota} onClose={() => setSelectedDeptForQuota(null)} department={selectedDeptForQuota} />
 
       {/* Modal Vô hiệu hóa Trưởng phòng & Bổ nhiệm Kế nhiệm */}
       <OffboardDepartmentAdminModal

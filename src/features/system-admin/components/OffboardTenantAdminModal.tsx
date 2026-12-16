@@ -130,7 +130,7 @@ export const OffboardTenantAdminModal: React.FC<OffboardTenantAdminModalProps> =
         return;
       }
       if (newAdminEmail.trim().toLowerCase() === adminEmail.toLowerCase()) {
-        setError('Email mời Quản trị viên mới không được trùng với tài khoản đang bị vô hiệu hóa.');
+        setError('Email mời Quản trị viên mới không được trùng với Quản trị viên hiện tại. Vui lòng nhập địa chỉ email mới hoàn toàn chưa từng có trong hệ thống.');
         return;
       }
     }

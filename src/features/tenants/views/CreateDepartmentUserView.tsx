@@ -189,6 +189,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                 placeholder="Nhập email doanh nghiệp..."
                 className="w-full text-xs font-mono border border-slate-200 rounded-lg px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               />
+              <p className="text-[11px] text-slate-400 mt-1">Email phải chưa từng có trong hệ thống (kể cả tài khoản đã vô hiệu hóa).</p>
             </div>
 
             {/* Phone Number */}
