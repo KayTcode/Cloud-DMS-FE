@@ -73,13 +73,12 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
     cancel,
   } = usePendingInvitations({ tenantId, departmentId, roleName });
 
-  // Sync loaded items with host view
+  // Đồng bộ danh sách mới 
   useEffect(() => {
     onItemsLoaded?.(items);
   }, [items, onItemsLoaded]);
 
-  // `reload` is re-created whenever the filter changes, so the effect must key off the
-  // token alone; the ref keeps the mount run and unrelated re-renders from refetching.
+  // Tự động load khi đổi reloadToken 
   const lastReloadToken = useRef(reloadToken);
   useEffect(() => {
     if (lastReloadToken.current === reloadToken) return;
@@ -87,7 +86,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
     void reload();
   }, [reloadToken, reload]);
 
-  // Re-render once a second while any row is cooling down so the countdown label ticks.
+  // Sử lý phần thời gian gửi lại lời mời 
   const [, setTick] = useState(0);
   const now = new Date();
   const anyCooling = items.some((inv) => cooldownMs(inv, now) > 0);
@@ -97,28 +96,29 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
     return () => clearInterval(id);
   }, [anyCooling]);
 
-  // The resend button's cooldown comes from the server's `lastInvitationSentAt`, which does
-  // not move until the post-resend reload lands — so a second click inside that window would
-  // POST again. The ref is the guard (read synchronously, immune to a held Enter key); the
-  // state only drives the button's spinner.
+
+  // Dùng để tránh spam cick 
   const resendingIdsRef = useRef<Set<string>>(new Set());
+  // State chỉ dùng để kích hoạt re-render và hiển thị spinner loading trên nút "Gửi lại"
   const [resendingIds, setResendingIds] = useState<string[]>([]);
 
+  // Xử lý thao tác gửi lại lời mời 
   const handleResend = async (userId: string) => {
+    // Nếu có request chưa chạy xong thì thoát luôn 
     if (resendingIdsRef.current.has(userId)) return;
     resendingIdsRef.current.add(userId);
     setResendingIds([...resendingIdsRef.current]);
     let result: ResendInvitationResultDto | null = null;
     try {
+      // Gọi API gửi lại
       result = await resend(userId);
     } catch {
-      // The hook has already recorded the message in `error`, shown in the banner.
+      // Để trống vì nó đã sử lý lỗi trong resend
     } finally {
       resendingIdsRef.current.delete(userId);
       setResendingIds([...resendingIdsRef.current]);
     }
-    // Outside the try: a throw from the host's toast callback is the host's bug, not a
-    // failed resend.
+    // Thành công thì trả về 
     if (result) onResent?.(result);
   };
 
@@ -131,13 +131,13 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
     (inv: PendingInvitationDto) => inv.userId,
   );
 
-  // v2.1.0: Redirect sang Replace đã được xử lý tại tầng render (cancelMode === 'ReplaceRequired').
-  // handleCancelClick chỉ được gọi khi cancelMode = HardDelete → luôn hủy thật.
+  // Mở để mở fomr conflim hủy 
   const handleCancelClick = (inv: PendingInvitationDto) => {
     if (onCancelRequested) onCancelRequested(inv);
     else setInvitationToCancel(inv);
   };
 
+  // Mở api để hủy lời mời 
   const handleConfirmCancel = async (userId: string) => {
     if (isCancelling) return;
     setIsCancelling(true);
@@ -145,8 +145,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
     try {
       result = await cancel(userId);
     } catch {
-      // The hook has already recorded the message in `error`; the modal closes either way
-      // so the banner is visible.
+
     } finally {
       setInvitationToCancel(null);
       setIsCancelling(false);
@@ -283,7 +282,7 @@ export const PendingInvitationsTable: React.FC<PendingInvitationsTableProps> = (
                         >
                           {remainingSec > 0 ? `Gửi lại (${remainingSec}s)` : 'Gửi lại'}
                         </Button>
-                        {/* v2.1.0 (EARS-33): Hiện nút "Thay thế" khi ReplaceRequired, "Hủy" khi HardDelete */}
+                        {/* Hiện nút "Thay thế" khi ReplaceRequired, "Hủy" khi HardDelete */}
                         {inv.cancelMode === 'ReplaceRequired' && onReplaceRequested ? (
                           <Button
                             size="sm"

@@ -1,26 +1,6 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { mergeJustCreated } from '@/utils/mergeJustCreated';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAppContext } from '@/context/AppContext';
-import {
-  SystemTenant,
-  SystemActivityItem,
-  StorageProviderItem,
-  AuditLogEntry,
-  PlanType,
-  CreateSystemTenantPayload,
-} from './types';
-import {
-  getSystemTenantsApi,
-  getSystemTenantsListApi,
-  getSystemActivitiesApi,
-  getStorageProvidersApi,
-  getAuditLogsApi
-} from './api/systemAdminQueries';
-import {
-  createSystemTenantApi,
-  toggleTenantStatusApi,
-  changeTenantPlanApi,
-} from './api/systemAdminCommands';
+import { CreateSystemTenantPayload } from './types';
 import {
   DashboardView,
   TenantManagementView,
@@ -30,29 +10,30 @@ import {
   QuotaRequestsView,
   CreateTenantView,
 } from './views';
-import {
-  TenantDetailsModal
-} from './components';
+import { TenantDetailsModal } from './components';
 import { ArrowLeft } from 'lucide-react';
 import { ChangePasswordForm } from '@/features/profile/ChangePasswordForm';
+import { SystemAdminProvider, useSystemAdmin } from './context/SystemAdminContext';
+import {
+  toggleTenantStatusApi,
+  changeTenantPlanApi,
+} from './api/systemAdminCommands';
 
 // =========================================================================================
 // SYSTEM ADMIN PORTAL (MÀN HÌNH ĐIỀU HÀNH DÀNH CHO ADMIN TOÀN HỆ THỐNG)
-// -----------------------------------------------------------------------------------------
-// Mental Model cho BE Developer:
-// - Component này đóng vai trò như một "Master Controller" kết hợp "View Router" ở tầng FE.
-// - Nó quản lý State (Bộ nhớ đệm DTO/ViewModel), kết nối Global State (Context),
-//   và kích hoạt các Service API (Queries/Commands) để render ra các Sub-View tương ứng.
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// Mental Model:
+//   · SystemAdminPortal     = shell bọc Provider; App.tsx mount trực tiếp component này.
+//   · SystemAdminProvider   = chứa toàn bộ state nghiệp vụ, fetch và command handlers.
+//   · SystemAdminContent    = router view + các useEffect tải dữ liệu theo tab.
+//
+// Các modal (TenantDetailsModal, AllocateQuotaModal, ...) tự gọi command riêng;
+// context chỉ cung cấp hàm refreshX() để reload sau khi xong việc.
 // =========================================================================================
 
-export const SystemAdminPortal: React.FC = () => {
-  // ---------------------------------------------------------------------------------------
-  // 1. GLOBAL STATE — Layout shell từ AppContext
-  // - activeNav: Tab Sidebar đang chọn (ví dụ: 'dashboard', 'tenants', ...)
-  // - setActiveNav: Chuyển tab khi click menu hoặc điều hướng programmatic
-  // - searchQuery: Từ khóa tìm kiếm từ ô tìm kiếm trong TopHeader
-  // - addToast: Hiện Pop-up thông báo (Success/Error) qua ToastContainer trong MainLayout
-  // ---------------------------------------------------------------------------------------
+// ─── Content (router view + side-effect controller) ──────────────────────────
+const SystemAdminPortalContent: React.FC = () => {
+  // 1. GLOBAL STATE — layout shell dùng chung (Sidebar nav, Toast, search)
   const {
     activeNav,
     setActiveNav,
@@ -60,184 +41,87 @@ export const SystemAdminPortal: React.FC = () => {
     addToast,
   } = useAppContext();
 
-  // ---------------------------------------------------------------------------------------
-  // 2. LOCAL STATE / VIEWMODEL CACHE
-  // ---------------------------------------------------------------------------------------
-  // Dữ liệu danh sách Tổ chức (Tenants) & Phân trang trực tiếp từ GET /api/admin/tenants
-  const [tenants, setTenants] = useState<SystemTenant[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [isLoadingTenants, setIsLoadingTenants] = useState(false);
-  // Lưu Tenant vừa tạo để ghép vào nếu server chưa kịp trả về (backend khoá ~1-2s)
-  const pendingCreatedTenantRef = useRef<SystemTenant | null>(null);
+  // 2. BUSINESS STATE — từ SystemAdminContext
+  const {
+    pagedTenants,
+    tenantsPagination,
+    isTenantsLoading,
+    tenantSearchTerm,
+    setTenantPage,
+    setTenantSearch,
+    reloadTenants,
 
-  // Dữ liệu cho các phần khác (Nhật ký hoạt động, Cấu hình Storage, Audit Logs)
-  const [activities, setActivities] = useState<SystemActivityItem[]>([]);
-  const [providers, setProviders] = useState<StorageProviderItem[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
-  const [isLoadingAuditLogs, setIsLoadingAuditLogs] = useState(false);
-  const [auditLogsError, setAuditLogsError] = useState<string | null>(null);
+    dashboardTenants,
+    activities,
+    totalUsersCount,
+    isDashboardLoading,
+    loadDashboard,
 
-  const [selectedQuickTenant, setSelectedQuickTenant] = useState<SystemTenant | null>(null);
+    providers,
+    isProvidersLoading,
+    refreshProviders,
 
-  // ---------------------------------------------------------------------------------------
-  // 3. API SERVICE METHODS
-  // ---------------------------------------------------------------------------------------
+    auditLogs,
+    isAuditLogsLoading,
+    auditLogsError,
+    loadAuditLogs,
 
-  // [Query API] Lấy danh sách Tổ chức (Tenants) với Phân trang, Tìm kiếm & Lọc trạng thái
-  // URL Backend: GET /api/admin/tenants?pageNumber=...&pageSize=10&searchTerm=...
-  const fetchTenants = useCallback(async (page: number, search: string, throwOnError = false) => {
-    setIsLoadingTenants(true);
-    try {
-      const result = await getSystemTenantsApi({
-        pageNumber: page,
-        pageSize: 10,
-        searchTerm: search,
-      }, throwOnError);
-      // Ghép Tenant vừa tạo nếu trang 1, không tìm kiếm, và server chưa kịp trả về
-      if (page === 1 && !search && pendingCreatedTenantRef.current) {
-        const { items: merged, merged: didMerge } = mergeJustCreated(result.items, pendingCreatedTenantRef);
-        setTenants(merged);
-        setCurrentPage(result.pageNumber);
-        setTotalPages(result.totalPages);
-        setTotalCount(didMerge ? result.totalCount + 1 : result.totalCount);
-      } else {
-        setTenants(result.items);
-        setCurrentPage(result.pageNumber);
-        setTotalPages(result.totalPages);
-        setTotalCount(result.totalCount);
-      }
-    } catch (err: any) {
-      console.error('Error fetching system tenants:', err);
-      if (throwOnError) throw err;
-    } finally {
-      setIsLoadingTenants(false);
-    }
-  }, []);
+    createTenant,
+    refreshAfterQuotaUpdate,
+  } = useSystemAdmin();
 
+  // 3. UI-LOCAL STATE — chỉ dùng trong portal, không cần đưa vào context
+  const [selectedQuickTenant, setSelectedQuickTenant] = useState<import('./types').SystemTenant | null>(null);
 
-  // ---------------------------------------------------------------------------------------
-  // 4. SIDE-EFFECT CONTROLLER
-  // ---------------------------------------------------------------------------------------
-
-  // Trigger 1: Khi người dùng đang ở Tab 'tenants' HOẶC đổi trang HOẶC gõ Search
-  useEffect(() => {
-    if (activeNav === 'tenants') {
-      fetchTenants(currentPage, searchQuery);
-    }
-  }, [activeNav, fetchTenants, currentPage, searchQuery]);
-
-  // [Query API] Tải danh sách nhà cung cấp lưu trữ (S3, Azure, Google Drive, Local, MinIO)
-  const refreshProviders = useCallback(async () => {
-    try {
-      const pList = await getStorageProvidersApi();
-      setProviders(pList);
-    } catch (err) {
-      console.error('Failed to load storage providers:', err);
-    }
-  }, []);
-
-  // [Query API] Tải toàn bộ dữ liệu thống kê cho Dashboard View (Gộp 4 API bằng Promise.all)
-  const loadDashboardData = useCallback(async (throwOnError = false) => {
-    try {
-      const [tList, aList, pList, lList] = await Promise.all([
-        getSystemTenantsListApi(undefined, throwOnError),
-        getSystemActivitiesApi(),
-        getStorageProvidersApi(throwOnError),
-        getAuditLogsApi().catch(() => []),
-      ]);
-      setTenants(tList);
-      setActivities(aList);
-      setProviders(pList);
-      setAuditLogs(lList);
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-      if (throwOnError) throw err;
-    }
-  }, []);
-
-  // [Query API] Tải danh sách nhật ký kiểm toán hệ thống từ backend
-  const fetchAuditLogs = useCallback(async () => {
-    setIsLoadingAuditLogs(true);
-    setAuditLogsError(null);
-    try {
-      const logs = await getAuditLogsApi(1, 100);
-      setAuditLogs(logs);
-    } catch (err: any) {
-      const msg = err.message || 'Không thể tải nhật ký kiểm toán hệ thống.';
-      setAuditLogsError(msg);
-      setAuditLogs([]);
-    } finally {
-      setIsLoadingAuditLogs(false);
-    }
-  }, []);
-
-  // Trigger 2: Chỉ khi bấm vào Tab 'dashboard' thì mới kích hoạt nạp thống kê
+  // ─── Side-effect controller (tải lười theo tab) ──────────────────────────
+  // Trigger 1: Vào tab 'dashboard' → nạp số liệu tổng quan
   useEffect(() => {
     if (activeNav === 'dashboard') {
-      loadDashboardData();
+      void loadDashboard();
     }
-  }, [activeNav, loadDashboardData]);
+  }, [activeNav, loadDashboard]);
 
-  // Trigger 3: Chỉ khi bấm vào Tab 'storage-providers' thì mới fetch danh sách Provider
+  // Trigger 2: Vào tab 'tenants' → reload danh sách phân trang
+  useEffect(() => {
+    if (activeNav === 'tenants') {
+      void reloadTenants();
+    }
+  }, [activeNav, reloadTenants]);
+
+  // Trigger 3: Debounce 300ms khi searchQuery thay đổi lúc đang ở tab 'tenants'
+  useEffect(() => {
+    if (activeNav !== 'tenants') return;
+    const timer = setTimeout(() => {
+      setTenantSearch(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [activeNav, searchQuery, setTenantSearch]);
+
+  // Trigger 4: Vào tab 'storage-providers' → fetch danh sách provider
   useEffect(() => {
     if (activeNav === 'storage-providers') {
-      refreshProviders();
+      void refreshProviders();
     }
   }, [activeNav, refreshProviders]);
 
-  // Trigger 4: Chỉ khi bấm vào Tab 'audit-logs' thì mới fetch lịch sử kiểm toán hệ thống
+  // Trigger 5: Vào tab 'audit-logs' → fetch lịch sử kiểm toán
   useEffect(() => {
     if (activeNav === 'audit-logs') {
-      fetchAuditLogs();
+      void loadAuditLogs();
     }
-  }, [activeNav, fetchAuditLogs]);
+  }, [activeNav, loadAuditLogs]);
 
-  // ---------------------------------------------------------------------------------------
-  // 5. COMMAND HANDLERS
-  // ---------------------------------------------------------------------------------------
-
-  // [POST API] Tạo Doanh nghiệp (Tenant) mới -> POST /api/admin/tenants
-  // additionalAllocations được gửi cùng payload chính, backend xử lý toàn bộ trong CreateTenantAdminCommand.
-  const handleCreateTenant = async (payload: CreateSystemTenantPayload) => {
-    const newTenant = await createSystemTenantApi(payload);
-
-    // Chèn ngay vào đầu danh sách (trang 1, không tìm kiếm) để UI thấy ngay bản ghi mới
-    if (currentPage === 1 && !searchQuery) {
-      setTenants((prev) => [newTenant, ...prev]);
-      setTotalCount((prev) => prev + 1);
-    }
-
-    // Ghi log hoạt động phía client để hiển thị tức thời
-    const newActivity: SystemActivityItem = {
-      id: `act-${Date.now()}`,
-      title: `Tổ chức ${newTenant.name || payload.name} đã được khởi tạo`,
-      timeAgo: 'Vừa xong',
-      actor: 'System Admin',
-      type: 'upgrade',
-    };
-    setActivities((prev) => [newActivity, ...prev]);
-
-    // Lưu ref để merge nếu fetchTenants nạp về trước khi scope backend mở khóa
-    pendingCreatedTenantRef.current = newTenant;
-
-    addToast('success', `Đã tạo thành công tổ chức ${newTenant.name || payload.name}!`);
+  // ─── Command handlers ────────────────────────────────────────────────────
+  // [POST] Tạo Tenant mới → chuyển về tab Tenants sau khi thành công
+  const handleCreateTenant = useCallback(async (payload: CreateSystemTenantPayload) => {
+    await createTenant(payload);
     setActiveNav('tenants');
-  };
+  }, [createTenant, setActiveNav]);
 
-  // =======================================================================================
-  // 6. JSX RENDER (Tương đương View Engine / Switch-Case điều hướng màn hình con)
-  // - FE ở đây là SPA (Single Page Application): Không reload lại toàn bộ trang web
-  //   mà dựa vào biến `activeNav` để quyết định Component (Sub-view) nào được hiển thị ra DOM.
-  // - Props truyền vào các component con giống như truyền ViewModel và Action Delegate/Callback trong C#.
-  // =======================================================================================
+  // ─── JSX router (SPA view switching) ─────────────────────────────────────
   return (
     <div className="system-admin-portal">
-      {activeNav === 'change-password' && <ChangePasswordForm />}
-      {/* --------------------------------------------------------------------------------- */}
-      {/* THANH ĐIỀU HƯỚNG QUAY LẠI HUB (Google Drive Breadcrumb style)                    */}
-      {/* --------------------------------------------------------------------------------- */}
+      {/* Nút quay về Hub — ẩn khi đang ở Hub hoặc form tạo Tenant */}
       {activeNav !== 'hub' && activeNav !== 'create-tenant' && (
         <div className="mb-4 flex items-center justify-between">
           <button
@@ -251,9 +135,9 @@ export const SystemAdminPortal: React.FC = () => {
         </div>
       )}
 
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 0: Màn hình Trung tâm Điều khiển (Bảng chọn chức năng - 0 API load)      */}
-      {/* --------------------------------------------------------------------------------- */}
+      {activeNav === 'change-password' && <ChangePasswordForm />}
+
+      {/* SUB-VIEW 0: Trung tâm điều khiển (Hub) — 0 API load */}
       {(activeNav === 'hub' || !activeNav) && (
         <AdminHubView
           onNavigate={(nav) => setActiveNav(nav)}
@@ -261,41 +145,35 @@ export const SystemAdminPortal: React.FC = () => {
         />
       )}
 
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 1: Màn hình Tổng quan Dashboard (Thống kê tài nguyên & Hoạt động)        */}
-      {/* --------------------------------------------------------------------------------- */}
+      {/* SUB-VIEW 1: Dashboard tổng quan (thống kê tài nguyên & hoạt động) */}
       {activeNav === 'dashboard' && (
         <DashboardView
-          tenants={tenants}
+          tenants={dashboardTenants}
           activities={activities}
           providers={providers}
           auditLogs={auditLogs}
-          totalUsersCount={totalCount}
+          totalUsersCount={totalUsersCount}
           onNavigateNav={setActiveNav}
           onSelectTenant={(t) => setSelectedQuickTenant(t)}
         />
       )}
 
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 2: Màn hình Quản lý Người dùng & Tenant                                 */}
-      {/* --------------------------------------------------------------------------------- */}
+      {/* SUB-VIEW 2: Quản lý Tenant (phân trang, tìm kiếm) */}
       {activeNav === 'tenants' && (
         <TenantManagementView
-          tenants={tenants}
-          totalCount={totalCount}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          searchQuery={searchQuery}
-          onPageChange={(page) => setCurrentPage(page)}
+          tenants={pagedTenants}
+          totalCount={tenantsPagination.totalCount}
+          currentPage={tenantsPagination.pageNumber}
+          totalPages={tenantsPagination.totalPages}
+          searchQuery={tenantSearchTerm}
+          onPageChange={(page) => setTenantPage(page)}
           onOpenCreateModal={() => setActiveNav('create-tenant')}
           onSelectTenant={(t) => setSelectedQuickTenant(t)}
-          onRefreshTenants={() => fetchTenants(currentPage, searchQuery)}
+          onRefreshTenants={() => reloadTenants()}
         />
       )}
 
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 3: Màn hình Quản lý Nhà cung cấp lưu trữ (S3, Azure, Google Drive, ...)  */}
-      {/* --------------------------------------------------------------------------------- */}
+      {/* SUB-VIEW 3: Storage Providers */}
       {activeNav === 'storage-providers' && (
         <StorageProvidersView
           providers={providers}
@@ -304,28 +182,22 @@ export const SystemAdminPortal: React.FC = () => {
         />
       )}
 
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 3b: Màn hình Phê duyệt Yêu cầu Quota của Tenant (Quota Requests)          */}
-      {/* --------------------------------------------------------------------------------- */}
+      {/* SUB-VIEW 3b: Phê duyệt Yêu cầu Quota */}
       {activeNav === 'quota-requests' && (
         <QuotaRequestsView />
       )}
 
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 4: Màn hình Nhật ký kiểm toán hệ thống (Audit Logs)                       */}
-      {/* --------------------------------------------------------------------------------- */}
+      {/* SUB-VIEW 4: Audit Logs hệ thống */}
       {activeNav === 'audit-logs' && (
         <AuditLogsView
           logs={auditLogs}
-          isLoading={isLoadingAuditLogs}
+          isLoading={isAuditLogsLoading}
           error={auditLogsError}
-          onRefresh={fetchAuditLogs}
+          onRefresh={loadAuditLogs}
         />
       )}
 
-      {/* --------------------------------------------------------------------------------- */}
-      {/* SUB-VIEW 5: Màn hình tạo Tenant mới (thay modal cũ)                               */}
-      {/* --------------------------------------------------------------------------------- */}
+      {/* SUB-VIEW 5: Tạo Tenant mới (thay modal cũ) */}
       {activeNav === 'create-tenant' && (
         <CreateTenantView
           onBack={() => setActiveNav('tenants')}
@@ -333,19 +205,26 @@ export const SystemAdminPortal: React.FC = () => {
         />
       )}
 
+      {/* Modal chi tiết Tenant — dùng refreshAfterQuotaUpdate thay cho Promise.allSettled lồng nhau */}
       <TenantDetailsModal
         tenant={selectedQuickTenant}
         onClose={() => setSelectedQuickTenant(null)}
         onToggleStatus={(tenantId) => toggleTenantStatusApi(tenantId, selectedQuickTenant?.status || 'Active')}
         onChangePlan={(tenantId, plan) => changeTenantPlanApi(tenantId, plan)}
         onQuotaUpdated={async () => {
-          // Dashboard also writes tenants; restore the filtered page after it completes.
-          const results = await Promise.allSettled([loadDashboardData(true)]);
-          results.push(...await Promise.allSettled([fetchTenants(currentPage, searchQuery, true)]));
-          if (results.some(result => result.status === 'rejected')) throw new Error('Không thể làm mới đầy đủ dữ liệu quota.');
+          await refreshAfterQuotaUpdate();
           addToast('success', 'Hạn mức Quota của Tenant đã được cập nhật!');
         }}
       />
     </div>
+  );
+};
+
+// ─── Portal = Provider shell ──────────────────────────────────────────────────
+export const SystemAdminPortal: React.FC = () => {
+  return (
+    <SystemAdminProvider>
+      <SystemAdminPortalContent />
+    </SystemAdminProvider>
   );
 };

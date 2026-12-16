@@ -178,7 +178,7 @@ export const AssignTenantAdminModal: React.FC<AssignTenantAdminModalProps> = ({
                 <div className="text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
                   <p className="font-semibold mb-0.5">Quy trình Bổ nhiệm An toàn qua Email (Zero File Transfer)</p>
                   <p className="text-blue-700 dark:text-blue-300">
-                    Hệ thống sẽ gửi thư điện tử chứa liên kết kích hoạt bảo mật (thời hạn 48 giờ) tới địa chỉ Email được chỉ định. Nếu là cựu nhân sự cũ, tài khoản sẽ được tái kích hoạt liền mạch và bảo toàn định danh.
+                    Hệ thống sẽ gửi thư điện tử chứa liên kết kích hoạt bảo mật (thời hạn 48 giờ) tới địa chỉ Email được chỉ định. Vui lòng nhập địa chỉ email <strong>mới hoàn toàn chưa từng có trong hệ thống</strong> — kể cả email của tài khoản đã bị vô hiệu hóa cũng không được sử dụng lại.
                   </p>
                 </div>
               </div>

@@ -26,6 +26,7 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
   // Chỉ request mới nhất được phép ghi state — request bị bỏ rơi không ghi đè
   const requestId = useRef(0);
 
+  // Load các lời mời đang chờ
   const load = useCallback(async (): Promise<PendingInvitationDto[]> => {
     const id = ++requestId.current;
     setIsLoading(true);
@@ -59,12 +60,13 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
     void load();
   }, [load, searchTerm, debouncedSearch]);
 
-  // A new search term invalidates the current page position.
+  // Search lời mời đang chờ 
   const setSearchTerm = useCallback((term: string) => {
     setSearchTermState(term);
     setPageNumber(1);
   }, []);
 
+  // Gửi lại lời mời 
   const resend = useCallback(
     async (userId: string): Promise<ResendInvitationResultDto> => {
       try {
@@ -79,6 +81,7 @@ export function usePendingInvitations(initial: GetPendingInvitationsFilter = {})
     [load],
   );
 
+  // Hủy lời mời 
   const cancel = useCallback(
     async (userId: string): Promise<CancelInvitationResultDto> => {
       try {

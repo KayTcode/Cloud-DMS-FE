@@ -123,7 +123,7 @@ export const AddMemberView: React.FC<AddMemberViewProps> = ({ onBack, onCreated 
           <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex items-start gap-2.5 text-xs text-blue-900">
             <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
             <div className="leading-relaxed">
-              <strong>Thư mời kích hoạt bảo mật (48 giờ):</strong> Tài khoản nhân viên sẽ được tạo ở trạng thái chờ kích hoạt. Hệ thống sẽ gửi email kèm liên kết bảo mật để nhân viên tự tạo mật khẩu lần đầu.
+              <strong>Thư mời kích hoạt bảo mật (48 giờ):</strong> Tài khoản nhân viên sẽ được tạo ở trạng thái chờ kích hoạt. Hệ thống sẽ gửi email kèm liên kết bảo mật để nhân viên tự tạo mật khẩu lần đầu. Vui lòng nhập <strong>email mới chưa từng có trong hệ thống</strong>.
             </div>
           </div>
 
@@ -166,7 +166,7 @@ export const AddMemberView: React.FC<AddMemberViewProps> = ({ onBack, onCreated 
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Nhập email nhân viên..."
+                placeholder="Nhập email nhân viên mới (chưa từng có trong hệ thống)..."
                 className="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono"
               />
             </div>
