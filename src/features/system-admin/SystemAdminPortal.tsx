@@ -34,6 +34,7 @@ import {
   TenantDetailsModal
 } from './components';
 import { ArrowLeft } from 'lucide-react';
+import { ChangePasswordForm } from '@/features/profile/ChangePasswordForm';
 
 // =========================================================================================
 // SYSTEM ADMIN PORTAL (MÀN HÌNH ĐIỀU HÀNH DÀNH CHO ADMIN TOÀN HỆ THỐNG)
@@ -233,6 +234,7 @@ export const SystemAdminPortal: React.FC = () => {
   // =======================================================================================
   return (
     <div className="system-admin-portal">
+      {activeNav === 'change-password' && <ChangePasswordForm />}
       {/* --------------------------------------------------------------------------------- */}
       {/* THANH ĐIỀU HƯỚNG QUAY LẠI HUB (Google Drive Breadcrumb style)                    */}
       {/* --------------------------------------------------------------------------------- */}
