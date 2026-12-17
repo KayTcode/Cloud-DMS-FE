@@ -375,6 +375,7 @@ export const SharedStoreView: React.FC = () => {
       )}
 
       <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)} rootLabel="Kho chung"
+        onSharePackage={canShare && archiveFile ? () => setShareItem(archiveFile) : undefined}
         onPackageUpdated={() => { void fetchFolders(currentFolderId); void refreshData(); }}
         parentBreadcrumb={breadcrumb} onNavigateParent={handleNavigateFolder}
         onDownloadPackage={() => archiveFile ? driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind) : undefined}>

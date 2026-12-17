@@ -100,6 +100,7 @@ export const PersonalDriveScreen: React.FC<PersonalDriveScreenProps> = ({
         onNavigateParent={drive.navigateToFolder}
         onPackageUpdated={() => { void drive.refresh(); }}
         onDownloadPackage={() => archiveFile ? void drive.download(archiveFile) : undefined}
+        onSharePackage={!drive.isReadOnly && archiveFile ? () => setShareItem(archiveFile) : undefined}
       >
         <div className="tab-content-area">
           {view === 'files' && <PendingUploadsSection />}

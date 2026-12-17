@@ -16,7 +16,7 @@ vi.mock('@/services/download/linkDownload', async original => ({ ...await origin
 
 const id = '10000000-0000-0000-0000-000000000101';
 const rootId = '10000000-0000-0000-0000-000000000102';
-const file = { id: 'package', name: 'Project', archiveKind: 'folder', owner: { name: 'Owner', email: 'owner@example.test' } } as DriveItem;
+const file = { id: 'package', name: 'Project', archiveKind: 'batch', owner: { name: 'Owner', email: 'owner@example.test' } } as DriveItem;
 let rows: ArchiveMember[];
 beforeEach(() => {
   vi.restoreAllMocks(); vi.clearAllMocks(); sessionStorage.clear();
@@ -31,12 +31,13 @@ beforeEach(() => {
   vi.spyOn(driveApi, 'getArchiveTree').mockImplementation(async () => rows);
   vi.spyOn(driveApi, 'getArchiveUploadContext').mockResolvedValue({ documentVersion: 1, canUpload: false, maxBytes: 1000 });
   vi.spyOn(driveApi, 'getArchiveUpdate').mockResolvedValue({ id: 'job', status: 'Completed', documentVersion: 2 });
-  vi.mocked(apiClient.get).mockImplementation(async (url: string) => url.endsWith('/shares') ? [] : rows[1] as any);
+  vi.mocked(apiClient.get).mockImplementation(async (url: string) => url.endsWith('/shares') ? []
+    : url.includes('/activity') ? { items: [], hasNextPage: false } : rows[1] as any);
   vi.mocked(apiClient.post).mockResolvedValue({}); vi.mocked(apiClient.put).mockResolvedValue({});
 });
 
 it('uses the ordinary sharing dialog and stable member resource without sharing the package', async () => {
-  render(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
+  await renderBatch(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
   fireEvent.click(await screen.findByTitle('Tùy chọn khác'));
   fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ' }));
   expect(await screen.findByRole('heading', { name: 'Chia sẻ tài liệu' })).toBeInTheDocument();
@@ -53,7 +54,7 @@ it('renames through the ZIP job with version/revision and retains the same logic
       revision: 2, metadata: { ...row.metadata!, title: 'renamed.txt' } } : { ...row, documentVersion: 2 });
     return { id: 'job', status: 'Queued' } as any;
   });
-  render(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
+  await renderBatch(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
   fireEvent.click(await screen.findByTitle('Tùy chọn khác')); fireEvent.click(screen.getByRole('button', { name: /Đổi tên/ }));
   const input = screen.getByDisplayValue('alpha.txt'); fireEvent.change(input, { target: { value: 'renamed.txt' } }); fireEvent.keyDown(input, { key: 'Enter' });
   await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(`/archive-entries/${id}/name`, { name: 'renamed.txt', revision: 1, documentVersion: 1 },
@@ -63,7 +64,7 @@ it('renames through the ZIP job with version/revision and retains the same logic
 });
 
 it('uses the existing metadata editor and sends the member revision without uploading content', async () => {
-  render(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
+  await renderBatch(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
   fireEvent.click(await screen.findByTitle('Tùy chọn khác')); fireEvent.mouseEnter(screen.getByRole('button', { name: 'Thông tin về tệp' }).parentElement!);
   fireEvent.click(await screen.findByRole('button', { name: 'Chỉnh sửa thông tin tệp' }));
   const title = await screen.findByDisplayValue('alpha.txt'); fireEvent.change(title, { target: { value: 'Research notes' } });
@@ -74,7 +75,7 @@ it('uses the existing metadata editor and sends the member revision without uplo
 
 it('keeps the same menu for viewers but hides mutation actions and allows metadata reading', async () => {
   rows[1].capabilities = { canShare: false, canRename: false, canViewMetadata: true, canEditMetadata: false };
-  render(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
+  await renderBatch(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
   fireEvent.click(await screen.findByTitle('Tùy chọn khác'));
   expect(screen.queryByRole('button', { name: /Đổi tên/ })).not.toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Chia sẻ' })).not.toBeInTheDocument();
   fireEvent.mouseEnter(screen.getByRole('button', { name: 'Thông tin về tệp' }).parentElement!);
@@ -94,6 +95,31 @@ it('routes shared-list metadata and downloads through the individual resource', 
 });
 
 it('keeps a bound package root transparent after changing its display label', () => {
-  expect(archiveRootPath({ ...file, name: 'New label' }, rows)).toBe('Project');
+  expect(archiveRootPath({ ...file, archiveKind: 'folder', name: 'New label' }, rows)).toBe('Project');
   expect(archiveRootPath({ ...file, id: 'other-package', name: 'New label' }, rows)).toBe('');
 });
+
+it.each(['grid', 'list'])('disables all uploaded-folder member actions in %s even with stale writable capabilities', async mode => {
+  const download = vi.fn(), share = vi.fn();
+  render(<ArchiveBrowser file={{ ...file, archiveKind: 'folder' }} onClose={vi.fn()} onDownloadPackage={download} onSharePackage={share} />);
+  await screen.findByText('alpha.txt');
+  if (mode === 'list') fireEvent.click(screen.getByTitle('Xem dạng danh sách'));
+  expect(screen.getByText('Folder đẩy lên sẽ được zip lại và được thao tác như 1 file hoàn chỉnh')).toBeVisible();
+  expect(screen.queryByTitle('Tùy chọn khác')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tải alpha.txt' })).toBeNull();
+  expect(screen.queryByText('Tải tệp lên')).toBeNull();
+  fireEvent.click(screen.getByText('alpha.txt'));
+  expect(downloadViaLink).not.toHaveBeenCalled(); expect(apiClient.post).not.toHaveBeenCalled();
+  expect(apiClient.put).not.toHaveBeenCalled(); expect(apiClient.patch).not.toHaveBeenCalled();
+  expect(driveApi.getArchiveUploadContext).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ thư mục' }));
+  expect(share).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Tải thư mục về máy' }));
+  await waitFor(() => expect(download).toHaveBeenCalledOnce());
+});
+
+async function renderBatch(element: React.ReactElement) {
+  const view = render(element);
+  fireEvent.click(await screen.findByRole("button", { name: "Mở thư mục Project" }));
+  return view;
+}

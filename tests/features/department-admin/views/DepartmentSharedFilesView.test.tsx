@@ -58,7 +58,7 @@ describe('Department Manager shared files and folders', () => {
     await waitFor(() => expect(driveApi.downloadFile).toHaveBeenCalledWith('file', 'report.txt', undefined));
   });
 
-  it.each(['folder', 'batch'] as const)('opens a %s archive tree and supports package/member downloads', async archiveKind => {
+  it.each(['folder', 'batch'] as const)('opens a %s archive tree and enforces its package download policy', async archiveKind => {
     vi.mocked(driveApi.getSharedFiles).mockResolvedValue(list([shared({ archiveKind, name: 'Project', id: 'package' })]));
     vi.mocked(driveApi.getArchiveTree).mockResolvedValue([
       { id: 'member', path: 'note.txt', parentPath: '', name: 'note.txt', isDirectory: false, sizeBytes: 4 },
@@ -67,8 +67,15 @@ describe('Department Manager shared files and folders', () => {
     fireEvent.click(await screen.findByText('Project'));
     expect(await screen.findByText('note.txt')).toBeInTheDocument();
     expect(driveApi.downloadFile).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Tải note.txt' }));
-    await waitFor(() => expect(driveApi.downloadArchiveMember).toHaveBeenCalledWith('package', 'member', 'note.txt'));
+    if (archiveKind === 'folder') {
+      expect(screen.queryByRole('button', { name: 'Tải note.txt' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText('note.txt'));
+      expect(driveApi.downloadArchiveMember).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Chia sẻ thư mục' })).not.toBeInTheDocument();
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Tải note.txt' }));
+      await waitFor(() => expect(driveApi.downloadArchiveMember).toHaveBeenCalledWith('package', 'member', 'note.txt'));
+    }
     fireEvent.click(screen.getByText('Tải thư mục về máy'));
     await waitFor(() => expect(driveApi.downloadFile).toHaveBeenCalledWith('package', 'Project', archiveKind));
   });

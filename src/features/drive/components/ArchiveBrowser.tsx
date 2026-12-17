@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Download, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Download, RefreshCw, Share2 } from 'lucide-react';
 import { driveApi, ArchiveMember, detectFileType, formatBytes } from '../api/driveApi';
 import { DriveItem } from '../types';
 import { BreadcrumbItem, FolderDto } from '../types/folder.types';
@@ -14,6 +14,7 @@ interface ArchiveBrowserProps {
   file: DriveItem;
   onClose: () => void;
   onDownloadPackage: () => void | Promise<void>;
+  onSharePackage?: () => void;
   rootLabel?: string;
   parentBreadcrumb?: BreadcrumbItem[];
   onNavigateParent?: (id: string | null) => void;
@@ -29,9 +30,11 @@ export function archiveRootPath(file: Pick<DriveItem, 'name' | 'archiveKind'> & 
 }
 
 const noop = () => {};
+export const UPLOADED_FOLDER_MESSAGE = 'Folder đẩy lên sẽ được zip lại và được thao tác như 1 file hoàn chỉnh';
 
-export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, onDownloadPackage,
+export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, onDownloadPackage, onSharePackage,
   rootLabel = 'Tài liệu của tôi', parentBreadcrumb = [], onNavigateParent, onPackageUpdated }) => {
+  const wholePackage = file.archiveKind === 'folder';
   const [loaded, setLoaded] = useState<{ id: string; members: ArchiveMember[]; error: string; loading: boolean } | null>(null);
   const requestedId = useRef(file.id);
   const [path, setPath] = useState('');
@@ -43,7 +46,7 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
   const renamePending = useRef<{ fingerprint: string; key: string } | null>(null);
   const renaming = useRef(false);
   const docModals = useDocumentModals({ onRefresh: () => setRefresh(n => n + 1) });
-  const uploads = useArchiveUpload(file.id, path, refresh, () => { setRefresh(n => n + 1); onPackageUpdated?.(); });
+  const uploads = useArchiveUpload(file.id, path, refresh, () => { setRefresh(n => n + 1); onPackageUpdated?.(); }, !wholePackage);
   useEffect(() => {
     let active = true;
     if (requestedId.current !== file.id) { setPath(''); setSearch(''); requestedId.current = file.id; }
@@ -103,7 +106,7 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
   }} />;
   const downloadMember = async (item: DriveItem) => {
     const member = visible.find(m => !m.isDirectory && (m.logicalNodeId ? archiveEntryKey(m.logicalNodeId) : `archive-member:${m.id}`) === item.id);
-    if (!member || downloading) return;
+    if (wholePackage || !member || downloading) return;
     setDownloading(true); setActionError('');
     try {
       if (member.logicalNodeId) await driveApi.downloadFile(archiveEntryKey(member.logicalNodeId), member.name, 'file');
@@ -113,7 +116,7 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
     finally { setDownloading(false); }
   };
   const renameMember = async (member: ArchiveMember | undefined, name: string) => {
-    if (!member?.logicalNodeId || !member.capabilities?.canRename || uploads.busy || renaming.current) return;
+    if (wholePackage || !member?.logicalNodeId || !member.capabilities?.canRename || uploads.busy || renaming.current) return;
     renaming.current = true; setActionError('');
     const fingerprint = JSON.stringify([member.logicalNodeId, name, member.revision, member.documentVersion]);
     if (renamePending.current?.fingerprint !== fingerprint) renamePending.current = { fingerprint, key: crypto.randomUUID() };
@@ -141,35 +144,42 @@ export const ArchiveBrowser: React.FC<ArchiveBrowserProps> = ({ file, onClose, o
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setRefresh(n => n + 1)} disabled={!current || downloading}
           className="p-2 rounded-lg hover:bg-slate-100 disabled:opacity-40" aria-label="Làm mới thư mục"><RefreshCw className="w-4 h-4" /></button>
-        <button type="button" disabled={downloading} onClick={async () => {
+        {wholePackage && path === base && onSharePackage && <button type="button" onClick={onSharePackage}
+          disabled={!current || current.loading || Boolean(current.error)}
+          className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">
+          <Share2 className="h-4 w-4" />Chia sẻ thư mục
+        </button>}
+        {(!wholePackage || path === base) && <button type="button" disabled={downloading} onClick={async () => {
           setDownloading(true); setActionError('');
           try { await onDownloadPackage(); }
           catch (error) { setActionError(error instanceof Error ? error.message : 'Không thể tải thư mục.'); }
           finally { setDownloading(false); }
         }} className="inline-flex items-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">
           <Download className="w-4 h-4" />Tải thư mục về máy
-        </button>
+        </button>}
       </div>
     </div>
+    {wholePackage && <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{UPLOADED_FOLDER_MESSAGE}</p>}
     {actionError && <p role="alert" className="text-sm text-rose-600">{actionError}</p>}
     {uploads.feedback}
     {!current || current.loading ? <div className="space-y-4">{breadcrumb}<p role="status">Đang tải thư mục…</p></div>
       : current.error ? <div className="space-y-4">{breadcrumb}<p role="alert" className="text-sm text-rose-600">{current.error}</p></div> : null}
     <div hidden={!current || current.loading || Boolean(current.error)}>
       <DriveView key={file.id} virtualContents navigationHeader={breadcrumb} items={files} folders={folders}
-        renderFileActions={hasLogicalEntries ? (item, rename) => menu(visible.find(m => m.logicalNodeId && archiveEntryKey(m.logicalNodeId) === item.id), rename) : undefined}
-        renderFolderActions={hasLogicalEntries ? (folder, rename) => menu(visible.find(m => m.path === folder.id && m.isDirectory), rename) : undefined}
+        isReadOnly={wholePackage}
+        renderFileActions={wholePackage ? () => null : hasLogicalEntries ? (item, rename) => menu(visible.find(m => m.logicalNodeId && archiveEntryKey(m.logicalNodeId) === item.id), rename) : undefined}
+        renderFolderActions={wholePackage ? () => null : hasLogicalEntries ? (folder, rename) => menu(visible.find(m => m.path === folder.id && m.isDirectory), rename) : undefined}
         onRenameFile={(id, name) => renameMember(visible.find(m => m.logicalNodeId && archiveEntryKey(m.logicalNodeId) === id), name)}
         onRenameFolder={(id, name) => renameMember(visible.find(m => m.path === id && m.isDirectory), name)}
-        virtualUploadActions={uploads.actions} onUploadFile={current?.loading || current?.error ? undefined : uploads.onUploadFile}
+        virtualUploadActions={wholePackage ? undefined : uploads.actions} onUploadFile={wholePackage || current?.loading || current?.error ? undefined : uploads.onUploadFile}
         currentUser={{ id: '', fullName: '', email: '' }} currentFolderId={path || null}
         setCurrentFolderId={navigate} onNavigateFolder={navigate} searchQuery={search} onSearchChange={setSearch}
         activeFilter="all" setActiveFilter={noop} onOpenNewFolderModal={noop} onOpenItem={downloadMember}
         onToggleStar={noop} onDeleteFile={noop} onShareItem={noop} onDownloadItem={downloadMember}
-        downloadsDisabled={downloading} downloadsDisabledReason="Đang tải tệp, vui lòng đợi." />
+        downloadsDisabled={wholePackage || downloading} downloadsDisabledReason={wholePackage ? UPLOADED_FOLDER_MESSAGE : 'Đang tải tệp, vui lòng đợi.'} />
     </div>
-    {hasLogicalEntries && <DocumentModalsContainer {...docModals.containerProps} />}
-    {sharing && <ShareModal item={sharing} onClose={() => setSharing(null)} onShareSuccess={noop} onChanged={() => setRefresh(n => n + 1)} />}
+    {!wholePackage && hasLogicalEntries && <DocumentModalsContainer {...docModals.containerProps} />}
+    {!wholePackage && sharing && <ShareModal item={sharing} onClose={() => setSharing(null)} onShareSuccess={noop} onChanged={() => setRefresh(n => n + 1)} />}
   </section>;
 };
 
