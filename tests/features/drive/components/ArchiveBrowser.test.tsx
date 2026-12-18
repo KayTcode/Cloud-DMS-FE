@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.mocked(driveApi.getArchiveUploadContext).mockResolvedValue({ documentVersion: 1, canUpload: false, maxBytes: 1000 });
 });
 
-it('uses the real explorer inline, navigates nested paths and downloads by package/member IDs', async () => {
+it('browses an uploaded folder inline and downloads only its whole package at the root', async () => {
   const close = vi.fn(); const whole = vi.fn();
   render(<ArchiveBrowser file={file} onClose={close} onDownloadPackage={whole} />);
   expect(await screen.findByText('note.txt')).toBeInTheDocument();
@@ -34,11 +34,12 @@ it('uses the real explorer inline, navigates nested paths and downloads by packa
   expect(screen.queryByText('Invalid Date')).not.toBeInTheDocument();
   expect(screen.queryByText('Chưa có từ khóa')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Mở thư mục Project' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Tải note.txt' }));
-  await waitFor(() => expect(driveApi.downloadArchiveMember).toHaveBeenCalledWith('package', 'root-note', 'note.txt'));
+  expect(screen.queryByRole('button', { name: 'Tải note.txt' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('note.txt'));
+  expect(driveApi.downloadArchiveMember).not.toHaveBeenCalled();
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mở thư mục Nested' }), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('button', { name: 'Tải note.txt' }));
-  await waitFor(() => expect(driveApi.downloadArchiveMember).toHaveBeenLastCalledWith('package', 'nested-note', 'note.txt'));
+  expect(screen.queryByRole('button', { name: 'Tải note.txt' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Tải thư mục về máy')).not.toBeInTheDocument();
   expect(driveApi.getArchiveTree).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Project' }));
   expect(await screen.findByRole('button', { name: 'Mở thư mục Empty' })).toBeInTheDocument();
@@ -82,24 +83,25 @@ it('hides stale contents on refresh, reports revoked access and allows retry', a
   expect(await screen.findByText('note.txt')).toBeInTheDocument();
 });
 
-it('shows member download failures without claiming success', async () => {
-  vi.mocked(driveApi.downloadArchiveMember).mockRejectedValue(new Error('Download denied'));
-  render(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Tải note.txt' }));
+it('shows whole package download failures without claiming success', async () => {
+  render(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn().mockRejectedValue(new Error('Download denied'))} />);
+  await screen.findByText('note.txt');
+  fireEvent.click(screen.getByRole('button', { name: 'Tải thư mục về máy' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Download denied');
 });
 
-it('downloads nested ZIP members as files and uses the refreshed manifest member IDs', async () => {
+it('never downloads nested ZIP members of an uploaded folder, including after refresh', async () => {
   const oldRows = [dir('root', 'Project', ''), member('old-zip', 'Project/bundle.zip', 'Project')];
   vi.mocked(driveApi.getArchiveTree).mockResolvedValueOnce(oldRows)
     .mockResolvedValueOnce([oldRows[0], { ...oldRows[1], id: 'new-zip' }]);
   render(<ArchiveBrowser file={file} onClose={vi.fn()} onDownloadPackage={vi.fn()} />);
   fireEvent.click(await screen.findByText('bundle.zip'));
-  await waitFor(() => expect(driveApi.downloadArchiveMember).toHaveBeenCalledWith('package', 'old-zip', 'bundle.zip'));
+  expect(driveApi.downloadArchiveMember).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Làm mới thư mục' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Làm mới thư mục' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Tải bundle.zip' }));
-  await waitFor(() => expect(driveApi.downloadArchiveMember).toHaveBeenLastCalledWith('package', 'new-zip', 'bundle.zip'));
+  fireEvent.click(await screen.findByText('bundle.zip'));
+  expect(screen.queryByRole('button', { name: 'Tải bundle.zip' })).not.toBeInTheDocument();
+  expect(driveApi.downloadArchiveMember).not.toHaveBeenCalled();
   expect(driveApi.getArchiveTree).toHaveBeenCalledTimes(2);
 });
 

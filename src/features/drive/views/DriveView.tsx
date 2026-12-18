@@ -952,7 +952,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                           </div>
 
                           {/* Middle: Keywords Tags */}
-                          {(!virtualContents || renderFileActions) && <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                          {(!virtualContents || keywordsList.length > 0) && <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                             {keywordsList.length > 0 ? (
                               <>
                                 <Tag className="w-3 h-3 text-blue-500 shrink-0" />

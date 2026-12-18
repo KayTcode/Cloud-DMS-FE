@@ -12,6 +12,7 @@ import {
 } from './views';
 import { TenantDetailsModal } from './components';
 import { ArrowLeft } from 'lucide-react';
+import { ChangePasswordForm } from '@/features/profile/ChangePasswordForm';
 import { SystemAdminProvider, useSystemAdmin } from './context/SystemAdminContext';
 import {
   toggleTenantStatusApi,
@@ -144,6 +145,8 @@ const SystemAdminPortalContent: React.FC = () => {
           </button>
         </div>
       )}
+
+      {activeNav === 'change-password' && <ChangePasswordForm />}
 
       {/* SUB-VIEW 0: Trung tâm điều khiển (Hub) — 0 API load */}
       {(activeNav === 'hub' || !activeNav) && (
