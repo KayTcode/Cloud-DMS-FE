@@ -25,6 +25,7 @@ export const OneDriveOAuthCallback: React.FC = () => {
       setStatus('success');
       setMessage('Xác thực thành công! Cửa sổ này sẽ tự động đóng...');
       if (window.opener) {
+        //Sau khi xác thực thành công gửi code về OneDriveConnectSection
         window.opener.postMessage({ type: 'ONEDRIVE_AUTH_CODE', code, state }, window.location.origin);
         setTimeout(() => {
           window.close();

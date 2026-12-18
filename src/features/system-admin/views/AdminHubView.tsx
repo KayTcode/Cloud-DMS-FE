@@ -1,11 +1,11 @@
 import React from 'react';
-import { 
-  Building2, 
-  LayoutGrid, 
-  HardDrive, 
-  FileText, 
-  Plus, 
-  ArrowRight, 
+import {
+  Building2,
+  LayoutGrid,
+  HardDrive,
+  FileText,
+  Plus,
+  ArrowRight,
   Sparkles,
   ClipboardCheck
 } from 'lucide-react';
@@ -102,25 +102,11 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
           </h1>
         </div>
 
-        {/* Nút Tạo nhanh chuẩn Google Drive Pill */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={onOpenCreateTenantModal}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-xs hover:shadow-sm transition-all duration-150 cursor-pointer active:scale-98"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Tạo Tổ chức mới</span>
-          </button>
-        </div>
+
       </div>
 
-      {/* 1B. BANNER CHỜ DUYỆT QUOTA TOÀN HỆ THỐNG */}
-      <PendingQuotaBanner
-        count={effectivePendingCount}
-        title={`Hệ thống đang có ${effectivePendingCount} yêu cầu cấp thêm quota chờ phê duyệt`}
-        description="Kiểm tra nguồn lưu trữ và duyệt yêu cầu từ các Doanh nghiệp (Tenant)."
-        onAction={() => onNavigate('quota-requests')}
-      />
+
+
 
       {/* 2. LƯỚI CÁC THẺ PHÂN HỆ CHỨC NĂNG */}
       <div>
@@ -146,11 +132,10 @@ export const AdminHubView: React.FC<AdminHubViewProps> = ({
                       <Icon className="w-5 h-5 stroke-[2]" />
                     </div>
                     <span
-                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition-colors ${
-                        card.isPendingHighlight
-                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                          : 'bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700'
-                      }`}
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition-colors ${card.isPendingHighlight
+                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                        : 'bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700'
+                        }`}
                     >
                       {card.badge}
                     </span>

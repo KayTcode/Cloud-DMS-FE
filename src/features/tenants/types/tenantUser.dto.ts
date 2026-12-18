@@ -24,7 +24,6 @@ export interface CreateDepartmentAdminPayload {
   firstName: string;
   lastName: string;
   phoneNumber?: string;
-  departmentId?: string;
   storageQuotaBytes?: number;
   storageProviderId?: string;
   /** Các kho bổ sung (ngoài provider chính). Được gửi cùng payload, backend xử lý trong CreateDepartmentAdminCommand. */

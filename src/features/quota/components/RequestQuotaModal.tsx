@@ -2,14 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { X, HardDrive, AlertCircle, Info } from 'lucide-react';
 import { quotaApi } from '../api/quotaApi';
 import { QuotaRequestDto } from '../types/quota.types';
-import { checkAvailability } from '../utils/quotaAvailability';
-import { QuotaUnit, UNIT_BYTES, unitToBytes, formatQuotaAuto } from '@/utils/quotaUnitUtils';
+import { QuotaUnit, UNIT_BYTES, unitToBytes } from '@/utils/quotaUnitUtils';
+
+const MAX_REQUESTED_ADDITIONAL_BYTES = 8191 * UNIT_BYTES.TB;
 
 interface RequestQuotaModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentQuotaBytes?: number;
-  maxAvailableBytes?: number | null;
   onSuccess: (request: QuotaRequestDto) => void;
   initialRequestedBytes?: number;
 }
@@ -17,20 +17,33 @@ interface RequestQuotaModalProps {
 export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
   isOpen,
   onClose,
-  maxAvailableBytes,
   onSuccess,
   initialRequestedBytes,
 }) => {
-  const [requestedAmount, setRequestedAmount] = useState<number>(5);
+  const [requestedAmount, setRequestedAmount] = useState<number>(0);
   const [requestedUnit, setRequestedUnit] = useState<QuotaUnit>('GB');
   const [reason, setReason] = useState<string>('');
+  const [reasonError, setReasonError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Điền sẵn đúng phần còn thiếu. Trước đây dùng Math.ceil theo GB nên thiếu 120 MB cũng
-  // thành xin 1 GB — mà bể của phòng ban có khi còn chưa tới 1 GB, thành ra bế tắc.
+  const validateReason = (value: string): string | null => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return 'Vui lòng nhập lý do yêu cầu tăng dung lượng ';
+    }
+    return null;
+  };
+
+  // Reset form mỗi khi mở modal; nếu mở từ luồng top-up thì điền sẵn đúng phần còn thiếu.
   useEffect(() => {
-    if (isOpen && initialRequestedBytes && initialRequestedBytes > 0) {
+    if (!isOpen) return;
+
+    setReason('');
+    setReasonError(null);
+    setErrorMessage(null);
+
+    if (initialRequestedBytes && initialRequestedBytes > 0) {
       if (initialRequestedBytes < UNIT_BYTES.GB) {
         setRequestedUnit('MB');
         setRequestedAmount(Math.max(1, Math.ceil(initialRequestedBytes / UNIT_BYTES.MB)));
@@ -41,6 +54,9 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
         setRequestedUnit('GB');
         setRequestedAmount(Math.ceil(initialRequestedBytes / UNIT_BYTES.GB));
       }
+    } else {
+      setRequestedUnit('GB');
+      setRequestedAmount(0);
     }
   }, [isOpen, initialRequestedBytes]);
 
@@ -48,28 +64,30 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
     e.preventDefault();
     setErrorMessage(null);
 
-    const requestedBytes = Math.round(unitToBytes(requestedAmount, requestedUnit));
+    const rawBytes = unitToBytes(requestedAmount, requestedUnit);
+    const requestedBytes = Math.round(rawBytes);
+
+    if (!Number.isFinite(rawBytes) || !Number.isSafeInteger(requestedBytes) || requestedBytes > MAX_REQUESTED_ADDITIONAL_BYTES) {
+      setErrorMessage('Dung lượng yêu cầu thêm không được vượt quá 8,191 TB.');
+      return;
+    }
 
     if (!requestedAmount || requestedBytes <= 0) {
       setErrorMessage(`Vui lòng nhập dung lượng muốn xin thêm lớn hơn 0 ${requestedUnit}.`);
       return;
     }
 
-    const availability = checkAvailability(requestedBytes, maxAvailableBytes);
-    if (!availability.ok) {
-      setErrorMessage(availability.message!);
+    const reasonValidationError = validateReason(reason);
+    if (reasonValidationError) {
+      setReasonError(reasonValidationError);
       return;
     }
-
-    if (!reason.trim()) {
-      setErrorMessage('Vui lòng nêu rõ lý do cần tăng dung lượng lưu trữ.');
-      return;
-    }
+    setReasonError(null);
 
     try {
       setIsLoading(true);
       const newRequest = await quotaApi.createRequest({
-        requestedAdditionalBytes: Math.round(unitToBytes(requestedAmount, requestedUnit)),
+        requestedAdditionalBytes: requestedBytes,
         isTemporary: false,
         expiresAt: null,
         reason: reason.trim(),
@@ -130,7 +148,7 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           {/* Nhập dung lượng xin thêm */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -145,7 +163,6 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
                 value={requestedAmount || ''}
                 onChange={(e) => setRequestedAmount(Math.max(0, parseFloat(e.target.value) || 0))}
                 className="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent font-medium"
-                placeholder={`Nhập số ${requestedUnit} cần thêm...`}
               />
               <select
                 value={requestedUnit}
@@ -158,33 +175,40 @@ export const RequestQuotaModal: React.FC<RequestQuotaModalProps> = ({
                 <option value="TB">TB</option>
               </select>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
-              Tương đương {formatQuotaAuto(unitToBytes(requestedAmount || 0, requestedUnit))}
-            </div>
-
-{maxAvailableBytes != null && (
-              <div className="mt-2.5 p-3 bg-blue-50/70 border border-blue-100 rounded-xl flex items-start gap-2.5 text-xs text-blue-800">
-                <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                <span>
-                  Hạn mức còn trống của cấp trên: <strong>{formatQuotaAuto(maxAvailableBytes)}</strong>.
-                </span>
-              </div>
-            )}
           </div>
 
           {/* Lý do xin tăng */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label htmlFor="request-quota-reason" className="block text-xs font-semibold text-slate-700 mb-1.5">
               Lý do yêu cầu <span className="text-rose-500">*</span>
             </label>
             <textarea
+              id="request-quota-reason"
               required
               rows={3}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Mô tả mục đích sử dụng (ví dụ: Lưu trữ hồ sơ thiết kế dự án mới, lưu video sự kiện...)"
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+              onChange={(e) => {
+                const nextValue = e.target.value;
+                setReason(nextValue);
+                if (reasonError) {
+                  setReasonError(validateReason(nextValue));
+                }
+              }}
+              onBlur={() => setReasonError(validateReason(reason))}
+              aria-invalid={Boolean(reasonError)}
+              aria-describedby={reasonError ? 'request-quota-reason-error' : undefined}
+
+              className={`w-full px-3 py-2 text-xs border rounded-xl focus:outline-none focus:ring-2 focus:border-transparent resize-none ${reasonError
+                ? 'border-rose-400 bg-rose-50/30 focus:ring-rose-500'
+                : 'border-slate-200 focus:ring-blue-500'
+                }`}
             />
+            {reasonError && (
+              <p id="request-quota-reason-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-[11px] text-rose-600">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{reasonError}</span>
+              </p>
+            )}
           </div>
 
           <div className="p-2.5 bg-blue-50/60 rounded-xl flex items-start gap-2 text-[11px] text-blue-700">

@@ -29,7 +29,7 @@ export async function createTenantUser(tenantId: string, request: CreateTenantUs
 }
 
 /**
- * Command: Tạo tài khoản Department Administrator (DepartmentId là tuỳ chọn)
+ * Command: Tạo tài khoản Department Administrator (Self-Setup)
  * Khớp BE: POST /api/tenant/{tenantId}/department-admins
  */
 export async function createDepartmentAdminApi(

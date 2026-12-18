@@ -59,6 +59,7 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
   const [providers, setProviders] = useState<StorageProviderItem[]>([]);
   const [isLoadingProviders, setIsLoadingProviders] = useState(true);
 
+  // Load các provider
   useEffect(() => {
     let cancelled = false;
     setIsLoadingProviders(true);
@@ -73,6 +74,7 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
     (p) => !p.status || p.status.toLowerCase() === 'active' || p.status.toLowerCase() === 'connected'
   );
 
+  // Bật tắt provder
   const toggleProvider = (providerId: string) => {
     setAllocations((prev) => {
       if (prev.some((a) => a.providerId === providerId)) return prev.filter((a) => a.providerId !== providerId);
@@ -269,24 +271,22 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                   return (
                     <div
                       key={p.id}
-                      className={`rounded-xl border transition-all ${
-                        isSelected
-                          ? isInvalidQuota
-                            ? 'border-rose-300 bg-rose-50/30'
-                            : isOver
-                              ? 'border-amber-300 bg-amber-50/40'
-                              : 'border-blue-300 bg-blue-50/40'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
+                      className={`rounded-xl border transition-all ${isSelected
+                        ? isInvalidQuota
+                          ? 'border-rose-300 bg-rose-50/30'
+                          : isOver
+                            ? 'border-amber-300 bg-amber-50/40'
+                            : 'border-blue-300 bg-blue-50/40'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
                     >
                       {/* Provider row — click để bật/tắt */}
                       <div
                         className="flex items-center gap-2.5 p-3 cursor-pointer select-none"
                         onClick={() => toggleProvider(p.id)}
                       >
-                        <div className={`w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors ${
-                          isSelected ? 'text-blue-600' : 'text-slate-300'
-                        }`}>
+                        <div className={`w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors ${isSelected ? 'text-blue-600' : 'text-slate-300'
+                          }`}>
                           {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
                         </div>
 
@@ -311,9 +311,8 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                           {usagePercent !== null && (
                             <div className="mt-1.5 h-1 rounded-full bg-slate-200 overflow-hidden w-full max-w-[200px]">
                               <div
-                                className={`h-full rounded-full ${
-                                  usagePercent > 85 ? 'bg-rose-400' : usagePercent > 60 ? 'bg-amber-400' : 'bg-emerald-400'
-                                }`}
+                                className={`h-full rounded-full ${usagePercent > 85 ? 'bg-rose-400' : usagePercent > 60 ? 'bg-amber-400' : 'bg-emerald-400'
+                                  }`}
                                 style={{ width: `${usagePercent}%` }}
                               />
                             </div>
@@ -334,15 +333,16 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                       {/* Quota input — chỉ hiện khi đã chọn */}
                       {isSelected && allocation && (
                         <div
-                          className={`px-3 pb-3 pt-0 border-t ${
-                            isInvalidQuota ? 'border-rose-200' : isOver ? 'border-amber-200' : 'border-blue-100'
-                          }`}
+                          className={`px-3 pb-3 pt-0 border-t ${isInvalidQuota ? 'border-rose-200' : isOver ? 'border-amber-200' : 'border-blue-100'
+                            }`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="mt-2.5">
                             <QuotaUnitInput
                               value={allocation.quotaValue}
                               unit={allocation.quotaUnit}
+                              maxBytes={availableBytes}
+                              minBytes={1}
                               onChange={(val, u) => updateAllocation(p.id, val, u)}
                               onEmpty={(u) => updateAllocation(p.id, null, u)}
                               label="Hạn mức cấp cho Tenant"
@@ -351,18 +351,11 @@ export const CreateTenantView: React.FC<CreateTenantViewProps> = ({ onBack, onCr
                               error={isInvalidQuota ? 'Hạn mức cấp cho Tenant phải lớn hơn 0.' : null}
                             />
                           </div>
-                          {!isInvalidQuota && (
-                            isOver ? (
-                              <p className="text-[11px] text-amber-600 mt-1.5 flex items-center gap-1">
-                                <AlertTriangle className="w-3 h-3 shrink-0" />
-                                Vượt quá dung lượng có thể cấp ({formatDisplayQuota(availableBytes)})
-                              </p>
-                            ) : (
-                              <p className="text-[11px] text-emerald-600 mt-1.5 flex items-center gap-1">
-                                <Sparkles className="w-3 h-3 shrink-0" />
-                                Sẽ cấp {allocation.quotaValue} {allocation.quotaUnit} từ kho này
-                              </p>
-                            )
+                          {!isInvalidQuota && !isOver && (
+                            <p className="text-[11px] text-emerald-600 mt-1.5 flex items-center gap-1">
+                              <Sparkles className="w-3 h-3 shrink-0" />
+                              Sẽ cấp {allocation.quotaValue} {allocation.quotaUnit} từ kho này
+                            </p>
                           )}
                         </div>
                       )}

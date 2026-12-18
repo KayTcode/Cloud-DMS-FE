@@ -17,6 +17,7 @@ function base64UrlEncode(bytes: ArrayBuffer): string {
 /**
  * Builds a PKCE verifier/challenge pair (RFC 7636). Pass a verifier to reuse an existing one
  * (also used by tests to check against the RFC Appendix B known vector).
+ * Tạo cặp khóa PKCE & CSRF 
  */
 export async function createPkcePair(verifier?: string): Promise<{ verifier: string; challenge: string }> {
   const actualVerifier = verifier ?? randomCharsetString(64, PKCE_CHARSET);

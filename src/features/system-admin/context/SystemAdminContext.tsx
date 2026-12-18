@@ -12,8 +12,6 @@ import {
   SystemActivityItem,
   StorageProviderItem,
   AuditLogEntry,
-  PlanType,
-  TenantStatus,
   CreateSystemTenantPayload,
 } from '../types';
 import {
@@ -25,8 +23,6 @@ import {
 } from '../api/systemAdminQueries';
 import {
   createSystemTenantApi,
-  toggleTenantStatusApi,
-  changeTenantPlanApi,
 } from '../api/systemAdminCommands';
 import { useAppContext } from '@/context/AppContext';
 
@@ -90,8 +86,6 @@ interface SystemAdminContextType {
   isMutating: boolean;
   /** Tạo tenant mới — cập nhật pagedTenants tức thì (trang 1, không search) */
   createTenant: (payload: CreateSystemTenantPayload) => Promise<SystemTenant>;
-  toggleTenantStatus: (tenantId: string, currentStatus: TenantStatus) => Promise<void>;
-  changeTenantPlan: (tenantId: string, plan: PlanType) => Promise<void>;
   /**
    * Làm mới đồng thời Dashboard và Tenants sau khi cập nhật quota —
    * thay cho đoạn Promise.allSettled lồng nhau cũ trong portal.
@@ -122,27 +116,25 @@ export const SystemAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
   // Lưu tenant vừa tạo — merge vào trang 1 nếu server chưa kịp trả về (backend lock ~1-2s)
   const pendingCreatedTenantRef = useRef<SystemTenant | null>(null);
 
-  // ── Tab Dashboard ─────────────────────────────────────────────────────────
+  //  Tab Dashboard
   const [dashboardTenants, setDashboardTenants] = useState<SystemTenant[]>([]);
   const [activities, setActivities] = useState<SystemActivityItem[]>([]);
   const [totalUsersCount, setTotalUsersCount] = useState(0);
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
 
-  // ── Tab Storage Providers ─────────────────────────────────────────────────
+  //  Tab Storage Providers 
   const [providers, setProviders] = useState<StorageProviderItem[]>([]);
   const [isProvidersLoading, setIsProvidersLoading] = useState(false);
 
-  // ── Tab Audit Logs ────────────────────────────────────────────────────────
+  // Tab Audit Logs 
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [isAuditLogsLoading, setIsAuditLogsLoading] = useState(false);
   const [auditLogsError, setAuditLogsError] = useState<string | null>(null);
 
-  // ── Mutation flag ─────────────────────────────────────────────────────────
+  //  Mutation flag 
   const [isMutating, setIsMutating] = useState(false);
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // QUERIES
-  // ═══════════════════════════════════════════════════════════════════════════
+
 
   // [Query] Lấy danh sách Tenants phân trang theo query hiện tại trong ref
   const reloadTenants = useCallback(async (throwOnError = false) => {
@@ -249,9 +241,7 @@ export const SystemAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
   }, []);
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // COMMANDS
-  // ═══════════════════════════════════════════════════════════════════════════
+
 
   // [Command] Tạo Tenant mới — hiển thị tức thì ở trang 1
   const createTenant = useCallback(async (payload: CreateSystemTenantPayload): Promise<SystemTenant> => {
@@ -285,26 +275,6 @@ export const SystemAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
       setIsMutating(false);
     }
   }, [addToast]);
-
-  // [Command] Bật/tắt trạng thái Tenant
-  const toggleTenantStatus = useCallback(async (tenantId: string, currentStatus: TenantStatus) => {
-    setIsMutating(true);
-    try {
-      await toggleTenantStatusApi(tenantId, currentStatus);
-    } finally {
-      setIsMutating(false);
-    }
-  }, []);
-
-  // [Command] Đổi gói dịch vụ Tenant
-  const changeTenantPlan = useCallback(async (tenantId: string, plan: PlanType) => {
-    setIsMutating(true);
-    try {
-      await changeTenantPlanApi(tenantId, plan);
-    } finally {
-      setIsMutating(false);
-    }
-  }, []);
 
   /**
    * Làm mới đồng thời Dashboard và Tenants sau khi cập nhật quota —
@@ -364,8 +334,6 @@ export const SystemAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
 
         isMutating,
         createTenant,
-        toggleTenantStatus,
-        changeTenantPlan,
         refreshAfterQuotaUpdate,
       }}
     >

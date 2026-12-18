@@ -98,13 +98,7 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
         </div>
       </div>
 
-      {/* 1B. BANNER CHỜ DUYỆT QUOTA */}
-      <PendingQuotaBanner
-        count={effectivePendingCount}
-        title={`Doanh nghiệp có ${effectivePendingCount} yêu cầu xin thêm quota đang chờ phê duyệt`}
-        description="Xử lý yêu cầu từ các Trưởng phòng ban hoặc gửi đề xuất nâng hạn mức lên System Admin."
-        onAction={() => onNavigateTab('quota')}
-      />
+
 
       {/* 2. LƯỚI CÁC THẺ PHÂN HỆ CHỨC NĂNG */}
       <div>
@@ -130,11 +124,10 @@ export const TenantHubView: React.FC<TenantHubViewProps> = ({
                       <Icon className="w-5 h-5 stroke-[2]" />
                     </div>
                     <span
-                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition-colors ${
-                        card.isPendingHighlight
-                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                          : 'bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700'
-                      }`}
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition-colors ${card.isPendingHighlight
+                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                        : 'bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700'
+                        }`}
                     >
                       {card.badge}
                     </span>

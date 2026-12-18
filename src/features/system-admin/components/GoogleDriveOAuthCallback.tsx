@@ -27,6 +27,7 @@ export const GoogleDriveOAuthCallback: React.FC = () => {
       postedRef.current = true;
       setStatus('success');
       setMessage('Xác thực thành công! Cửa sổ này sẽ tự động đóng...');
+      // Sau khi xác thực bắn 1 message về cửa sổ chính 
       if (window.opener) {
         window.opener.postMessage({ type: 'GOOGLE_DRIVE_AUTH_CODE', code }, '*');
         setTimeout(() => {
