@@ -16,7 +16,6 @@ import {
 import { Department, TenantUser, ReplacePendingDepartmentLeadResultDto } from '@/features/tenants/types';
 import { replacePendingDepartmentLeadApi } from '@/features/tenants/api/tenantCommands';
 import apiClient from '@/api/axiosClient';
-import { formatBytes } from '@/features/department-admin/utils/quotaUtils';
 
 interface ReplacePendingDepartmentLeadModalProps {
   isOpen: boolean;
@@ -227,9 +226,9 @@ export const ReplacePendingDepartmentLeadModal: React.FC<ReplacePendingDepartmen
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-xs pt-2 border-t border-slate-200">
-                  <span className="text-slate-500">Tệp tin bàn giao:</span>
+                  <span className="text-slate-500">Bàn giao dữ liệu:</span>
                   <span className="font-bold text-emerald-600">
-                    {result.transferredFoldersCount} thư mục, {result.transferredFilesCount} tệp ({formatBytes(result.transferredQuotaBytes)})
+                    Thành công
                   </span>
                 </div>
               </div>
