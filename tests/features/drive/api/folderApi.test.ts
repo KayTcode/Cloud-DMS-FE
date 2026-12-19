@@ -70,11 +70,11 @@ describe('folderApi.renameFolder', () => {
 
     await folderApi.renameFolder('f1', { name: 'Ten moi' });
 
-    expect(mockPatch).toHaveBeenCalledWith('/folders/f1/name', { name: 'Ten moi' });
+    expect(mockPatch).toHaveBeenCalledWith('/folders/f1/name', { name: 'Ten moi' }, expect.objectContaining({timeout: 180000, moveOutcomeSensitive: true}));
   });
 
   it('không dùng PUT (backend không có PUT /folders/{id}/rename)', async () => {
-    mockPatch.mockResolvedValue({ value: { driveKind: 0 } });
+    mockPatch.mockResolvedValue({ value: { id: 'f1', name: 'Ten moi', driveKind: 0 } });
 
     await folderApi.renameFolder('f1', { name: 'Ten moi' });
 

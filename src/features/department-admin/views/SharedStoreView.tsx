@@ -111,13 +111,20 @@ export const SharedStoreView: React.FC = () => {
     setCurrentFolderId(id);
   };
 
-  const handleRenameFolder = async (folderId: string, newName: string) => {
+  const handleRenameFolder = async (folderId: string, newName: string, requestKey?: string) => {
     try {
-      await folderApi.renameFolder(folderId, { name: newName });
-      await fetchFolders(currentFolderId);
+      await folderApi.renameFolder(folderId, { name: newName }, requestKey);
+      try {
+        const scope = moveScope;
+        const res = await folderApi.getDriveChildren('shared', { departmentId: deptId, folderId: currentFolderId });
+        if (moveScopeRef.current !== scope) throw new Error();
+        setApiFolders(res.folders); setBreadcrumb(res.breadcrumb ?? []); setIsReadOnly(res.isReadOnly ?? false);
+        setDriveItems(mapDriveChildrenToItems(res, { ownerFallback: 'Phòng ban' }).filter(i => i.type === 'file'));
+      } catch { throw new MoveOutcomeError('Tên đã được lưu nhưng chưa tải lại được danh sách. Vui lòng kiểm tra trạng thái.', true); }
       showNotification('Đã đổi tên thư mục thành công!', 'success');
     } catch (err: any) {
       showNotification(apiErrorMessage(err, 'Đổi tên thư mục thất bại.'), 'error');
+      throw err;
     }
   };
 
@@ -154,18 +161,25 @@ export const SharedStoreView: React.FC = () => {
     }
   };
 
-  const handleRenameFile = async (fileId: string, name: string) => {
+  const handleRenameFile = async (fileId: string, name: string, requestKey?: string) => {
     if (!name.trim()) {
       showNotification('Tên tệp không hợp lệ.', 'error');
       return;
     }
     try {
-      await driveApi.renameFile(fileId, name.trim());
-      await fetchFolders(currentFolderId);
+      await driveApi.renameFile(fileId, name.trim(), requestKey);
+      try {
+        const scope = moveScope;
+        const res = await folderApi.getDriveChildren('shared', { departmentId: deptId, folderId: currentFolderId });
+        if (moveScopeRef.current !== scope) throw new Error();
+        setApiFolders(res.folders); setBreadcrumb(res.breadcrumb ?? []); setIsReadOnly(res.isReadOnly ?? false);
+        setDriveItems(mapDriveChildrenToItems(res, { ownerFallback: 'Phòng ban' }).filter(i => i.type === 'file'));
+      } catch { throw new MoveOutcomeError('Tên đã được lưu nhưng chưa tải lại được danh sách. Vui lòng kiểm tra trạng thái.', true); }
       showNotification('Đã đổi tên tệp thành công!', 'success');
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Đổi tên tệp thất bại.';
       showNotification(msg, 'error');
+      throw err;
     }
   };
 

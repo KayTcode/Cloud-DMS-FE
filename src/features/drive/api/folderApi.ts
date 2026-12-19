@@ -1,3 +1,4 @@
+import { renameFailure } from './renameOutcome';
 import apiClient from '@/api/axiosClient';
 import { API_ENDPOINTS } from '@/api/endpoints';
 import { MoveOutcomeError } from '@/api/moveOutcome';
@@ -65,9 +66,16 @@ export const folderApi = {
     })
       .then(normalizeFolderResponse),
 
-  renameFolder: (folderId: string, payload: RenameFolderPayload) =>
-    apiClient.patch<FolderDto>(API_ENDPOINTS.FOLDERS.RENAME(folderId), payload)
-      .then(normalizeFolderResponse),
+  renameFolder: (folderId: string, payload: RenameFolderPayload, requestKey: string = crypto.randomUUID()) => {
+    const config = { timeout: 180000, headers: { 'Idempotency-Key': requestKey }, moveOutcomeSensitive: true };
+    return apiClient.patch<FolderDto>(API_ENDPOINTS.FOLDERS.RENAME(folderId), payload, config).then(response => {
+      try {
+        const result = normalizeFolderResponse(response);
+        if (result.id !== folderId || result.name !== payload.name.trim()) throw new Error();
+        return result;
+      } catch { throw new MoveOutcomeError('Chưa xác nhận được kết quả đổi tên. Hãy kiểm tra trạng thái.', true); }
+    }).catch(renameFailure);
+  },
 
   moveFolder: (folderId: string, payload: MoveFolderPayload, requestKey: string = crypto.randomUUID()) => {
     const config = {

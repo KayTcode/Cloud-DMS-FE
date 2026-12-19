@@ -1,3 +1,5 @@
+import { renameFailure } from './renameOutcome';
+import { MoveOutcomeError } from '@/api/moveOutcome';
 import apiClient from '@/api/axiosClient';
 import { archiveEntryKey, resourceReference, fileResourcePath } from '../types/resourceReference';
 import { API_ENDPOINTS } from '@/api/endpoints';
@@ -714,10 +716,13 @@ export const driveApi = {
   },
 
   // Rename a file (PATCH /api/files/{fileId})
-  renameFile: async (fileId: string, name: string): Promise<any> => {
+  renameFile: async (fileId: string, name: string, requestKey: string = crypto.randomUUID()): Promise<any> => {
     if (resourceReference(fileId).kind === 'archiveEntry') throw new Error('Đổi tên tệp nén yêu cầu phiên bản hiện tại.');
-    const res: any = await apiClient.patch(`/files/${fileId}`, { name });
-    return res?.value ?? res?.data ?? res;
+    const config = { timeout: 180000, headers: { 'Idempotency-Key': requestKey }, moveOutcomeSensitive: true };
+    const res: any = await apiClient.patch(`/files/${fileId}`, { name }, config).catch(renameFailure);
+    const result = res?.value ?? res?.data ?? res;
+    if (result?.id !== fileId || result?.name !== name.trim()) throw new MoveOutcomeError('Chưa xác nhận được kết quả đổi tên. Hãy kiểm tra trạng thái.', true);
+    return result;
   },
 
   // Backward compatibility alias for share
