@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Clock,
   RefreshCw,
@@ -8,14 +8,12 @@ import {
   XCircle,
   Ban,
   Pencil,
-  X,
-  AlertCircle,
-  Sparkles,
 } from 'lucide-react';
 import { quotaApi } from '../api/quotaApi';
 import { QuotaRequestDto, QuotaRequestStatus } from '../types/quota.types';
 import { QuotaStatusBadge } from './QuotaStatusBadge';
-import { QuotaUnit, unitToBytes, formatQuotaAuto, UNIT_BYTES } from '@/utils/quotaUnitUtils';
+import { EditQuotaRequestModal } from './EditQuotaRequestModal';
+import { formatQuotaAuto } from '@/utils/quotaUnitUtils';
 
 interface MyQuotaRequestsPanelProps {
   onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
@@ -33,186 +31,6 @@ const STATUS_FILTERS: { label: string; value: QuotaRequestStatus | '' }[] = [
 ];
 
 const PAGE_SIZE = 8;
-
-/** Inline edit modal — chỉnh sửa yêu cầu Pending đang chọn */
-const EditRequestModal: React.FC<{
-  request: QuotaRequestDto;
-  onClose: () => void;
-  onSuccess: (updated: QuotaRequestDto) => void;
-  onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
-}> = ({ request, onClose, onSuccess, onShowToast }) => {
-  const initUnit: QuotaUnit = request.requestedAdditionalBytes < UNIT_BYTES.GB ? 'MB' : 'GB';
-  const initAmount =
-    initUnit === 'MB'
-      ? Math.max(1, Math.ceil(request.requestedAdditionalBytes / UNIT_BYTES.MB))
-      : Math.ceil(request.requestedAdditionalBytes / UNIT_BYTES.GB);
-
-  const [amount, setAmount] = useState<number>(initAmount);
-  const [unit, setUnit] = useState<QuotaUnit>(initUnit);
-  const [reason, setReason] = useState(request.reason);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const quickChoices: { amount: number; unit: QuotaUnit }[] =
-    request.requestedAdditionalBytes < UNIT_BYTES.GB
-      ? [100, 250, 500, 750].map((a) => ({ amount: a, unit: 'MB' as QuotaUnit }))
-      : [2, 5, 10, 20, 50].map((a) => ({ amount: a, unit: 'GB' as QuotaUnit }));
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const bytes = Math.round(unitToBytes(amount, unit));
-    if (bytes <= 0) {
-      setError('Dung lượng yêu cầu phải lớn hơn 0.');
-      return;
-    }
-    if (!reason.trim()) {
-      setError('Vui lòng nêu rõ lý do.');
-      return;
-    }
-    try {
-      setIsSaving(true);
-      const updated = await quotaApi.updateRequest(request.id, {
-        requestedAdditionalBytes: bytes,
-        reason: reason.trim(),
-      });
-      onSuccess(updated);
-      onShowToast?.('Đã cập nhật yêu cầu thành công.', 'success');
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.error ||
-        err?.response?.data?.message ||
-        err?.message ||
-        'Không thể cập nhật yêu cầu.';
-      setError(msg);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6 animate-in fade-in zoom-in-95 duration-200"
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Pencil className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Chỉnh sửa yêu cầu</h3>
-              <p className="text-[11px] text-slate-500">Đổi dung lượng hoặc lý do xin thêm</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={isSaving}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {error && (
-          <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2 text-xs text-rose-700">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Dung lượng mới muốn xin thêm
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                min={1}
-                step="any"
-                required
-                value={amount || ''}
-                onChange={(e) => setAmount(Math.max(0, parseFloat(e.target.value) || 0))}
-                className="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-              />
-              <select
-                value={unit}
-                onChange={(e) => setUnit(e.target.value as QuotaUnit)}
-                className="px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-700 bg-white cursor-pointer"
-              >
-                <option value="MB">MB</option>
-                <option value="GB">GB</option>
-              </select>
-            </div>
-            <div className="mt-1 text-[11px] text-slate-500">
-              Tương đương {formatQuotaAuto(unitToBytes(amount || 0, unit))}
-            </div>
-            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-              <span className="text-[11px] text-slate-500 flex items-center gap-1 font-medium">
-                <Sparkles className="w-3 h-3 text-amber-500" /> Chọn nhanh:
-              </span>
-              {quickChoices.map(({ amount: a, unit: u }) => (
-                <button
-                  type="button"
-                  key={`${a}${u}`}
-                  onClick={() => { setAmount(a); setUnit(u); }}
-                  className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
-                    amount === a && unit === u
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50'
-                  }`}
-                >
-                  +{a} {u}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Lý do <span className="text-rose-500">*</span>
-            </label>
-            <textarea
-              required
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              Hủy bỏ
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-full shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
-            >
-              {isSaving ? (
-                <>
-                  <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Đang lưu...</span>
-                </>
-              ) : (
-                'Lưu thay đổi'
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
 
 export const MyQuotaRequestsPanel: React.FC<MyQuotaRequestsPanelProps> = ({
   onShowToast,
@@ -479,7 +297,7 @@ export const MyQuotaRequestsPanel: React.FC<MyQuotaRequestsPanelProps> = ({
 
       {/* Edit modal */}
       {editingRequest && (
-        <EditRequestModal
+        <EditQuotaRequestModal
           request={editingRequest}
           onClose={() => setEditingRequest(null)}
           onSuccess={handleEditSuccess}

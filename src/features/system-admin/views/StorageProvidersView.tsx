@@ -34,6 +34,7 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
   onAddToast,
   onProvidersChange,
 }) => {
+  // Danh sách các provider
   const [providers, setProviders] = useState<StorageProviderItem[]>(initialProviders);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -52,7 +53,7 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
   useEffect(() => {
     getOneDriveOAuthConfigApi()
       .then((cfg) => setSecretExpiresOn(cfg?.secretExpiresOn ?? null))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Làm mới dữ liệu: nhờ Cha tải lại providers (1 nơi duy nhất) và Con tự tải pendingDeletes
@@ -71,9 +72,10 @@ export const StorageProvidersView: React.FC<StorageProvidersViewProps> = ({
   useEffect(() => {
     getPendingCloudDeletesApi()
       .then(setPendingDeletes)
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
+  // Xóa kho lưu trữ
   const handleDeleteProvider = async (id: string, name: string) => {
     if (!window.confirm(`Bạn có chắc chắn muốn ngắt kết nối kho lưu trữ "${name}"? Các Tenant đang dùng sẽ được gỡ liên kết.`)) {
       return;

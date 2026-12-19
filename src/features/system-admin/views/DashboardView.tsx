@@ -5,7 +5,6 @@ import { MetricCard } from '../components/MetricCard';
 import { StoragePoolDistributionCard } from '../components/StoragePoolDistributionCard';
 import { TenantCapacityAlertsCard } from '../components/TenantCapacityAlertsCard';
 import { RecentTenantsCard } from '../components/RecentTenantsCard';
-import { RecentActivitiesCard } from '../components/RecentActivitiesCard';
 import { NavItem } from '@/features/tenants/types';
 import { QuotaMetricsCard } from '@/features/quota';
 
@@ -29,9 +28,7 @@ const formatBytes = (bytes?: number): string => {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   tenants = [],
-  activities = [],
   providers = [],
-  auditLogs = [],
   totalUsersCount = 0,
   onNavigateNav,
   onSelectTenant,
@@ -53,18 +50,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const allocatedPercent = totalStorageCapacityBytes > 0
     ? Math.min(100, Math.round((totalAllocatedBytes / totalStorageCapacityBytes) * 100))
     : 0;
-
-  // 3. Hoạt động kiểm toán thật trích xuất từ Audit Logs API (không dùng mock fallback)
-  const displayActivities: SystemActivityItem[] =
-    auditLogs && auditLogs.length > 0
-      ? auditLogs.slice(0, 5).map((log) => ({
-          id: log.id,
-          title: `${log.action} - ${log.details}`,
-          timeAgo: log.timestamp,
-          actor: log.actor,
-          type: log.status === 'SUCCESS' ? 'upgrade' : 'security',
-        }))
-      : (activities && activities.length > 0 ? activities : []);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
@@ -135,22 +120,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Hàng dưới: Bảng Doanh nghiệp chuẩn hóa & Nhật ký kiểm toán */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8">
-          <RecentTenantsCard
-            tenants={tenants}
-            onViewAllTenants={() => onNavigateNav('tenants')}
-            onSelectTenant={onSelectTenant}
-          />
-        </div>
-        <div className="lg:col-span-4">
-          <RecentActivitiesCard
-            activities={displayActivities}
-            onViewAllLogs={() => onNavigateNav('audit-logs')}
-          />
-        </div>
-      </div>
+      {/* Hàng dưới: Bảng Doanh nghiệp chuẩn hóa */}
+      <RecentTenantsCard
+        tenants={tenants}
+        onViewAllTenants={() => onNavigateNav('tenants')}
+        onSelectTenant={onSelectTenant}
+      />
     </div>
   );
 };

@@ -4,10 +4,8 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
   FolderX,
   RefreshCw,
-  TrendingUp,
 } from 'lucide-react';
 import { quotaApi } from '../api/quotaApi';
 import { QuotaFeatureMetricsDto } from '../types/quota.types';
@@ -62,8 +60,8 @@ export const QuotaMetricsCard: React.FC = () => {
         </div>
       ) : metrics ? (
         <div className="mt-4 space-y-4">
-          {/* 4 Cards con */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {/* 3 Cards con */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3.5 bg-amber-50/70 border border-amber-200/60 rounded-2xl">
               <span className="text-[11px] font-semibold text-amber-700 flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-amber-600" /> Chờ duyệt
@@ -88,15 +86,6 @@ export const QuotaMetricsCard: React.FC = () => {
               </span>
               <span className="text-2xl font-extrabold text-rose-900 block mt-1.5">
                 {metrics.rejectedCount}
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-blue-50/70 border border-blue-200/60 rounded-2xl">
-              <span className="text-[11px] font-semibold text-blue-700 flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5 text-blue-600" /> Thời gian duyệt
-              </span>
-              <span className="text-2xl font-extrabold text-blue-900 block mt-1.5">
-                {(metrics.averageProcessingTimeHours ?? 0) > 0 ? `${Math.round((metrics.averageProcessingTimeHours ?? 0) * 10) / 10}h` : '—'}
               </span>
             </div>
           </div>

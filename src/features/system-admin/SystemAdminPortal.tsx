@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAppContext } from '@/context/AppContext';
 import { CreateSystemTenantPayload } from './types';
 import {
@@ -72,8 +72,17 @@ const SystemAdminPortalContent: React.FC = () => {
 
   // 3. UI-LOCAL STATE — chỉ dùng trong portal, không cần đưa vào context
   const [selectedQuickTenant, setSelectedQuickTenant] = useState<import('./types').SystemTenant | null>(null);
+  const [tenantSearchInput, setTenantSearchInput] = useState(searchQuery || tenantSearchTerm);
+  const lastAppSearchRef = useRef(searchQuery);
 
-  // ─── Side-effect controller (tải lười theo tab) ──────────────────────────
+  // Đồng bộ nếu global searchQuery từ AppContext thay đổi 
+  useEffect(() => {
+    if (lastAppSearchRef.current === searchQuery) return;
+    lastAppSearchRef.current = searchQuery;
+    setTenantSearchInput(searchQuery);
+  }, [searchQuery]);
+
+
   // Trigger 1: Vào tab 'dashboard' → nạp số liệu tổng quan
   useEffect(() => {
     if (activeNav === 'dashboard') {
@@ -88,14 +97,16 @@ const SystemAdminPortalContent: React.FC = () => {
     }
   }, [activeNav, reloadTenants]);
 
-  // Trigger 3: Debounce 300ms khi searchQuery thay đổi lúc đang ở tab 'tenants'
+  // Trigger 3: Debounce 300ms khi từ khóa tìm kiếm thay đổi lúc đang ở tab 'tenants'
   useEffect(() => {
     if (activeNav !== 'tenants') return;
     const timer = setTimeout(() => {
-      setTenantSearch(searchQuery);
+      if (tenantSearchInput !== tenantSearchTerm) {
+        setTenantSearch(tenantSearchInput);
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [activeNav, searchQuery, setTenantSearch]);
+  }, [activeNav, tenantSearchInput, tenantSearchTerm, setTenantSearch]);
 
   // Trigger 4: Vào tab 'storage-providers' → fetch danh sách provider
   useEffect(() => {
@@ -165,7 +176,8 @@ const SystemAdminPortalContent: React.FC = () => {
           totalCount={tenantsPagination.totalCount}
           currentPage={tenantsPagination.pageNumber}
           totalPages={tenantsPagination.totalPages}
-          searchQuery={tenantSearchTerm}
+          searchQuery={tenantSearchInput}
+          onSearchChange={setTenantSearchInput}
           onPageChange={(page) => setTenantPage(page)}
           onOpenCreateModal={() => setActiveNav('create-tenant')}
           onSelectTenant={(t) => setSelectedQuickTenant(t)}

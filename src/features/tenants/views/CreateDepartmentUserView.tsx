@@ -17,7 +17,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
 
   interface ProviderAllocation {
     providerId: string;
-    quotaValue: number;
+    quotaValue: number | null;
     quotaUnit: QuotaUnit;
   }
 
@@ -33,21 +33,27 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
     setAllocations((prev) => {
       const exists = prev.find((a) => a.providerId === providerId);
       if (exists) return prev.filter((a) => a.providerId !== providerId);
-      return [...prev, { providerId, quotaValue: 0, quotaUnit: 'GB' }];
+      return [...prev, { providerId, quotaValue: null, quotaUnit: 'GB' }];
     });
   };
 
-  const updateAllocation = (providerId: string, quotaValue: number, quotaUnit: QuotaUnit) => {
+  const updateAllocation = (providerId: string, quotaValue: number | null, quotaUnit: QuotaUnit) => {
+    const normalizedValue =
+      quotaValue === null ? null : Number.isFinite(quotaValue) && quotaValue >= 0 ? quotaValue : 0;
     setAllocations((prev) =>
-      prev.map((a) => a.providerId === providerId ? { ...a, quotaValue, quotaUnit } : a)
+      prev.map((a) => a.providerId === providerId ? { ...a, quotaValue: normalizedValue, quotaUnit } : a)
     );
   };
+
+  const invalidQuotaProviders = allocations.filter(
+    (a) => a.quotaValue === null || !Number.isFinite(a.quotaValue) || a.quotaValue <= 0 || unitToBytes(a.quotaValue, a.quotaUnit) <= 0
+  );
 
   const overQuotaProviders = allocations.filter((a) => {
     const alloc = tenant.allocations?.find((ta) => ta.storageProviderId === a.providerId);
     if (!alloc) return false;
     const freeBytes = Math.max(0, alloc.grantedBytes - alloc.allocatedToChildrenBytes);
-    return unitToBytes(a.quotaValue, a.quotaUnit) > freeBytes;
+    return unitToBytes(a.quotaValue ?? 0, a.quotaUnit) > freeBytes;
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,6 +63,15 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
     if (!firstName.trim()) { setErrorMessage('Vui lòng nhập họ.'); return; }
     if (!lastName.trim()) { setErrorMessage('Vui lòng nhập tên đệm và tên.'); return; }
     if (!email.trim()) { setErrorMessage('Vui lòng nhập địa chỉ email.'); return; }
+
+    if (invalidQuotaProviders.length > 0) {
+      const names = invalidQuotaProviders.map((a) => {
+        const alloc = tenant.allocations?.find((ta) => ta.storageProviderId === a.providerId);
+        return alloc?.storageProviderName || a.providerId;
+      });
+      setErrorMessage(`Dung lượng cấp phát phải lớn hơn 0 tại: ${names.join(', ')}.`);
+      return;
+    }
 
     if (overQuotaProviders.length > 0) {
       const names = overQuotaProviders.map((a) => {
@@ -77,9 +92,9 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
         lastName: lastName.trim(),
         phoneNumber: phoneNumber.trim() || undefined,
         storageProviderId: primary?.providerId || undefined,
-        storageQuotaBytes: primary ? unitToBytes(primary.quotaValue, primary.quotaUnit) || undefined : undefined,
+        storageQuotaBytes: primary && primary.quotaValue ? unitToBytes(primary.quotaValue, primary.quotaUnit) || undefined : undefined,
         additionalAllocations: additional.length > 0
-          ? additional.map((a) => ({ storageProviderId: a.providerId, quotaBytes: unitToBytes(a.quotaValue, a.quotaUnit) }))
+          ? additional.map((a) => ({ storageProviderId: a.providerId, quotaBytes: unitToBytes(a.quotaValue ?? 0, a.quotaUnit) }))
           : undefined,
       });
 
@@ -228,8 +243,11 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                     const grantedGB = Number((alloc.grantedBytes / (1024 ** 3)).toFixed(1));
                     const isSelected = allocations.some((a) => a.providerId === alloc.storageProviderId);
                     const selectedAlloc = allocations.find((a) => a.providerId === alloc.storageProviderId);
+                    const isInvalidQuota = isSelected && selectedAlloc
+                      ? (selectedAlloc.quotaValue === null || !Number.isFinite(selectedAlloc.quotaValue) || selectedAlloc.quotaValue <= 0 || unitToBytes(selectedAlloc.quotaValue, selectedAlloc.quotaUnit) <= 0)
+                      : false;
                     const isOver = isSelected && selectedAlloc
-                      ? unitToBytes(selectedAlloc.quotaValue, selectedAlloc.quotaUnit) > freeBytes
+                      ? unitToBytes(selectedAlloc.quotaValue ?? 0, selectedAlloc.quotaUnit) > freeBytes
                       : false;
 
                     return (
@@ -237,7 +255,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                         key={alloc.allocationId}
                         className={`rounded-xl border transition-all ${
                           isSelected
-                            ? isOver
+                            ? (isInvalidQuota || isOver)
                               ? 'bg-rose-50/60 border-rose-300 ring-1 ring-rose-300/40'
                               : 'bg-blue-50/60 border-blue-300 ring-1 ring-blue-300/40'
                             : 'bg-white border-slate-200 hover:border-slate-300'
@@ -292,14 +310,14 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                                 value={selectedAlloc.quotaValue}
                                 unit={selectedAlloc.quotaUnit}
                                 onChange={(val, u) => updateAllocation(alloc.storageProviderId, val, u)}
+                                onEmpty={(u) => updateAllocation(alloc.storageProviderId, null, u)}
                                 maxBytes={freeBytes}
+                                minBytes={1}
+                                required
+                                placeholder="50"
                                 label="Dung lượng cấp phát từ kho này"
+                                error={isInvalidQuota ? 'Dung lượng cấp phát phải lớn hơn 0.' : null}
                               />
-                              {isOver && (
-                                <p className="text-[11px] text-rose-600 mt-1.5 font-medium">
-                                  Vượt dung lượng khả dụng ({formatQuotaAuto(freeBytes)})
-                                </p>
-                              )}
                             </div>
                           </div>
                         )}
@@ -322,14 +340,14 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
                     return (
                       <div key={a.providerId} className="flex justify-between text-[11px] text-blue-700">
                         <span>{name}</span>
-                        <span className="font-mono font-bold">{a.quotaValue} {a.quotaUnit}</span>
+                        <span className="font-mono font-bold">{a.quotaValue ?? 0} {a.quotaUnit}</span>
                       </div>
                     );
                   })}
                   {/* Dòng tổng quota tất cả provider */}
                   <div className="flex justify-between text-[11px] text-blue-900 font-bold pt-1.5 mt-0.5 border-t border-blue-200">
                     <span>Tổng cộng</span>
-                    <span className="font-mono">{formatQuotaAuto(allocations.reduce((sum, a) => sum + unitToBytes(a.quotaValue, a.quotaUnit), 0), 1)}</span>
+                    <span className="font-mono">{formatQuotaAuto(allocations.reduce((sum, a) => sum + unitToBytes(a.quotaValue ?? 0, a.quotaUnit), 0), 1)}</span>
                   </div>
                 </div>
               )}
@@ -349,7 +367,7 @@ export const CreateDepartmentUserView: React.FC<CreateDepartmentUserViewProps> =
 
             <button
               type="submit"
-              disabled={isSubmitting || overQuotaProviders.length > 0}
+              disabled={isSubmitting || invalidQuotaProviders.length > 0 || overQuotaProviders.length > 0}
               className="px-5 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-2xs flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, ArrowUpRight } from 'lucide-react';
+import { Building2, ArrowUpRight, Clock } from 'lucide-react';
 import { SystemTenant } from '../types';
 
 interface RecentTenantsCardProps {
@@ -140,15 +140,22 @@ export const RecentTenantsCard: React.FC<RecentTenantsCardProps> = ({
                       </div>
                     </td>
                     <td className="py-3 pl-4 text-right">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
-                          t.status === 'Active'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                            : 'bg-rose-50 text-rose-600 border border-rose-200/60'
-                        }`}
-                      >
-                        {t.status === 'Active' ? 'Hoạt động' : 'Tạm khóa'}
-                      </span>
+                      {t.hasPendingInvitation ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70 whitespace-nowrap">
+                          <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                          Chờ kích hoạt
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
+                            t.status === 'Active'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                              : 'bg-rose-50 text-rose-600 border border-rose-200/60'
+                          }`}
+                        >
+                          {t.status === 'Active' ? 'Hoạt động' : 'Tạm khóa'}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );

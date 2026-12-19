@@ -62,9 +62,6 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
           <div>
             <div className="flex items-center gap-2.5">
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Quản lý Hạn mức Quota & Phê duyệt</h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
-                Tenant Admin
-              </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Phê duyệt các yêu cầu tăng dung lượng từ Trưởng phòng ban hoặc gửi yêu cầu xin thêm hạn ngạch cho Doanh nghiệp {tenant.name}
@@ -82,7 +79,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow-sm transition-all cursor-pointer"
           >
             <PlusCircle className="w-4 h-4 stroke-[2.5]" />
-            <span>Xin thêm hạn ngạch Doanh nghiệp</span>
+            <span>Xin thêm hạn mức Doanh nghiệp</span>
           </button>
         </div>
       </div>
@@ -203,13 +200,12 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 truncate">
                       <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          isGoogle
-                            ? 'bg-amber-50 text-amber-600 border border-amber-200/60'
-                            : isOneDrive
-                              ? 'bg-sky-50 text-sky-600 border border-sky-200/60'
-                              : 'bg-indigo-50 text-indigo-600 border border-indigo-200/60'
-                        }`}
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isGoogle
+                          ? 'bg-amber-50 text-amber-600 border border-amber-200/60'
+                          : isOneDrive
+                            ? 'bg-sky-50 text-sky-600 border border-sky-200/60'
+                            : 'bg-indigo-50 text-indigo-600 border border-indigo-200/60'
+                          }`}
                       >
                         {isGoogle ? (
                           <HardDrive className="w-4.5 h-4.5" />
@@ -243,10 +239,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
                       />
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono pt-0.5">
-                      <span>
-                        Đã cấp PB: <strong className="text-slate-700">{pAlloc}%</strong>
-                      </span>
-                      <span className="text-emerald-600 font-semibold">Khả dụng: {formatBytesDetail(freeBytes)}</span>
+
                     </div>
                   </div>
 
@@ -273,26 +266,23 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
         <div className="flex items-center gap-2 border-b border-slate-200">
           <button
             onClick={() => setActiveSubTab('pending')}
-            className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${
-              activeSubTab === 'pending' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-800'
-            }`}
+            className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${activeSubTab === 'pending' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-800'
+              }`}
           >
             <span>Yêu cầu chờ phê duyệt</span>
           </button>
           <button
             onClick={() => setActiveSubTab('history')}
-            className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${
-              activeSubTab === 'history' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-800'
-            }`}
+            className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${activeSubTab === 'history' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-800'
+              }`}
           >
             <span>Lịch sử cấp phát Quota</span>
           </button>
 
           <button
             onClick={() => setActiveSubTab('my_requests')}
-            className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${
-              activeSubTab === 'my_requests' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-800'
-            }`}
+            className={`pb-3 px-3 text-xs font-bold transition-all relative cursor-pointer ${activeSubTab === 'my_requests' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-800'
+              }`}
           >
             <span>Yêu cầu tôi đã gửi</span>
           </button>

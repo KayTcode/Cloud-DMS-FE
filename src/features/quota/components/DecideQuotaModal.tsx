@@ -42,12 +42,14 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
       : request.requestedAdditionalBytes;
   const remaining = request?.sourceRemainingBytes ?? null;
   const isShort = remaining !== null && bytesToApprove > remaining;
+
+  // Biến để xem có cần show các provider
   const showProviderSelector =
     !!request &&
     (request.requesterRole === 'TenantAdmin' ||
       request.requesterRole === 'DepartmentAdmin');
 
-  // TenantAdmin duyệt DeptAdmin → dùng allocations của tenant (có remaining) thay vì system providers
+  // TenantAdmin duyệt DeptAdmin → dùng allocations của tenant 
   const useTenantPools =
     !!request &&
     request.requesterRole === 'DepartmentAdmin' &&
@@ -256,11 +258,10 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
           <button
             type="button"
             onClick={() => setMode('approve')}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              mode === 'approve'
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'approve'
                 ? 'bg-white text-emerald-700 shadow-2xs font-bold'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
             <span>Phê duyệt</span>
@@ -268,11 +269,10 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
           <button
             type="button"
             onClick={() => setMode('reject')}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              mode === 'reject'
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'reject'
                 ? 'bg-white text-rose-700 shadow-2xs font-bold'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <XCircle className="w-3.5 h-3.5 text-rose-600" />
             <span>Từ chối</span>
@@ -334,12 +334,6 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                   <div className="space-y-1.5">
                     {providers.map((p) => {
                       const isSelected = p.id === storageProviderId;
-                      const providerLabel = p.type?.toLowerCase().includes('s3')
-                        ? 'Lưu trữ Đám mây (S3)'
-                        : p.type?.toLowerCase().includes('minio')
-                          ? 'Lưu trữ Cục bộ (MinIO)'
-                          : p.type || 'Lưu trữ Đám mây';
-
                       const availBytes = p.availableToGrantBytes ?? p.unallocatedCapacityBytes;
                       const totalBytes = p.totalCapacityBytes;
                       const availGB = availBytes != null ? bytesToGB(availBytes) : null;
@@ -353,11 +347,10 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                         <div
                           key={p.id}
                           onClick={() => { setStorageProviderId(p.id); setErrorMessage(null); }}
-                          className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${
-                            isSelected
+                          className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${isSelected
                               ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
                               : 'border-slate-200 hover:border-slate-300'
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
@@ -366,7 +359,6 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                               </div>
                               <div>
                                 <div className="text-xs font-bold text-slate-800">{p.name}</div>
-                                <div className="text-[11px] text-slate-500 font-medium">{providerLabel}</div>
                               </div>
                             </div>
                             <div className="text-right text-xs">
@@ -423,20 +415,15 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                       ? Math.round((alloc.allocatedToChildrenBytes / alloc.grantedBytes) * 100)
                       : 0;
                     const isInsufficient = remainingBytes < bytesToApprove;
-                    const providerLabel =
-                      alloc.storageProviderType === 1 ? 'Google Drive'
-                      : alloc.storageProviderType === 2 ? 'OneDrive'
-                      : 'Lưu trữ cục bộ';
 
                     return (
                       <div
                         key={alloc.storageProviderId}
                         onClick={() => { setStorageProviderId(alloc.storageProviderId); setErrorMessage(null); }}
-                        className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${
-                          isSelected
+                        className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${isSelected
                             ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
                             : 'border-slate-200 hover:border-slate-300'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
@@ -445,7 +432,6 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                             </div>
                             <div>
                               <div className="text-xs font-bold text-slate-800">{alloc.storageProviderName}</div>
-                              <div className="text-[11px] text-slate-500 font-medium">{providerLabel}</div>
                             </div>
                           </div>
                           <div className="text-right text-xs">

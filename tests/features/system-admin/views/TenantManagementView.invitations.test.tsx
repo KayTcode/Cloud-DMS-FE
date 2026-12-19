@@ -8,7 +8,7 @@ import {
   cancelVacantTenantAdminInvitationApi,
 } from '@/features/system-admin/api/systemAdminCommands';
 import { getSystemTenantsApi } from '@/features/system-admin/api/systemAdminQueries';
-import type { AdminUserDto } from '@/features/system-admin/types';
+import type { SystemTenant } from '@/features/system-admin/types';
 import type { PendingInvitationDto } from '@/features/invitations';
 
 const addToast = vi.fn();
@@ -41,18 +41,20 @@ vi.mock('@/features/invitations/api/invitationsApi', () => ({
   invitationsApi: { getPending: vi.fn(), resend: vi.fn(), cancel: vi.fn() },
 }));
 
-const pendingTenantAdmin: AdminUserDto = {
-  id: 'legacy-1',
-  email: 'admin@congty-a.vn',
-  firstName: 'A',
-  lastName: 'Admin',
-  fullName: 'Admin A',
-  isActive: false,
-  roles: ['TenantAdmin'],
-  permissions: [],
-  tenantId: 't1',
-  tenantName: 'Công ty A',
-  createdAt: '2026-11-01',
+const pendingTenant: SystemTenant = {
+  id: 't1',
+  name: 'Công ty A',
+  tenantCode: 'CTA',
+  plan: 'Enterprise',
+  usersAssigned: 1,
+  storageUsed: '0 B',
+  storageAllocated: '10 GB',
+  storageDisplay: '0 B / 10 GB',
+  createdDate: '2026-11-01',
+  status: 'Active',
+  adminEmail: 'admin@congty-a.vn',
+  adminFullName: 'Admin A',
+  hasPendingInvitation: true,
 };
 
 const invitation = (over: Partial<PendingInvitationDto> = {}): PendingInvitationDto => ({
@@ -83,17 +85,13 @@ const page = (items: PendingInvitationDto[]) => ({
 const renderView = (onRefreshUsers = vi.fn()) => {
   render(
     <TenantManagementView
-      users={[pendingTenantAdmin]}
+      tenants={[pendingTenant]}
       totalCount={1}
       currentPage={1}
       totalPages={1}
       searchQuery=""
       onPageChange={vi.fn()}
       onOpenCreateModal={vi.fn()}
-      onSelectUser={vi.fn()}
-      onOpenEditModal={vi.fn()}
-      onToggleStatus={vi.fn()}
-      onDeleteUser={vi.fn()}
       onRefreshUsers={onRefreshUsers}
     />,
   );
@@ -119,32 +117,47 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
     vi.restoreAllMocks();
   });
 
-  it('reloads the pending-invitations table after a legacy resend', async () => {
-    vi.mocked(resendVacantTenantAdminInvitationApi).mockResolvedValue({
-      targetUserEmail: 'admin@congty-a.vn',
+  it('displays "Chi tiết & Quota" instead of resend/cancel buttons on the main table for pending invitations, while PendingInvitationsTable handles resend', async () => {
+    vi.mocked(invitationsApi.resend).mockResolvedValue({
+      targetUserId: 'u1',
+      email: 'admin@congty-a.vn',
+      expiresAt: new Date(Date.now() + 48 * 3600_000).toISOString(),
+      message: 'Đã gửi lại.',
     } as never);
     const user = userEvent.setup();
     renderView();
-    expect(await screen.findByText('admin@congty-a.vn')).toBeInTheDocument();
+    await waitFor(() => {
+      const emailCells = screen.getAllByText('admin@congty-a.vn');
+      expect(emailCells.length).toBeGreaterThanOrEqual(2);
+    });
+    const mainTableRow = screen.getAllByText('admin@congty-a.vn')[0].closest('tr')!;
+    expect(within(mainTableRow).getByText('Chi tiết & Quota')).toBeInTheDocument();
+    expect(within(mainTableRow).queryByTitle('Gửi lại thư mời kích hoạt qua Email')).not.toBeInTheDocument();
+    expect(within(mainTableRow).queryByLabelText('Hủy lời mời (admin)')).not.toBeInTheDocument();
     expect(invitationsApi.getPending).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByTitle('Gửi lại thư mời kích hoạt qua Email'));
+    await user.click(screen.getByRole('button', { name: 'Gửi lại' }));
 
-    await waitFor(() => expect(invitationsApi.getPending).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(invitationsApi.resend).toHaveBeenCalledWith('u1'));
+    await waitFor(() => expect(invitationsApi.getPending.mock.calls.length).toBeGreaterThanOrEqual(2));
   });
 
-  it('cancels a new vacant TenantAdmin invitation via Smart Cleanup when clicking Hủy', async () => {
-    vi.mocked(cancelVacantTenantAdminInvitationApi).mockResolvedValue({} as never);
+  it('cancels a pending TenantAdmin invitation from PendingInvitationsTable and refreshes the main table', async () => {
+    vi.mocked(invitationsApi.cancel).mockResolvedValue({
+      targetUserId: 'u1',
+      email: 'admin@congty-a.vn',
+      cleanupAction: 'HARD_DELETED',
+      message: 'Đã hủy lời mời.',
+    });
     const user = userEvent.setup();
     const { onRefreshUsers } = renderView();
     expect(await screen.findByText('admin@congty-a.vn')).toBeInTheDocument();
-    expect(invitationsApi.getPending).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByLabelText('Hủy lời mời (admin)'));
+    await user.click(screen.getByRole('button', { name: 'Hủy lời mời' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
 
     await waitFor(() => {
-      expect(cancelVacantTenantAdminInvitationApi).toHaveBeenCalledWith('t1');
-      expect(invitationsApi.getPending).toHaveBeenCalledTimes(2);
+      expect(invitationsApi.cancel).toHaveBeenCalledWith('u1');
       expect(onRefreshUsers).toHaveBeenCalled();
     });
   });
@@ -182,19 +195,21 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
     expect(invitationsApi.cancel).not.toHaveBeenCalled();
   });
 
-  it('displays "Chờ kích hoạt" badge and action buttons for users with pending invitations even if isActive is true', async () => {
-    const activeUserWithPendingInvite: AdminUserDto = {
-      id: 'user-huy-1',
-      email: 'huynthe180817@fpt.edu.vn',
-      firstName: 'huy',
-      lastName: 'nguyen',
-      fullName: 'huy nguyen',
-      isActive: true, // Backend default isActive = true before activation
-      roles: ['TenantAdmin'],
-      permissions: [],
-      tenantId: 't-huy',
-      tenantName: 'HUY_T',
-      createdAt: '2026-11-24',
+  it('displays "Chờ kích hoạt" badge from API hasPendingInvitation and "Chi tiết & Quota" action even when isActive is true', async () => {
+    const activeTenantWithPendingInvite: SystemTenant = {
+      id: 't-huy',
+      name: 'HUY_T',
+      tenantCode: 'HUYT',
+      plan: 'Enterprise',
+      usersAssigned: 1,
+      storageUsed: '0 B',
+      storageAllocated: '10 GB',
+      storageDisplay: '0 B / 10 GB',
+      createdDate: '2026-11-24',
+      status: 'Active', // Backend default isActive = true before activation
+      adminEmail: 'huynthe180817@fpt.edu.vn',
+      adminFullName: 'huy nguyen',
+      hasPendingInvitation: true,
     };
 
     const pendingInviteForHuy = invitation({
@@ -210,29 +225,24 @@ describe('TenantManagementView: legacy and new invitation UIs stay in sync', () 
 
     render(
       <TenantManagementView
-        users={[activeUserWithPendingInvite]}
+        tenants={[activeTenantWithPendingInvite]}
         totalCount={1}
         currentPage={1}
         totalPages={1}
         searchQuery=""
         onPageChange={vi.fn()}
         onOpenCreateModal={vi.fn()}
-        onSelectUser={vi.fn()}
-        onOpenEditModal={vi.fn()}
-        onToggleStatus={vi.fn()}
-        onDeleteUser={vi.fn()}
       />
     );
 
-    // Khi pending invitations table tải xong, tài khoản ở bảng trên phải hiển thị "Chờ kích hoạt"
     await waitFor(() => {
       const emailCells = screen.getAllByText('huynthe180817@fpt.edu.vn');
-      expect(emailCells.length).toBeGreaterThanOrEqual(2); // xuất hiện ở cả bảng chính và bảng pending invitations
+      expect(emailCells.length).toBeGreaterThanOrEqual(2);
       const mainTableRow = emailCells[0].closest('tr')!;
       expect(within(mainTableRow).getByText('Chờ kích hoạt')).toBeInTheDocument();
       expect(within(mainTableRow).queryByText('Đang hoạt động')).not.toBeInTheDocument();
-      expect(within(mainTableRow).getByTitle('Gửi lại thư mời kích hoạt qua Email')).toBeInTheDocument();
-      expect(within(mainTableRow).getByLabelText('Hủy lời mời (admin)')).toBeInTheDocument();
+      expect(within(mainTableRow).getByText('Chi tiết & Quota')).toBeInTheDocument();
+      expect(within(mainTableRow).queryByTitle('Miễn nhiệm / Chuyển giao Quản trị viên (Bắt buộc người kế nhiệm)')).not.toBeInTheDocument();
     });
   });
 });
