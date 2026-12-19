@@ -179,10 +179,11 @@ export const PersonalDriveScreen: React.FC<PersonalDriveScreenProps> = ({
         item={movingFolder ? { id: movingFolder.id, name: movingFolder.name, type: 'folder' } : null}
         driveKind="Personal"
         driveOwnerId={ownerId}
+        actorId={currentUser.id}
         onClose={() => setMovingFolder(null)}
-        onMove={async (targetId) => {
+        onMove={async (targetId, requestKey) => {
           if (!movingFolder) return;
-          await drive.moveFolder(movingFolder.id, targetId);
+          await drive.moveFolder(movingFolder.id, targetId, requestKey);
           setMovingFolder(null);
         }}
       />

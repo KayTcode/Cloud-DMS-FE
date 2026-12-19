@@ -49,7 +49,7 @@ describe('folder drive type normalization', () => {
     mockGet.mockResolvedValue({ folders: [{ ...folder, driveKind }], breadcrumb: [] });
     mockPost.mockResolvedValue({ ...folder, driveKind });
     await expect(folderApi.getRoot('Personal', 'owner')).rejects.toThrow('Loại kho lưu trữ');
-    await expect(folderApi.moveFolder('f1', { targetParentFolderId: null })).rejects.toThrow('Loại kho lưu trữ');
+    await expect(folderApi.moveFolder('f1', { targetParentFolderId: null })).rejects.toMatchObject({ needsCheck: true });
   });
 });
 
@@ -99,27 +99,27 @@ describe('folderApi.moveFolder', () => {
   });
 
   it('gọi POST /folders/{id}/move với body { targetParentFolderId }', async () => {
-    mockPost.mockResolvedValue({ value: { id: 'f1', driveKind: 0 } });
+    mockPost.mockResolvedValue({ value: { id: 'f1', driveKind: 0, parentFolderId: 'parent-2' } });
 
     await folderApi.moveFolder('f1', { targetParentFolderId: 'parent-2' });
 
     expect(mockPost).toHaveBeenCalledWith('/folders/f1/move', {
       targetParentFolderId: 'parent-2',
-    }, { timeout: 180000 });
+    }, { timeout: 180000, headers: { 'Idempotency-Key': expect.any(String) }, moveOutcomeSensitive: true });
   });
 
   it('gửi targetParentFolderId = null khi chuyển về gốc ổ đĩa', async () => {
-    mockPost.mockResolvedValue({ value: { id: 'f1', driveKind: 0 } });
+    mockPost.mockResolvedValue({ value: { id: 'f1', driveKind: 0, parentFolderId: null } });
 
     await folderApi.moveFolder('f1', { targetParentFolderId: null });
 
     expect(mockPost).toHaveBeenCalledWith('/folders/f1/move', {
       targetParentFolderId: null,
-    }, { timeout: 180000 });
+    }, { timeout: 180000, headers: { 'Idempotency-Key': expect.any(String) }, moveOutcomeSensitive: true });
   });
 
   it('không dùng PUT (backend không có PUT /folders/{id}/move)', async () => {
-    mockPost.mockResolvedValue({ value: { driveKind: 0 } });
+    mockPost.mockResolvedValue({ value: { id: 'f1', driveKind: 0, parentFolderId: null } });
 
     await folderApi.moveFolder('f1', { targetParentFolderId: null });
 
@@ -152,3 +152,20 @@ describe('folderApi.trashFolder', () => {
   });
 
 });
+
+ describe('folder move journal', () => {
+ it('checks the exact key and rejects a mismatched resource', async () => {
+ mockGet.mockResolvedValue([{ resourceId: 'f1', isFolder: true, destinationId: null, state: 'Completed' }]);
+ await expect(folderApi.checkMove('f1', null, 'key')).resolves.toBe('Completed');
+ expect(mockGet).toHaveBeenLastCalledWith('/storage-moves', {params: {requestKey: 'key'}});
+ await expect(folderApi.checkMove('other', null, 'key')).rejects.toThrow();
+ });
+ it.each(['Preparing', 'Moving', 'RecoveryRequired'])('blocks retry while %s', async state => {
+ mockGet.mockResolvedValue([{ resourceId: 'f1', isFolder: true, destinationId: null, state }]);
+ await expect(folderApi.checkMove('f1', null, 'key')).rejects.toThrow('đang xử lý');
+ });
+ it('treats a malformed acknowledgement as uncertain', async () => {
+ mockPost.mockResolvedValue({ id: 'other', driveKind: 0, parentFolderId: null });
+ await expect(folderApi.moveFolder('f1', {targetParentFolderId: null}, 'same-key')).rejects.toMatchObject({needsCheck: true});
+ });
+ });

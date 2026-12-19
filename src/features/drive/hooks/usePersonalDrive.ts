@@ -8,6 +8,7 @@ import type { DriveItem } from '../types';
 import { folderApi } from '../api/folderApi';
 import { driveApi } from '../api/driveApi';
 import { fileMoveApi } from '../api/fileMoveApi';
+import { MoveOutcomeError } from '@/api/moveOutcome';
 import { mapDriveResponseToItems } from '../api/driveItemMapper';
 import { useDriveBatchUpload } from '@/features/file-upload';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
@@ -330,11 +331,12 @@ export function usePersonalDrive({
   }, [currentFolderId, searchQuery, fetchData, notify, departmentId]);
 
   /** Di chuyển thư mục sang thư mục cha khác. */
-  const moveFolder = useCallback(async (folderId: string, targetParentId: string | null) => {
-    await folderApi.moveFolder(folderId, { targetParentFolderId: targetParentId });
-    await fetchData(currentFolderId, searchQuery);
+  const moveFolder = useCallback(async (folderId: string, targetParentId: string | null, requestKey?: string) => {
+    await folderApi.moveFolder(folderId, { targetParentFolderId: targetParentId }, requestKey);
+    try { await refreshAfterMove(); }
+    catch { throw new MoveOutcomeError('Thư mục đã di chuyển nhưng chưa tải lại được danh sách. Hãy kiểm tra trạng thái.', true); }
     notify('success', 'Di chuyển thư mục thành công!');
-  }, [currentFolderId, searchQuery, fetchData, notify]);
+  }, [refreshAfterMove, notify]);
 
   /** Tiếp nhận bàn giao thư mục (F2). */
   const confirmHandover = useCallback(async (folderId: string) => {

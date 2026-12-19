@@ -1,4 +1,5 @@
 import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
+import { MoveOutcomeError } from '@/api/moveOutcome';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { FolderOpen, Trash2 } from 'lucide-react';
 import { useDepartment } from '../context/DepartmentContext';
@@ -124,16 +125,22 @@ export const SharedStoreView: React.FC = () => {
     setMovingFolder(folder);
   };
 
-  const handleConfirmMove = async (targetFolderId: string | null) => {
+  const handleConfirmMove = async (targetFolderId: string | null, requestKey: string) => {
     if (!movingFolder) return;
     try {
-      await folderApi.moveFolder(movingFolder.id, { targetParentFolderId: targetFolderId });
-      await fetchFolders(currentFolderId);
+      await folderApi.moveFolder(movingFolder.id, { targetParentFolderId: targetFolderId }, requestKey);
+      try {
+        const scope = moveScope;
+        const res = await folderApi.getDriveChildren('shared', { departmentId: deptId, folderId: currentFolderId });
+        if (moveScopeRef.current !== scope) throw new Error();
+        setApiFolders(res.folders); setBreadcrumb(res.breadcrumb ?? []); setIsReadOnly(res.isReadOnly ?? false);
+        setDriveItems(mapDriveChildrenToItems(res, { ownerFallback: 'Phòng ban' }).filter(i => i.type === 'file'));
+      } catch { throw new MoveOutcomeError('Thư mục đã di chuyển nhưng chưa tải lại được danh sách. Hãy kiểm tra trạng thái.', true); }
       showNotification(`Đã di chuyển thư mục "${movingFolder.name}" thành công!`, 'success');
+      setMovingFolder(null);
     } catch (err: any) {
       showNotification(apiErrorMessage(err, 'Di chuyển thư mục thất bại.'), 'error');
-    } finally {
-      setMovingFolder(null);
+      throw err;
     }
   };
 
@@ -483,6 +490,7 @@ export const SharedStoreView: React.FC = () => {
         item={movingFolder ? { id: movingFolder.id, name: movingFolder.name, type: 'folder' } : null}
         driveKind="DepartmentShared"
         driveOwnerId={deptId}
+        actorId={authUser?.id}
         onClose={() => setMovingFolder(null)}
         onMove={handleConfirmMove}
       />
