@@ -5,6 +5,7 @@ import {
   AlertCircle,
   PlusCircle,
   MinusCircle,
+  Infinity as InfinityIcon,
   Loader2,
 } from 'lucide-react';
 import { documentApi } from '../api/documentApi';
@@ -33,7 +34,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
   const maxYears = Math.max(1, Math.round(maxDays / 365));
   const maxMonths = Math.max(1, Math.round(maxDays / 30));
 
-  const [mode, setMode] = useState<'extend' | 'reduce'>('extend');
+  const [modeState, setMode] = useState<'extend' | 'reduce' | 'never'>('extend');
   const [durationValue, setDurationValue] = useState<number>(1);
   const [durationUnit, setDurationUnit] = useState<RetentionDurationUnit>('months');
   const [currentDetails, setCurrentDetails] = useState<DocumentDetailsDto | null>(details);
@@ -92,6 +93,9 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
 
   const activeDetails = currentDetails || (typeof details === 'object' ? details : null);
   const currentExpiry = activeDetails?.expiresAt ? new Date(activeDetails.expiresAt) : null;
+  // Tệp vô thời hạn (ExpiresAt = null): không gia hạn/rút ngắn được, chỉ đặt hạn mới tính từ hôm nay (REQ-RET-19)
+  const isPerpetual = !!activeDetails && !activeDetails.expiresAt;
+  const mode: 'extend' | 'reduce' | 'never' = isPerpetual && modeState === 'reduce' ? 'extend' : modeState;
   const now = new Date();
   const baseDate = currentExpiry && currentExpiry > now ? currentExpiry : now;
 
@@ -145,7 +149,9 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
     e.preventDefault();
     setErrorMessage('');
 
-    if (mode === 'reduce') {
+    if (mode === 'never') {
+      // Không cần kiểm tra thời gian
+    } else if (mode === 'reduce') {
       if (newExpiryDate <= now || newDaysRemaining < 1) {
         setErrorMessage('Thời hạn sau khi rút ngắn phải còn lại ít nhất 1 ngày kể từ hôm nay.');
         return;
@@ -160,7 +166,12 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      if (mode === 'extend') {
+      if (mode === 'never') {
+        await documentApi.updateRetention({ fileId: targetFileId, neverExpires: true });
+      } else if (mode === 'extend' && isPerpetual) {
+        // Tệp vô thời hạn: đặt hạn mới tuyệt đối thay vì cộng thêm ngày
+        await documentApi.updateRetention({ fileId: targetFileId, expiresAtUtc: newExpiryDate.toISOString() });
+      } else if (mode === 'extend') {
         await documentApi.extendRetention({
           fileId: targetFileId,
           additionalDays,
@@ -229,7 +240,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
             )}
 
             {/* Toggle 2 chế độ: Gia hạn thêm (+) vs Rút ngắn hạn (-) */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/80 text-xs font-semibold">
+            <div className={`grid ${isPerpetual ? 'grid-cols-1' : 'grid-cols-3'} gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/80 text-xs font-semibold`}>
               <button
                 type="button"
                 onClick={() => {
@@ -242,8 +253,10 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
                   }`}
               >
                 <PlusCircle className="w-3.5 h-3.5" />
-                <span>Gia hạn thêm</span>
+                <span>{isPerpetual ? 'Đặt thời hạn' : 'Gia hạn thêm'}</span>
               </button>
+              {!isPerpetual && (
+              <>
               <button
                 type="button"
                 onClick={() => {
@@ -258,9 +271,32 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
                 <MinusCircle className="w-3.5 h-3.5" />
                 <span>Rút ngắn hạn</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('never');
+                  setErrorMessage('');
+                }}
+                className={`py-2 px-3 rounded-lg transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${mode === 'never'
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                  }`}
+              >
+                <InfinityIcon className="w-3.5 h-3.5" />
+                <span>Vô thời hạn</span>
+              </button>
+              </>
+              )}
             </div>
 
+            {mode === 'never' && (
+              <p className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 leading-relaxed">
+                Tệp sẽ được lưu trữ vô thời hạn, không còn nhắc hết hạn và không tự vào Thùng rác. Tệp vẫn chiếm dung lượng lưu trữ cho đến khi bị xóa thủ công.
+              </p>
+            )}
+
             {/* Ô nhập thời gian: Ngày, Tháng, Năm */}
+            {mode !== 'never' && (
             <div className="space-y-1.5">
               <label htmlFor="duration-value-input" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                 {mode === 'extend' ? 'Thời gian muốn gia hạn thêm:' : 'Thời gian muốn rút ngắn:'}
@@ -290,7 +326,10 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
               </div>
             </div>
 
+            )}
+
             {/* Khối trực quan so sánh: Hạn hiện tại ➔ Sau khi điều chỉnh (Bỏ chênh lệch, hiển thị rõ số ngày còn lại) */}
+            {mode !== 'never' && (
             <div className={`p-4 rounded-2xl border space-y-2 text-xs ${mode === 'reduce'
                 ? 'bg-amber-50/70 border-amber-200/80'
                 : 'bg-blue-50/70 border-blue-200/80'
@@ -305,7 +344,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
                         <span className="text-slate-500 block text-[11px]">({currentExpiry.toLocaleDateString('vi-VN')})</span>
                       </>
                     ) : (
-                      'Không giới hạn'
+                      'Vô thời hạn'
                     )}
                   </p>
                 </div>
@@ -325,6 +364,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
                 </div>
               </div>
             </div>
+            )}
 
             <p className="text-[11px] text-slate-500 leading-relaxed">
               * Mốc cảnh báo nhắc trước khi hết hạn sẽ tự động được thiết lập lại theo chu kỳ mới.

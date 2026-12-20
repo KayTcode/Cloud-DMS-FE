@@ -1,14 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import apiClient from '@/api/axiosClient';
 
-export const DEFAULT_RETENTION_DAYS = 30;
+/**
+ * Giá trị đặc biệt của RetentionSelector: người dùng chọn lưu trữ vô thời hạn (BE: neverExpires = true).
+ * Không còn thời hạn mặc định — người dùng bắt buộc chọn rõ (null = chưa chọn).
+ */
+export const NEVER_EXPIRES_DAYS = -1;
+export const isNeverExpires = (days: number | null | undefined): boolean => days === NEVER_EXPIRES_DAYS;
+
+/** Chuyển lựa chọn của selector thành trường gửi lên BE (retentionDays hoặc neverExpires, loại trừ nhau). */
+export function toRetentionFields(days: number | null | undefined): { retentionDays?: number; neverExpires?: boolean } {
+  if (isNeverExpires(days)) return { neverExpires: true };
+  if (typeof days === 'number' && days > 0) return { retentionDays: days };
+  return {};
+}
+
 export const MIN_RETENTION_DAYS = 1;
 export const MAX_RETENTION_DAYS = 36500; // ~100 năm; fallback khi API không trả về policy
 
 export interface RetentionPolicy {
   maxRetentionDays: number;
-  defaultRetentionDays: number;
   warningDaysBeforeExpiry: number;
 }
 
@@ -24,7 +36,6 @@ export async function fetchRetentionPolicy(): Promise<RetentionPolicy> {
         const data = res.data;
         cachedPolicy = {
           maxRetentionDays: data.maxRetentionDays || MAX_RETENTION_DAYS,
-          defaultRetentionDays: data.defaultRetentionDays || DEFAULT_RETENTION_DAYS,
           warningDaysBeforeExpiry: data.warningDaysBeforeExpiry || 7,
         };
         return cachedPolicy;
@@ -32,7 +43,6 @@ export async function fetchRetentionPolicy(): Promise<RetentionPolicy> {
       .catch((err) => {
         return {
           maxRetentionDays: MAX_RETENTION_DAYS,
-          defaultRetentionDays: DEFAULT_RETENTION_DAYS,
           warningDaysBeforeExpiry: 7,
         };
       });
@@ -43,7 +53,6 @@ export async function fetchRetentionPolicy(): Promise<RetentionPolicy> {
 export function useRetentionPolicy(): RetentionPolicy {
   const [policy, setPolicy] = useState<RetentionPolicy>(() => cachedPolicy ?? {
     maxRetentionDays: MAX_RETENTION_DAYS,
-    defaultRetentionDays: DEFAULT_RETENTION_DAYS,
     warningDaysBeforeExpiry: 7,
   });
 
@@ -54,18 +63,10 @@ export function useRetentionPolicy(): RetentionPolicy {
   return policy;
 }
 
-export const RETENTION_PRESETS = [
-  { label: '7 ngày', value: 7 },
-  { label: '30 ngày (Mặc định)', value: 30 },
-  { label: '90 ngày (3 tháng)', value: 90 },
-  { label: '180 ngày (6 tháng)', value: 180 },
-  { label: '365 ngày (1 năm)', value: 365 },
-] as const;
-
 export type CustomRetentionUnit = 'days' | 'months' | 'years';
 
 export function clampRetentionDays(days: number, maxAllowedDays = cachedPolicy?.maxRetentionDays ?? MAX_RETENTION_DAYS): number {
-  if (!Number.isFinite(days)) return DEFAULT_RETENTION_DAYS;
+  if (!Number.isFinite(days)) return MIN_RETENTION_DAYS;
   return Math.min(maxAllowedDays, Math.max(MIN_RETENTION_DAYS, Math.round(days)));
 }
 
@@ -97,7 +98,10 @@ export interface RetentionBadgeInfo {
 }
 
 export function getRetentionBadgeInfo(expiresAt?: string | null): RetentionBadgeInfo | null {
-  if (!expiresAt) return null;
+  // Tệp không có hạn (ExpiresAt = null) là tệp lưu trữ vô thời hạn
+  if (!expiresAt) {
+    return { label: 'Vô thời hạn', title: 'Tệp được lưu trữ vô thời hạn', tone: 'normal' };
+  }
   const expiry = new Date(expiresAt);
   if (Number.isNaN(expiry.getTime())) return null;
 
@@ -134,7 +138,8 @@ export function getRetentionBadgeInfo(expiresAt?: string | null): RetentionBadge
 }
 
 export interface RetentionSelectorProps {
-  value: number;
+  /** null = chưa chọn; NEVER_EXPIRES_DAYS = vô thời hạn */
+  value: number | null;
   onChange: (days: number) => void;
   disabled?: boolean;
   label?: string;
@@ -160,50 +165,97 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
     hint ??
     `* Hệ thống sẽ gửi thông báo nhắc trước ${warningDays} ngày khi tệp sắp đến hạn (tối đa ${maxDays.toLocaleString('vi-VN')} ngày / ${maxYears} năm).`;
 
-  const isPresetValue = RETENTION_PRESETS.some((p) => p.value === value);
-  const [isCustomMode, setIsCustomMode] = useState<boolean>(() => !isPresetValue);
-  const [customValue, setCustomValue] = useState<number>(() => clampRetentionDays(value, maxDays));
+  const neverSelected = isNeverExpires(value);
+  const hasChoice = value !== null && value !== undefined;
+  const hasTimedChoice = hasChoice && !neverSelected;
+  const [isCustomMode, setIsCustomMode] = useState<boolean>(() => hasTimedChoice);
+  const [customInput, setCustomInput] = useState<string>(() =>
+    String(clampRetentionDays(hasTimedChoice ? (value as number) : MIN_RETENTION_DAYS, maxDays))
+  );
   const [customUnit, setCustomUnit] = useState<CustomRetentionUnit>('days');
+  const lastEmittedDaysRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const matchesPreset = RETENTION_PRESETS.some((p) => p.value === value);
-    if (!matchesPreset) {
-      setIsCustomMode(true);
-      setCustomUnit('days');
-      setCustomValue(clampRetentionDays(value, maxDays));
-    } else if (value === DEFAULT_RETENTION_DAYS && isCustomMode && customValue === DEFAULT_RETENTION_DAYS) {
+    if (!hasChoice) {
+      lastEmittedDaysRef.current = null;
       setIsCustomMode(false);
+      return;
     }
-  }, [value, maxDays]);
+    if (neverSelected) {
+      lastEmittedDaysRef.current = NEVER_EXPIRES_DAYS;
+      setIsCustomMode(false);
+      return;
+    }
+    // Không ghi đè đơn vị (Tháng/Năm) khi cha chỉ truyền lại số ngày vừa tính từ selector này
+    if (value === lastEmittedDaysRef.current) return;
 
-  const effectiveDays = clampRetentionDays(value, maxDays);
+    const clamped = clampRetentionDays(value as number, maxDays);
+    setIsCustomMode(true);
+    setCustomUnit('days');
+    setCustomInput(String(clamped));
+  }, [value, hasChoice, neverSelected, maxDays]);
+
+  const effectiveDays = hasTimedChoice ? clampRetentionDays(value as number, maxDays) : MIN_RETENTION_DAYS;
   const estimatedExpiryDate = computeExpiryDateFromDays(effectiveDays);
 
-  const handleSelectPreset = (presetDays: number) => {
+  const emitDays = (days: number) => {
+    lastEmittedDaysRef.current = days;
+    onChange(days);
+  };
+
+  const getMaxForUnit = (unit: CustomRetentionUnit) =>
+    unit === 'years' ? maxYears : unit === 'months' ? maxMonths : maxDays;
+
+  const handleSelectNever = () => {
     setIsCustomMode(false);
-    onChange(presetDays);
+    emitDays(NEVER_EXPIRES_DAYS);
   };
 
   const handleSelectCustom = () => {
     setIsCustomMode(true);
-    setCustomUnit('days');
-    setCustomValue(effectiveDays);
+    const parsed = Number.parseInt(customInput, 10);
+    const maxForUnit = getMaxForUnit(customUnit);
+    const safeVal = Number.isFinite(parsed) && parsed >= 1 ? Math.min(maxForUnit, parsed) : MIN_RETENTION_DAYS;
+    setCustomInput(String(safeVal));
+    emitDays(customToRetentionDays(safeVal, customUnit, maxDays));
   };
 
-  const handleCustomValueChange = (nextRaw: number) => {
-    const safeRaw = Math.max(1, Number.isFinite(nextRaw) ? Math.floor(nextRaw) : 1);
-    const maxForUnit = customUnit === 'years' ? maxYears : customUnit === 'months' ? maxMonths : maxDays;
-    const boundedRaw = Math.min(maxForUnit, safeRaw);
-    setCustomValue(boundedRaw);
-    onChange(customToRetentionDays(boundedRaw, customUnit, maxDays));
+  const handleCustomValueChange = (rawText: string) => {
+    if (rawText === '') {
+      setCustomInput('');
+      return;
+    }
+    const digitsOnly = rawText.replace(/\D+/g, '');
+    if (digitsOnly === '') {
+      setCustomInput('');
+      return;
+    }
+    const parsed = Number.parseInt(digitsOnly, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      setCustomInput(digitsOnly);
+      return;
+    }
+    const maxForUnit = getMaxForUnit(customUnit);
+    const bounded = Math.min(maxForUnit, parsed);
+    setCustomInput(String(bounded));
+    emitDays(customToRetentionDays(bounded, customUnit, maxDays));
+  };
+
+  const handleCustomInputBlur = () => {
+    const parsed = Number.parseInt(customInput, 10);
+    const maxForUnit = getMaxForUnit(customUnit);
+    const safeVal = Number.isFinite(parsed) && parsed >= 1 ? Math.min(maxForUnit, parsed) : MIN_RETENTION_DAYS;
+    setCustomInput(String(safeVal));
+    emitDays(customToRetentionDays(safeVal, customUnit, maxDays));
   };
 
   const handleCustomUnitChange = (nextUnit: CustomRetentionUnit) => {
     setCustomUnit(nextUnit);
-    const maxForUnit = nextUnit === 'years' ? maxYears : nextUnit === 'months' ? maxMonths : maxDays;
-    const boundedRaw = Math.min(maxForUnit, Math.max(1, customValue));
-    setCustomValue(boundedRaw);
-    onChange(customToRetentionDays(boundedRaw, nextUnit, maxDays));
+    const parsed = Number.parseInt(customInput, 10);
+    const maxForUnit = getMaxForUnit(nextUnit);
+    const boundedRaw = Math.min(maxForUnit, Math.max(1, Number.isFinite(parsed) ? parsed : 1));
+    setCustomInput(String(boundedRaw));
+    emitDays(customToRetentionDays(boundedRaw, nextUnit, maxDays));
   };
 
   return (
@@ -216,44 +268,42 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
           </span>
         </div>
         <span className="text-xs font-semibold text-blue-700" data-testid="retention-estimated-expiry">
-          Hết hạn: {estimatedExpiryDate.toLocaleDateString('vi-VN')} ({effectiveDays} ngày)
+          {neverSelected
+            ? 'Lưu trữ vô thời hạn'
+            : hasChoice
+              ? `Hết hạn: ${estimatedExpiryDate.toLocaleDateString('vi-VN')} (${effectiveDays} ngày)`
+              : 'Vui lòng chọn thời hạn lưu trữ'}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        {RETENTION_PRESETS.map((opt) => {
-          const active = !isCustomMode && effectiveDays === opt.value;
-          return (
-            <button
-              type="button"
-              key={opt.value}
-              disabled={disabled}
-              onClick={() => handleSelectPreset(opt.value)}
-              className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center disabled:opacity-50 ${
-                active
-                  ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                  : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           disabled={disabled}
           onClick={handleSelectCustom}
           className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center disabled:opacity-50 ${
-            isCustomMode
+            isCustomMode && !neverSelected
               ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
               : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
           }`}
         >
-          Tùy chỉnh...
+          Chọn thời hạn
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={handleSelectNever}
+          className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center disabled:opacity-50 ${
+            neverSelected
+              ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+          }`}
+        >
+          Vô thời hạn
         </button>
       </div>
 
-      {isCustomMode && (
+      {isCustomMode && !neverSelected && (
         <div className="flex items-center gap-2 pt-1 flex-wrap">
           <label htmlFor="retention-custom-value" className="text-xs text-slate-600 font-medium">
             Nhập thời hạn:
@@ -262,10 +312,11 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
             id="retention-custom-value"
             type="number"
             min={1}
-            max={customUnit === 'years' ? maxYears : customUnit === 'months' ? maxMonths : maxDays}
-            value={customValue}
+            max={getMaxForUnit(customUnit)}
+            value={customInput}
             disabled={disabled}
-            onChange={(e) => handleCustomValueChange(Number(e.target.value))}
+            onChange={(e) => handleCustomValueChange(e.target.value)}
+            onBlur={handleCustomInputBlur}
             className="w-24 px-3 py-1.5 rounded-full border border-slate-300 bg-white text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-center shadow-2xs font-semibold"
           />
           <select

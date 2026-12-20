@@ -19,7 +19,7 @@ import { DocumentSubmissionResultDto } from '../types/document.types';
 import { createTransport } from '@/services/upload/large/createTransport';
 import { LargeFileUploader } from '@/services/upload/large/LargeFileUploader';
 import type { LargeSession } from '@/services/upload/large/largeUploadApi';
-import { DEFAULT_RETENTION_DAYS, RetentionSelector } from '@/components/upload/RetentionSelector';
+import { RetentionSelector, toRetentionFields } from '@/components/upload/RetentionSelector';
 import { FileConflictModal } from '@/components/upload/FileConflictModal';
 import { useFileConflictResolver } from '@/features/file-upload';
 
@@ -54,7 +54,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
   const [description, setDescription] = useState('');
 
   // Retention State
-  const [effectiveRetentionDays, setEffectiveRetentionDays] = useState<number>(DEFAULT_RETENTION_DAYS);
+  const [effectiveRetentionDays, setEffectiveRetentionDays] = useState<number | null>(null); // không có mặc định: bắt buộc chọn
 
   // Status & Progress State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -75,7 +75,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     setKeywords('');
     setAbstract('');
     setDescription('');
-    setEffectiveRetentionDays(DEFAULT_RETENTION_DAYS);
+    setEffectiveRetentionDays(null);
     setIsSubmitting(false);
     setUploadPercent(0);
     setErrorMessage('');
@@ -126,7 +126,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           keywords: keywords.trim() || null,
           abstract: abstract.trim() || null,
           description: description.trim() || null,
-          retentionDays: effectiveRetentionDays,
+          ...toRetentionFields(effectiveRetentionDays),
           folderId: isGuid(parentFolderId) ? parentFolderId!.trim() : null,
           replaceFileId: replaceFileId || null,
           drive,
@@ -193,7 +193,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           {
             file: fileToSubmit,
             parentFolderId: parentFolderId || null,
-            retentionDays: effectiveRetentionDays,
+            ...toRetentionFields(effectiveRetentionDays),
             title: title.trim(),
             releaseYear: releaseYear || new Date().getFullYear(),
             releaseMonth: releaseMonth || (new Date().getMonth() + 1),
@@ -300,8 +300,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
       setErrorMessage('Vui lòng nhập tiêu đề tài liệu.');
       return;
     }
-    if (effectiveRetentionDays <= 0) {
-      setErrorMessage('Số ngày lưu trữ phải lớn hơn 0.');
+    if (effectiveRetentionDays === null) {
+      setErrorMessage('Vui lòng chọn thời hạn lưu trữ hoặc chọn lưu trữ vô thời hạn.');
       return;
     }
 

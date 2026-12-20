@@ -1,8 +1,6 @@
 import { driveApi } from '@/features/drive/api/driveApi';
 import apiClient from '@/api/axiosClient';
 import { API_ENDPOINTS } from '@/api/endpoints';
-import { CloudDirectUploader, DirectUploadProgress } from '@/services/upload/CloudDirectUploader';
-import { LARGE_FILE_THRESHOLD_BYTES } from '@/services/upload/large/uploadRouting';
 
 export interface FileItemDto {
   archiveKind?: 'file' | 'folder' | 'batch' | null;
@@ -102,58 +100,6 @@ export interface ExpiringFilesSummaryDto {
   hasMore: boolean;
   sharedCount?: number | null;
   personalCount?: number | null;
-}
-
-export async function uploadTenantFilesApi(
-  files: FileList | File[],
-  _tenantId?: string,
-  folderId?: string,
-  _storageProviderId?: string,
-  _userId?: string,
-  retentionDays?: number
-): Promise<MultipleFileUploadResultDto> {
-  const selection = Array.from(files);
-  const oversized = selection.find((file) => file.size > LARGE_FILE_THRESHOLD_BYTES);
-  if (oversized) {
-    throw new Error(
-      `Tệp "${oversized.name}" vượt ngưỡng ${LARGE_FILE_THRESHOLD_BYTES} byte, vui lòng dùng luồng tải file lớn (uploadSelection) thay vì gọi uploadTenantFilesApi trực tiếp.`
-    );
-  }
-  if (selection.length > 1 || selection.some((file) => !!file.webkitRelativePath))
-    return driveApi.uploadFiles(selection, folderId, [], undefined, undefined, undefined, undefined, retentionDays);
-  const formData = new FormData();
-  Array.from(files).forEach((f) => formData.append('files', f));
-  if (folderId) formData.append('folderId', folderId);
-  if (retentionDays && retentionDays > 0) formData.append('retentionDays', String(retentionDays));
-
-  const response = await apiClient.post<any, any>(API_ENDPOINTS.FILES.UPLOAD, formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600000 });
-
-  const data = response?.value || response?.data || response;
-  if (data?.uploaded) return data;
-  if (Array.isArray(data)) return { uploaded: data, failed: [], allSucceeded: true, totalFiles: data.length };
-  return { uploaded: [], failed: [], allSucceeded: true, totalFiles: 0 };
-}
-
-/**
- * Tải lên trực tiếp đám mây (Google Drive / OneDrive / S3) không qua máy chủ Backend (Phương pháp mới)
- */
-export async function uploadDirectTenantFilesApi(
-  files: FileList | File[],
-  tenantId?: string,
-  folderId?: string,
-  _storageProviderId?: string,
-  _userId?: string,
-  onProgress?: (fileName: string, progress: DirectUploadProgress) => void,
-  retentionDays?: number
-): Promise<MultipleFileUploadResultDto> {
-  const selection = Array.from(files);
-  const oversized = selection.find((file) => file.size > LARGE_FILE_THRESHOLD_BYTES);
-  if (oversized) {
-    throw new Error(
-      `Tệp "${oversized.name}" vượt ngưỡng ${LARGE_FILE_THRESHOLD_BYTES} byte, vui lòng dùng luồng tải file lớn (uploadSelection) thay vì gọi uploadDirectTenantFilesApi trực tiếp.`
-    );
-  }
-  return driveApi.uploadDirectFiles(files, folderId, onProgress, retentionDays);
 }
 
 export interface GetTenantFilesParams {
@@ -258,44 +204,6 @@ export async function deleteTenantFileApi(fileId: string): Promise<boolean> {
   return response?.value ?? true;
 }
 
-/**
- * Xóa vĩnh viễn tệp tin (Hard Delete) để giải phóng ngay lập tức Quota lưu trữ
- * Khớp BE: DELETE /api/files/{id}/permanent
- */
-export async function permanentDeleteFileApi(fileId: string): Promise<boolean> {
-  const key = typeof crypto !== 'undefined' && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-  const response = await apiClient.delete<any, any>(API_ENDPOINTS.FILES.PERMANENT_DELETE(fileId), {
-    headers: { 'Idempotency-Key': key },
-  });
-  return response?.value ?? true;
-}
-
-/**
- * Lấy danh sách tệp tin sắp hết hạn lưu trữ của toàn Tenant (dành cho TenantAdmin)
- * Khớp BE: GET /api/files/expiring
- */
-export async function getExpiringFilesApi(
-  days: number = 7,
-  pageNumber: number = 1,
-  pageSize: number = 20,
-  departmentId?: string
-): Promise<ExpiringFilesSummaryDto> {
-  const params: any = { days, pageNumber, pageSize };
-  if (departmentId && departmentId !== 'all') {
-    params.departmentId = departmentId;
-  }
-  const response = await apiClient.get<any, any>(API_ENDPOINTS.FILES.EXPIRING, {
-    params,
-  });
-  return response?.value ?? response?.data ?? response;
-}
-
-/**
- * Lấy danh sách tệp tin sắp hết hạn lưu trữ của chính User hiện tại
- * Khớp BE: GET /api/files/my-expiring
- */
 /**
  * Lấy danh sách tệp tin sắp hết hạn của phòng ban (kho chung + kho riêng trưởng phòng)
  * Khớp BE: GET /api/department/{departmentId}/files/expiring

@@ -228,21 +228,6 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
             <span className="font-bold text-blue-600">+{requestedGB} GB</span>
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-slate-500 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" /> Thời hạn:
-            </span>
-            <span className="font-medium text-slate-700">
-              {request.isTemporary ? (
-                <span className="text-amber-700 font-semibold">
-                  Tạm thời đến {request.expiresAt ? new Date(request.expiresAt).toLocaleDateString('vi-VN') : 'N/A'}
-                </span>
-              ) : (
-                'Vĩnh viễn'
-              )}
-            </span>
-          </div>
-
           <div className="pt-2 border-t border-slate-200/60">
             <span className="text-slate-500 block mb-1 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-slate-400" /> Lý do:
@@ -259,8 +244,8 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
             type="button"
             onClick={() => setMode('approve')}
             className={`flex-1 py-1.5 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'approve'
-                ? 'bg-white text-emerald-700 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-emerald-700 shadow-2xs font-bold'
+              : 'text-slate-600 hover:text-slate-900'
               }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -270,8 +255,8 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
             type="button"
             onClick={() => setMode('reject')}
             className={`flex-1 py-1.5 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'reject'
-                ? 'bg-white text-rose-700 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-rose-700 shadow-2xs font-bold'
+              : 'text-slate-600 hover:text-slate-900'
               }`}
           >
             <XCircle className="w-3.5 h-3.5 text-rose-600" />
@@ -348,8 +333,8 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                           key={p.id}
                           onClick={() => { setStorageProviderId(p.id); setErrorMessage(null); }}
                           className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${isSelected
-                              ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
-                              : 'border-slate-200 hover:border-slate-300'
+                            ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
+                            : 'border-slate-200 hover:border-slate-300'
                             }`}
                         >
                           <div className="flex items-center justify-between">
@@ -421,8 +406,8 @@ export const DecideQuotaModal: React.FC<DecideQuotaModalProps> = ({
                         key={alloc.storageProviderId}
                         onClick={() => { setStorageProviderId(alloc.storageProviderId); setErrorMessage(null); }}
                         className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${isSelected
-                            ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
-                            : 'border-slate-200 hover:border-slate-300'
+                          ? 'border-indigo-600 bg-indigo-50/40 shadow-xs'
+                          : 'border-slate-200 hover:border-slate-300'
                           }`}
                       >
                         <div className="flex items-center justify-between">

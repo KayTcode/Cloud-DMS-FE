@@ -4,7 +4,7 @@ import { TenantInfo } from '../types';
 import { useAppContext } from '@/context/AppContext';
 import { useTenantAdminContext } from '@/features/tenants/context/TenantAdminContext';
 import { PendingQuotaTable, MyQuotaRequestsPanel, RequestQuotaModal } from '@/features/quota';
-import { DepartmentQuotaHistoryTable, DepartmentExpiringFilesTable } from '../components';
+import { DepartmentQuotaHistoryTable } from '../components';
 
 interface TenantQuotaViewProps {
   tenant: TenantInfo;
@@ -16,7 +16,7 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
   const { refreshTenantData, departments } = useTenantAdminContext();
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [topUpBytes, setTopUpBytes] = useState<number | undefined>(undefined);
-  const [activeSubTab, setActiveSubTab] = useState<'pending' | 'history' | 'expiring' | 'my_requests'>('pending');
+  const [activeSubTab, setActiveSubTab] = useState<'pending' | 'history' | 'my_requests'>('pending');
 
   const formatBytesToGB = (bytes?: number) => {
     if (!bytes || bytes <= 0) return 0;
@@ -309,13 +309,6 @@ export const TenantQuotaView: React.FC<TenantQuotaViewProps> = ({ tenant, onBack
           </div>
         ) : activeSubTab === 'history' ? (
           <DepartmentQuotaHistoryTable tenantId={tenant.id} onShowToast={(msg, type) => addToast(type === 'info' ? 'success' : type, msg)} />
-        ) : activeSubTab === 'expiring' ? (
-          <DepartmentExpiringFilesTable
-            tenantId={tenant.id}
-            departments={departments}
-            onShowToast={(msg, type) => addToast(type === 'info' ? 'success' : type, msg)}
-            onQuotaChanged={() => refreshTenantData(tenant.id)}
-          />
         ) : (
           <MyQuotaRequestsPanel onShowToast={(msg, type) => addToast(type, msg)} onMutateSuccess={() => refreshTenantData(tenant.id)} />
         )}

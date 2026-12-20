@@ -20,15 +20,7 @@ vi.mock('@/features/tenants/api/tenantQueries', () => ({
 }));
 
 vi.mock('@/features/tenants/api/fileApi', () => ({
-  getExpiringFilesApi: vi.fn().mockResolvedValue({
-    items: [],
-    totalCount: 0,
-    pageNumber: 1,
-    pageSize: 10,
-    totalPages: 1,
-  }),
   downloadTenantFileApi: vi.fn(),
-  permanentDeleteFileApi: vi.fn(),
 }));
 
 vi.mock('@/features/invitations/api/invitationsApi', () => ({
