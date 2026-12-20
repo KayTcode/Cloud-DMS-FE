@@ -72,6 +72,7 @@ export const aiChatApi = {
     return unwrapArray<AiMessageDto>(res);
   },
 
+  // Stream từng dòng để trả về 
   async streamChat(
     notebookId: string,
     payload: { threadId?: string | null; message: string },

@@ -27,6 +27,7 @@ export interface RetentionPolicy {
 let cachedPolicy: RetentionPolicy | null = null;
 let policyPromise: Promise<RetentionPolicy> | null = null;
 
+// Gọi Api để lấy cấy hình về thời hạn 
 export async function fetchRetentionPolicy(): Promise<RetentionPolicy> {
   if (cachedPolicy) return cachedPolicy;
   if (!policyPromise) {
@@ -281,11 +282,10 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
           type="button"
           disabled={disabled}
           onClick={handleSelectCustom}
-          className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center disabled:opacity-50 ${
-            isCustomMode && !neverSelected
+          className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center disabled:opacity-50 ${isCustomMode && !neverSelected
               ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
               : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-          }`}
+            }`}
         >
           Chọn thời hạn
         </button>
@@ -293,11 +293,10 @@ export const RetentionSelector: React.FC<RetentionSelectorProps> = ({
           type="button"
           disabled={disabled}
           onClick={handleSelectNever}
-          className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center disabled:opacity-50 ${
-            neverSelected
+          className={`px-3 py-2 text-xs font-semibold rounded-full border transition-all cursor-pointer text-center disabled:opacity-50 ${neverSelected
               ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
               : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-          }`}
+            }`}
         >
           Vô thời hạn
         </button>

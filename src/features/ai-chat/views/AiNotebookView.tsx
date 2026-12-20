@@ -335,6 +335,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     setStreamingText('');
     setIsStreaming(true);
 
+    // Hiện tin nhắn lên màn hình ngay lập tức 
     const optimisticUserMsg: AiMessageDto = {
       id: `temp-${Date.now()}`,
       threadId: activeThread?.id ?? '',
@@ -346,11 +347,13 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
 
+    // Có thể dừng request giữa chừng 
     const controller = new AbortController();
     abortRef.current = controller;
     let resolvedThreadId = activeThread?.id ?? null;
 
     try {
+      // API steam lắng nghe các sự kiện trả về 
       await aiChatApi.streamChat(
         activeNotebook.id,
         { threadId: resolvedThreadId, message: text },
@@ -368,6 +371,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
               );
             }
           } else if ((evt.type === 'token' || (evt.type as string) === 'chunk') && evt.text) {
+            // Nối từng phần AI trả về 
             setStreamingText((prev) => prev + evt.text);
           } else if (evt.type === 'error') {
             setStreamError(evt.message || 'AI không thể xử lý yêu cầu.');
@@ -440,9 +444,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
               <div
                 key={nb.id}
                 onClick={() => setActiveNotebook(nb)}
-                className={`px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs ${
-                  activeNotebook?.id === nb.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
-                }`}
+                className={`px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs ${activeNotebook?.id === nb.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
+                  }`}
               >
                 <div className="truncate pr-2">
                   <div className="truncate">{nb.name}</div>
@@ -550,11 +553,10 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
                   >
                     <div
                       onClick={() => msgCitations.length > 0 && setActiveCitations(msgCitations)}
-                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${
-                        msg.role === 'user'
+                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${msg.role === 'user'
                           ? 'bg-indigo-600 text-white'
                           : 'bg-gray-100 text-gray-800 border border-gray-200 cursor-pointer'
-                      }`}
+                        }`}
                     >
                       <div>{msg.content}</div>
                       {msg.role === 'assistant' && msgCitations.length > 0 && (
@@ -600,6 +602,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
           </div>
         )}
 
+        {/* Gửi câu hỏi */}
         <form onSubmit={handleSendMessage} className="p-3 border-t bg-gray-50 flex items-center gap-2">
           <input
             type="text"
@@ -660,9 +663,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
               <div
                 key={th.id}
                 onClick={() => setActiveThread(th)}
-                className={`px-3 py-2 flex items-center justify-between cursor-pointer text-xs ${
-                  activeThread?.id === th.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
-                }`}
+                className={`px-3 py-2 flex items-center justify-between cursor-pointer text-xs ${activeThread?.id === th.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
+                  }`}
               >
                 <span className="truncate pr-2">{th.title}</span>
                 <button
