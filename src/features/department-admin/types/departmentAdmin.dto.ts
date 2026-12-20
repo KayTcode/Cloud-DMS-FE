@@ -55,7 +55,6 @@ export interface AllocateUserQuotaPayload {
 export interface SetupDepartmentPayload {
   name: string;
   code: string;
-  description?: string;
   adminPersonalQuotaGB?: number;
   adminPersonalQuotaBytes?: number;
 }
@@ -74,7 +73,6 @@ export interface DepartmentDto {
   tenantId: string;
   name: string;
   code: string;
-  description?: string;
   storageQuotaBytes: number;
   storageUsedBytes: number;
   isActive: boolean;

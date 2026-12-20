@@ -72,17 +72,20 @@ describe('own profile form', () => {
 });
 
 describe('organization information form', () => {
-  it.each(['tenant', 'department'] as const)('saves %s name and code and allows clearing description', async kind => {
+  it.each(['tenant', 'department'] as const)('saves %s name and code, with description only for tenant', async kind => {
     const refresh = vi.fn().mockResolvedValue(undefined);
     render(<OrganizationInformationForm kind={kind} onSaved={refresh} />);
     fireEvent.change(await screen.findByLabelText('Tên'), { target: { value: 'Changed' } });
-    fireEvent.change(screen.getByLabelText('Mô tả'), { target: { value: '' } });
+    if (kind === 'tenant') fireEvent.change(screen.getByLabelText('Mô tả'), { target: { value: '' } });
+    else expect(screen.queryByLabelText('Mô tả')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Mã định danh')).not.toHaveAttribute('readonly');
     fireEvent.change(screen.getByLabelText('Mã định danh'), { target: { value: 'NEW-CODE' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
     await screen.findByText('Đã lưu thông tin.');
     expect(api.getOrg).toHaveBeenCalledWith(kind);
-    expect(api.saveOrg).toHaveBeenCalledWith(kind, expect.objectContaining({ code: 'NEW-CODE', name: 'Changed', description: null }));
+    expect(api.saveOrg).toHaveBeenCalledWith(kind, kind === 'tenant'
+      ? expect.objectContaining({ code: 'NEW-CODE', name: 'Changed', description: null })
+      : { code: 'NEW-CODE', name: 'Changed' });
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
   it('does not refresh or show success after a failed update', async () => {

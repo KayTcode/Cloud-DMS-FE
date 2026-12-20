@@ -58,7 +58,6 @@ export interface DepartmentDetail {
   id: string;
   name: string;
   code: string;
-  description?: string | null;
   quotaBytes: number;
   usedBytes: number;
   isVacant: boolean;

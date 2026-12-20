@@ -12,7 +12,6 @@ export const SetupDepartmentView: React.FC = () => {
 
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [description, setDescription] = useState('');
   const [personalQuotaValue, setPersonalQuotaValue] = useState<number | null>(2);
   const [personalQuotaUnit, setPersonalQuotaUnit] = useState<QuotaUnit>('GB');
   const [assignedQuotaBytes, setAssignedQuotaBytes] = useState<number>(10 * UNIT_BYTES.GB);
@@ -86,7 +85,6 @@ export const SetupDepartmentView: React.FC = () => {
       await setupDepartment({
         name: name.trim(),
         code: code.trim().toUpperCase(),
-        description: description.trim() || undefined,
         adminPersonalQuotaBytes: personalQuotaBytes,
         adminPersonalQuotaGB: Number((personalQuotaBytes / UNIT_BYTES.GB).toFixed(2)),
       });
@@ -173,18 +171,6 @@ export const SetupDepartmentView: React.FC = () => {
               className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
             <p className="text-[11px] text-slate-400 mt-1">Mã phòng ban là duy nhất trong tổ chức và dùng làm định danh tiền tố dữ liệu.</p>
-          </div>
-
-          {/* Mô tả */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mô tả nhiệm vụ phòng ban (Tùy chọn)</label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả chức năng, phạm vi hoạt động của phòng ban..."
-              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-            />
           </div>
 
           {/* Hạn mức cá nhân giữ lại */}

@@ -168,9 +168,6 @@ export const TenantDepartmentDetailView: React.FC<TenantDepartmentDetailViewProp
                   </span>
                 )}
               </div>
-              {detail.description && (
-                <p className="text-xs text-slate-500 mt-0.5 truncate">{detail.description}</p>
-              )}
             </div>
           </div>
 
