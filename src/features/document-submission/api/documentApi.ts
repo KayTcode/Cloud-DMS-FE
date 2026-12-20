@@ -32,7 +32,9 @@ export const documentApi = {
       formData.append('folderId', rawFolderId.trim());
       formData.append('parentFolderId', rawFolderId.trim());
     }
-    if (payload.retentionDays !== undefined && payload.retentionDays !== null) {
+    if (payload.neverExpires) {
+      formData.append('neverExpires', 'true');
+    } else if (payload.retentionDays !== undefined && payload.retentionDays !== null) {
       formData.append('retentionDays', payload.retentionDays.toString());
     }
     if (payload.replaceFileId && isGuid(payload.replaceFileId)) {
@@ -112,6 +114,7 @@ export const documentApi = {
     abstract?: string | null;
     description?: string | null;
     retentionDays?: number | null;
+    neverExpires?: boolean;
     folderId?: string | null;
     replaceFileId?: string | null;
     drive?: 'personal' | 'shared';
@@ -184,7 +187,8 @@ export const documentApi = {
   updateRetention: async (payload: UpdateRetentionPayload): Promise<any> => {
     const res: any = await apiClient.put(`/files/${payload.fileId}/retention`, {
       retentionDays: payload.retentionDays ?? null,
-      expiresAtUtc: payload.expiresAtUtc ?? null,
+      newExpiresAt: payload.expiresAtUtc ?? null,
+      neverExpires: payload.neverExpires ?? false,
     });
     return res?.value ?? res?.data ?? res;
   },
@@ -233,6 +237,7 @@ export const documentApi = {
       parentFolderId: raw.folderId || null,
       driveKind: raw.driveKind || 'Personal',
       retentionDays: raw.retentionDays || null,
+      neverExpires: !raw.expiresAt,
       expiresAt: raw.expiresAt || null,
       daysRemaining: raw.daysRemaining !== undefined && raw.daysRemaining !== null ? raw.daysRemaining : computedDaysRemaining,
       metadata: metadata,

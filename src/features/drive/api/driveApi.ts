@@ -1,6 +1,7 @@
 import { renameFailure } from './renameOutcome';
 import { MoveOutcomeError } from '@/api/moveOutcome';
 import apiClient from '@/api/axiosClient';
+import { toRetentionFields } from '@/components/upload/RetentionSelector';
 import { archiveEntryKey, resourceReference, fileResourcePath } from '../types/resourceReference';
 import { API_ENDPOINTS } from '@/api/endpoints';
 import { packageForStorage, extractStorageZip } from '@/services/upload/storageZip';
@@ -313,7 +314,9 @@ export const driveApi = {
     if (replaceFileId) formData.append('replaceFileId', replaceFileId);
     if (drive) formData.append('drive', drive);
     if (departmentId) formData.append('departmentId', departmentId);
-    if (retentionDays && retentionDays > 0) formData.append('retentionDays', String(retentionDays));
+    const retentionFields = toRetentionFields(retentionDays);
+    if (retentionFields.neverExpires) formData.append('neverExpires', 'true');
+    else if (retentionFields.retentionDays) formData.append('retentionDays', String(retentionFields.retentionDays));
 
     const res: any = await apiClient.post('/files/packages', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },

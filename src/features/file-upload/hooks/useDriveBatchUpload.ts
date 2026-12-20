@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { driveApi } from '@/features/drive/api/driveApi';
 import type { DriveItem } from '@/features/drive/types';
 import { useFileConflictResolver, type PreparedUploadItem } from './useFileConflictResolver';
-import { DEFAULT_RETENTION_DAYS } from '@/components/upload/RetentionSelector';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import {
   uploadSelection,
@@ -62,7 +61,7 @@ export function useDriveBatchUpload({
   const executeUploadPreparedItems = async (
     preparedItems: PreparedUploadItem[],
     directories: string[] = [],
-    retentionDays: number = DEFAULT_RETENTION_DAYS,
+    retentionDays: number,
     applyRetentionOnReplace: boolean = false
   ) => {
     if (preparedItems.length === 0 && directories.length === 0) return;

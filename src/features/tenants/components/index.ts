@@ -7,4 +7,3 @@ export * from './AllocateDepartmentQuotaModal';
 export * from './OffboardDepartmentAdminModal';
 export * from './ReplacePendingDepartmentLeadModal';
 export * from './DepartmentQuotaHistoryTable';
-export * from './DepartmentExpiringFilesTable';

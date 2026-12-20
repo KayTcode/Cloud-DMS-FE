@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useUploadManager } from '@/services/upload/large/UploadManagerContext';
 import { driveApi, formatBytes } from '@/features/drive/api/driveApi';
-import { DEFAULT_RETENTION_DAYS, RetentionSelector } from '@/components/upload/RetentionSelector';
+import { RetentionSelector } from '@/components/upload/RetentionSelector';
 
 interface ReplaceDocumentFileModalProps {
   fileId: string | null;
@@ -30,7 +30,7 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [resetRetention, setResetRetention] = useState(false);
-  const [retentionDays, setRetentionDays] = useState(DEFAULT_RETENTION_DAYS);
+  const [retentionDays, setRetentionDays] = useState<number | null>(null); // không có mặc định: chọn rõ khi muốn đặt lại hạn
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState('');
@@ -38,7 +38,7 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
   const resetForm = useCallback(() => {
     setSelectedFile(null);
     setResetRetention(false);
-    setRetentionDays(DEFAULT_RETENTION_DAYS);
+    setRetentionDays(null);
     setIsSubmitting(false);
     setUploadPercent(0);
     setErrorMessage('');
@@ -60,6 +60,11 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
       return;
     }
 
+    if (resetRetention && retentionDays === null) {
+      setErrorMessage('Vui lòng chọn thời hạn lưu trữ hoặc chọn lưu trữ vô thời hạn.');
+      return;
+    }
+
     setIsSubmitting(true);
     setUploadPercent(0);
     setErrorMessage('');
@@ -67,7 +72,7 @@ export const ReplaceDocumentFileModal: React.FC<ReplaceDocumentFileModalProps> =
     const LARGE_FILE_THRESHOLD = 25 * 1024 * 1024; // 25 MB
 
     try {
-      const nextRetentionDays = resetRetention ? retentionDays : undefined;
+      const nextRetentionDays = resetRetention ? (retentionDays ?? undefined) : undefined;
       if (selectedFile.size > LARGE_FILE_THRESHOLD) {
         // Luồng tệp lớn (> 25MB): Tải qua Large Upload Manager (Multipart S3 / Chunked)
         await enqueueLarge(selectedFile, {

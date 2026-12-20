@@ -18,7 +18,6 @@ import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager, type UploadTarget } from '@/services/upload/large/UploadManagerContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
-import { DEFAULT_RETENTION_DAYS } from '@/components/upload/RetentionSelector';
 import { UploadRetentionConfirmModal } from '@/components/upload/UploadRetentionConfirmModal';
 import { FileConflictModal } from '@/components/upload/FileConflictModal';
 import { useFileConflictResolver, type PreparedUploadItem } from '@/features/file-upload';
@@ -219,7 +218,7 @@ export const SharedStoreView: React.FC = () => {
     preparedItems: PreparedUploadItem[],
     directories: string[],
     isDirect: boolean,
-    retentionDays: number = DEFAULT_RETENTION_DAYS
+    retentionDays: number
   ) => {
     const deps = createUploadDepsWithProgress();
     try {

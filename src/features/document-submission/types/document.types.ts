@@ -32,6 +32,7 @@ export interface DocumentDetailsDto {
   parentFolderId?: string | null;
   driveKind: string;
   retentionDays?: number | null;
+  neverExpires?: boolean;
   expiresAt?: string | null;
   daysRemaining?: number | null;
   metadata?: DocumentMetadataDto | null;
@@ -76,6 +77,7 @@ export interface UploadDocumentPayload {
   file: File;
   parentFolderId?: string | null;
   retentionDays?: number | null;
+  neverExpires?: boolean;
   title: string;
   releaseYear: number;
   releaseMonth?: number | null;
@@ -110,5 +112,6 @@ export interface UpdateRetentionPayload {
   fileId: string;
   retentionDays?: number | null;
   expiresAtUtc?: string | null;
+  neverExpires?: boolean;
 }
 
