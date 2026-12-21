@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { UploadCloud, X, Folder, FileText } from 'lucide-react';
 import { formatBytes } from '@/features/drive/api/driveApi';
-import { DEFAULT_RETENTION_DAYS, RetentionSelector } from './RetentionSelector';
+import { isNeverExpires, RetentionSelector } from './RetentionSelector';
 
 export interface UploadRetentionConfirmModalProps {
   isOpen: boolean;
@@ -10,7 +10,6 @@ export interface UploadRetentionConfirmModalProps {
   totalBytes?: number;
   fileNames?: string[];
   replaceCount?: number;
-  defaultDays?: number;
   targetLabel?: string;
   isSubmitting?: boolean;
   onCancel: () => void;
@@ -24,21 +23,21 @@ export const UploadRetentionConfirmModal: React.FC<UploadRetentionConfirmModalPr
   totalBytes = 0,
   fileNames = [],
   replaceCount = 0,
-  defaultDays = DEFAULT_RETENTION_DAYS,
   targetLabel,
   isSubmitting = false,
   onCancel,
   onConfirm,
 }) => {
-  const [retentionDays, setRetentionDays] = useState<number>(defaultDays);
+  // Không có mặc định: người dùng phải chọn rõ thời hạn hoặc vô thời hạn
+  const [retentionDays, setRetentionDays] = useState<number | null>(null);
   const [applyOnReplace, setApplyOnReplace] = useState<boolean>(false);
 
   useEffect(() => {
     if (isOpen) {
-      setRetentionDays(defaultDays);
+      setRetentionDays(null);
       setApplyOnReplace(false);
     }
-  }, [isOpen, defaultDays]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -127,7 +126,7 @@ export const UploadRetentionConfirmModal: React.FC<UploadRetentionConfirmModalPr
                 className="mt-0.5 rounded border-amber-400 text-blue-600 focus:ring-blue-500"
               />
               <span>
-                Đặt lại thời hạn lưu trữ ({retentionDays} ngày từ hôm nay) cho{' '}
+                Đặt lại thời hạn lưu trữ ({isNeverExpires(retentionDays) ? 'vô thời hạn' : `${retentionDays ?? '…'} ngày từ hôm nay`}) cho{' '}
                 <strong>{replaceCount}</strong> tệp thay thế phiên bản (mặc định giữ nguyên hạn cũ).
               </span>
             </label>
@@ -145,11 +144,15 @@ export const UploadRetentionConfirmModal: React.FC<UploadRetentionConfirmModalPr
           </button>
           <button
             type="button"
-            disabled={isSubmitting}
-            onClick={() => onConfirm(retentionDays, applyOnReplace)}
+            disabled={isSubmitting || retentionDays === null}
+            onClick={() => retentionDays !== null && onConfirm(retentionDays, applyOnReplace)}
             className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-50"
           >
-            Xác nhận tải lên ({retentionDays} ngày)
+            {retentionDays === null
+              ? 'Chọn thời hạn để tải lên'
+              : isNeverExpires(retentionDays)
+                ? 'Xác nhận tải lên (vô thời hạn)'
+                : `Xác nhận tải lên (${retentionDays} ngày)`}
           </button>
         </div>
       </div>

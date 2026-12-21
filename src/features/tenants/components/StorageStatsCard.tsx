@@ -16,6 +16,20 @@ export const StorageStatsCard: React.FC<StorageStatsCardProps> = ({
   const { departments } = useTenantAdminContext();
   const [unit, setUnit] = useState<'GB' | 'TB'>('GB');
 
+  const allocationProviders = Array.from(
+    new Set(
+      (tenant.allocations ?? [])
+        .map((a) => a.storageProviderName?.trim())
+        .filter((name): name is string => Boolean(name))
+    )
+  );
+  const providerNames =
+    allocationProviders.length > 0
+      ? allocationProviders
+      : tenant.storageProviderName?.trim()
+        ? [tenant.storageProviderName.trim()]
+        : [];
+
   // Real Quota from DB (storageQuotaBytes) with fallback to TB conversion
   const totalAllocatedGB = tenant.storageQuotaBytes
     ? Math.max(0.1, Number((tenant.storageQuotaBytes / (1024 ** 3)).toFixed(2)))
@@ -50,14 +64,10 @@ export const StorageStatsCard: React.FC<StorageStatsCardProps> = ({
             <HardDrive className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center flex-wrap gap-2">
               <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
                 Kho lưu trữ tổng (Managed Storage Pool)
               </h3>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                {tenant.storageProviderName ? `Cloud: ${tenant.storageProviderName}` : 'Cloud Storage Pool'}
-              </span>
             </div>
           </div>
         </div>
@@ -66,21 +76,19 @@ export const StorageStatsCard: React.FC<StorageStatsCardProps> = ({
         <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 text-xs font-semibold text-slate-600 self-start sm:self-auto">
           <button
             onClick={() => setUnit('GB')}
-            className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-              unit === 'GB'
-                ? 'bg-white text-blue-600 shadow-2xs font-bold'
-                : 'hover:text-slate-900'
-            }`}
+            className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${unit === 'GB'
+              ? 'bg-white text-blue-600 shadow-2xs font-bold'
+              : 'hover:text-slate-900'
+              }`}
           >
             GB
           </button>
           <button
             onClick={() => setUnit('TB')}
-            className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-              unit === 'TB'
-                ? 'bg-white text-blue-600 shadow-2xs font-bold'
-                : 'hover:text-slate-900'
-            }`}
+            className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${unit === 'TB'
+              ? 'bg-white text-blue-600 shadow-2xs font-bold'
+              : 'hover:text-slate-900'
+              }`}
           >
             TB
           </button>
@@ -101,8 +109,8 @@ export const StorageStatsCard: React.FC<StorageStatsCardProps> = ({
             <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
               {totalAllocatedGB > 0
                 ? (unit === 'GB'
-                    ? `${totalUsedGB.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} GB`
-                    : `${(totalUsedGB / 1024).toFixed(3)} TB`)
+                  ? `${totalUsedGB.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} GB`
+                  : `${(totalUsedGB / 1024).toFixed(3)} TB`)
                 : '0 GB'}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
@@ -143,7 +151,7 @@ export const StorageStatsCard: React.FC<StorageStatsCardProps> = ({
           </span>
           <span className="hidden sm:inline text-slate-300">•</span>
           <span className="text-slate-500 font-mono text-[11px]">
-            Cloud Provider: {tenant.storageProviderName || 'Default Local Storage'}
+            Cloud Provider: {providerNames.length > 0 ? providerNames.join(', ') : 'Default Local Storage'}
           </span>
         </div>
       </div>

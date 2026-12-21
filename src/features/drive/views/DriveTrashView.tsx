@@ -139,7 +139,7 @@ export const DriveTrashView: React.FC<DriveTrashViewProps> = ({
       onChanged?.();
       await loadTrash();
     } catch (e: any) {
-      showNotification(e?.response?.data?.message || 'Khôi phục thất bại.', 'error');
+      showNotification(e?.response?.data?.detail || e?.response?.data?.error || e?.response?.data?.message || e?.message || 'Khôi phục thất bại.', 'error');
     }
   };
 

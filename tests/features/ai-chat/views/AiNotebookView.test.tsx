@@ -54,6 +54,36 @@ describe('AiNotebookView', () => {
     expect(await screen.findByText('Trích dẫn nguồn (1)')).toBeInTheDocument();
   });
 
+  it('renders assistant markdown bullet lists and bold text without raw asterisks', async () => {
+    vi.spyOn(aiChatApi, 'getNotebooks').mockResolvedValue([
+      { id: 'nb1', name: 'Hướng dẫn', createdAt: '2026-12-21', sourceCount: 1 },
+    ]);
+    vi.spyOn(aiChatApi, 'getSources').mockResolvedValue([]);
+    vi.spyOn(aiChatApi, 'getThreads').mockResolvedValue([
+      { id: 't1', notebookId: 'nb1', title: 'Tạo tổ chức', createdAt: '2026-12-21' },
+    ]);
+    vi.spyOn(aiChatApi, 'getMessages').mockResolvedValue([
+      {
+        id: 'm1',
+        threadId: 't1',
+        role: 'assistant',
+        content: 'Các bước thực hiện:\n\n* Chọn **Tạo Tổ chức mới** [Doc.docx | page:1].\n* Nhập `admin@example.com` để gửi lời mời.',
+        citations: [],
+        isAborted: false,
+        createdAt: '2026-12-21',
+      },
+    ]);
+
+    render(<AiNotebookView />);
+
+    const boldText = await screen.findByText('Tạo Tổ chức mới');
+    expect(boldText.tagName).toBe('STRONG');
+    const codeText = await screen.findByText('admin@example.com');
+    expect(codeText.tagName).toBe('CODE');
+    expect(screen.queryByText(/\*\*Tạo Tổ chức mới\*\*/)).not.toBeInTheDocument();
+    expect(document.querySelectorAll('ul > li').length).toBe(2);
+  });
+
   it('does not crash when API returns empty lists', async () => {
     vi.spyOn(aiChatApi, 'getNotebooks').mockResolvedValue([]);
     render(<AiNotebookView />);

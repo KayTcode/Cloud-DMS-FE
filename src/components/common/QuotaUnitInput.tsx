@@ -52,18 +52,21 @@ export const QuotaUnitInput: React.FC<QuotaUnitInputProps> = ({
   const inputId = useId();
   const currentBytes = unitToBytes(value ?? 0, unit);
   const isOverMax = maxBytes !== undefined && maxBytes >= 0 && value !== null && currentBytes > maxBytes;
-  const isUnderMin = minBytes > 0 && value !== null && currentBytes < minBytes;
+  const isUnderMin = value !== null && currentBytes < minBytes;
   const hasError = !!error || isOverMax || isUnderMin;
 
+  // Sử lý khi nhập số rồi đổi qua bye
   const handleValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     const num = raw.trim() === '' ? NaN : Number(raw);
     if (!Number.isFinite(num) && onEmpty) { onEmpty(unit); return; }
-    const safeNum = Number.isFinite(num) ? num : 0;
+    let safeNum = Number.isFinite(num) ? num : 0;
+    if (minBytes >= 0 && safeNum < 0) safeNum = 0;
     const bytes = unitToBytes(safeNum, unit);
     onChange(safeNum, unit, bytes);
   };
 
+  // Sử lý khi đổi đơn vị
   const handleUnitChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newUnit = e.target.value as QuotaUnit;
     if (newUnit === unit) return;
@@ -117,14 +120,18 @@ export const QuotaUnitInput: React.FC<QuotaUnitInputProps> = ({
             step="any"
             value={value !== null && Number.isFinite(value) ? value : ''}
             required={required}
+            onKeyDown={(e) => {
+              if (minBytes >= 0 && (e.key === '-' || e.key === 'e' || e.key === 'E')) {
+                e.preventDefault();
+              }
+            }}
             onChange={handleValueChange}
             disabled={disabled}
             placeholder={placeholder}
-            className={`w-full text-xs border rounded-lg px-3 py-2 bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 transition-all ${
-              hasError
+            className={`w-full text-xs border rounded-lg px-3 py-2 bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 transition-all ${hasError
                 ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500 text-rose-700 font-bold'
                 : 'border-slate-200 focus:ring-blue-500/20 focus:border-blue-500'
-            } disabled:bg-slate-100 disabled:text-slate-400`}
+              } disabled:bg-slate-100 disabled:text-slate-400`}
           />
           {showHints && equivalentText && !hasError && (
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono pointer-events-none">

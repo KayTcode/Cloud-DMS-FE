@@ -261,14 +261,6 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
                     <strong className="text-slate-900">{result.handoverFolderName}</strong>
                   </div>
                   <div>
-                    Tệp tin đã chuyển giao:{' '}
-                    <strong className="text-slate-900">{result.transferredFilesCount} files</strong>
-                  </div>
-                  <div>
-                    Thư mục đã chuyển giao:{' '}
-                    <strong className="text-slate-900">{result.transferredFoldersCount} folders</strong>
-                  </div>
-                  <div>
                     Phiên upload đã hủy:{' '}
                     <strong className="text-slate-900">{result.abortedUploadSessionsCount}</strong>
                   </div>

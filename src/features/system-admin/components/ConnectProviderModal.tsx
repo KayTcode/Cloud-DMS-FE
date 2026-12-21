@@ -50,26 +50,61 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     latencyMs?: number;
   } | null>(null);
 
-  // Lấy cấu hình Google OAuth từ server (nếu đã cấu hình sẵn) khi mở modal
-  useEffect(() => {
-    if (!isOpen) return;
+  const resetModalState = () => {
+    setProviderType(1);
+    setName('Google Drive Primary');
+    setS3Endpoint('');
+    setS3Bucket('');
+    setS3Region('');
+    setS3AccessKey('');
+    setS3SecretKey('');
+    setS3CapacityGb('');
+    setS3ForcePathStyleOverride(undefined);
+    setGoogleInputMode('oauth');
+    setGoogleJson('');
+    setGoogleClientId('');
+    setGoogleClientSecret('');
+    setGoogleServerConfigured(false);
+    setIsExchangingGoogleCode(false);
     setGoogleOAuthSaved(false);
+    setIsTesting(false);
+    setIsSaving(false);
+    setTestResult(null);
+    lastGoogleCodeRef.current = null;
+  };
+
+  // Reset trạng thái cũ khi đóng modal và lấy cấu hình Google OAuth từ server mỗi lần mở
+  useEffect(() => {
+    if (!isOpen) {
+      resetModalState();
+      return;
+    }
+
+    let cancelled = false;
+    // Lấy config OAuth của Google Drive từ server    
     getGoogleDriveOAuthConfigApi()
       .then((cfg) => {
+        if (cancelled) return;
         setGoogleServerConfigured(!!cfg?.configured);
         if (cfg?.configured && cfg?.clientId) {
           setGoogleClientId(cfg.clientId);
         }
       })
       .catch(() => {
+        if (cancelled) return;
         setGoogleServerConfigured(false);
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
 
   // Lắng nghe sự kiện đăng nhập từ popup Google Drive
+  // Kết nói đến để lấy drive 
   useEffect(() => {
     if (!isOpen) return;
-
+    // Kích hoạt hàm khi mà từ GoogleDuthCallback gửi được message  i
     const handleGoogleAuthMessage = async (event: MessageEvent) => {
       if (event.data?.type === 'GOOGLE_DRIVE_AUTH_CODE' && event.data.code) {
         const code = event.data.code;
@@ -128,6 +163,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
       }
     };
 
+    // Bật sẵn kết nối để nhân message 
     window.addEventListener('message', handleGoogleAuthMessage);
     return () => window.removeEventListener('message', handleGoogleAuthMessage);
   }, [isOpen, googleServerConfigured, googleClientId, googleClientSecret, name, onSuccess]);
@@ -186,6 +222,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     reader.readAsText(file);
   };
 
+  // Sử lý khi đăng nhập bằng GG (validate đầu vào và tạo url oAuth )
   const handleGoogleLogin = () => {
     const effectiveClientId = googleClientId.trim();
     if (!effectiveClientId) {
@@ -215,6 +252,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     const left = window.screenX + (window.outerWidth - width) / 2;
     const top = window.screenY + (window.outerHeight - height) / 2;
 
+    // Mở ra 1 cửa sổ đăng nhập Google 
     const popup = window.open(authUrl, 'GoogleDriveAuth', `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes`);
     if (!popup) {
       setTestResult({
@@ -338,11 +376,10 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                   setName('Google Drive Primary');
                   setTestResult(null);
                 }}
-                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                  providerType === 1
-                    ? 'border-blue-600 bg-blue-50/50 text-blue-900 shadow-xs'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
-                }`}
+                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${providerType === 1
+                  ? 'border-blue-600 bg-blue-50/50 text-blue-900 shadow-xs'
+                  : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                  }`}
               >
                 <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center border border-slate-100 shadow-2xs">
                   <HardDrive className={`w-5 h-5 ${providerType === 1 ? 'text-blue-600' : 'text-slate-500'}`} />
@@ -360,11 +397,10 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                   setName('OneDrive Enterprise');
                   setTestResult(null);
                 }}
-                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                  providerType === 2
-                    ? 'border-blue-600 bg-blue-50/50 text-blue-900 shadow-xs'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
-                }`}
+                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${providerType === 2
+                  ? 'border-blue-600 bg-blue-50/50 text-blue-900 shadow-xs'
+                  : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                  }`}
               >
                 <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center border border-slate-100 shadow-2xs">
                   <Cloud className={`w-5 h-5 ${providerType === 2 ? 'text-blue-600' : 'text-slate-500'}`} />
@@ -382,11 +418,10 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                   setName('Amazon S3 Primary');
                   setTestResult(null);
                 }}
-                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                  providerType === 3
-                    ? 'border-blue-600 bg-blue-50/50 text-blue-900 shadow-xs'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
-                }`}
+                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${providerType === 3
+                  ? 'border-blue-600 bg-blue-50/50 text-blue-900 shadow-xs'
+                  : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                  }`}
               >
                 <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center border border-slate-100 shadow-2xs">
                   <FileCode className={`w-5 h-5 ${providerType === 3 ? 'text-blue-600' : 'text-slate-500'}`} />
@@ -401,7 +436,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
 
           {/* Provider Name */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tên gợi nhớ của Kho lưu trữ</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tên Kho lưu trữ</label>
             <input
               type="text"
               required
@@ -535,9 +570,8 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                       setGoogleInputMode('oauth');
                       setTestResult(null);
                     }}
-                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-                      googleInputMode === 'oauth' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${googleInputMode === 'oauth' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600'
+                      }`}
                   >
                     Đăng nhập Google (OAuth2)
                   </button>
@@ -547,9 +581,8 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                       setGoogleInputMode('json');
                       setTestResult(null);
                     }}
-                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-                      googleInputMode === 'json' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${googleInputMode === 'json' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600'
+                      }`}
                   >
                     Dán JSON thủ công
                   </button>
@@ -670,9 +703,8 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
           {/* Test Connection Banner */}
           {testResult && (
             <div
-              className={`p-3.5 rounded-xl border flex items-start gap-3 ${
-                testResult.success ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'
-              }`}
+              className={`p-3.5 rounded-xl border flex items-start gap-3 ${testResult.success ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
             >
               {testResult.success ? (
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />

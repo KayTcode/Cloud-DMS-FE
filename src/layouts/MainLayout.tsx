@@ -133,6 +133,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
     // Default SystemAdmin (Quản trị viên toàn hệ thống)
     switch (activeNav) {
+      case 'change-password':
+        return 'Đổi mật khẩu';
       case 'hub':
         return 'Trung tâm điều khiển';
       case 'tenants':

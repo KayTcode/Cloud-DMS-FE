@@ -2,6 +2,7 @@ export * from './types/quota.types';
 export * from './api/quotaApi';
 export * from './components/QuotaStatusBadge';
 export * from './components/RequestQuotaModal';
+export * from './components/EditQuotaRequestModal';
 export * from './components/DecideQuotaModal';
 export * from './components/PendingQuotaTable';
 export * from './components/PendingQuotaBanner';

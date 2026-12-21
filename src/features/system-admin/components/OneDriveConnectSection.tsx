@@ -96,6 +96,7 @@ export const OneDriveConnectSection: React.FC<OneDriveConnectSectionProps> = ({ 
     const left = window.screenX + (window.outerWidth - width) / 2;
     const top = window.screenY + (window.outerHeight - height) / 2;
 
+    // Mở pop up trỏ đến Microsoft Identity Platform
     window.open(authUrl, 'MicrosoftOneDriveAuth', `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes`);
   };
 

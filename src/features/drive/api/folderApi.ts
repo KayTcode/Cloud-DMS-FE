@@ -1,5 +1,7 @@
+import { renameFailure } from './renameOutcome';
 import apiClient from '@/api/axiosClient';
 import { API_ENDPOINTS } from '@/api/endpoints';
+import { MoveOutcomeError } from '@/api/moveOutcome';
 import {
   FolderChildrenResponse,
   FolderDto,
@@ -64,19 +66,46 @@ export const folderApi = {
     })
       .then(normalizeFolderResponse),
 
-  renameFolder: (folderId: string, payload: RenameFolderPayload) =>
-    apiClient.patch<FolderDto>(API_ENDPOINTS.FOLDERS.RENAME(folderId), payload)
-      .then(normalizeFolderResponse),
+  renameFolder: (folderId: string, payload: RenameFolderPayload, requestKey: string = crypto.randomUUID()) => {
+    const config = { timeout: 180000, headers: { 'Idempotency-Key': requestKey }, moveOutcomeSensitive: true };
+    return apiClient.patch<FolderDto>(API_ENDPOINTS.FOLDERS.RENAME(folderId), payload, config).then(response => {
+      try {
+        const result = normalizeFolderResponse(response);
+        if (result.id !== folderId || result.name !== payload.name.trim()) throw new Error();
+        return result;
+      } catch { throw new MoveOutcomeError('Chưa xác nhận được kết quả đổi tên. Hãy kiểm tra trạng thái.', true); }
+    }).catch(renameFailure);
+  },
 
-  moveFolder: (folderId: string, payload: MoveFolderPayload) =>
-    apiClient.post<FolderDto>(API_ENDPOINTS.FOLDERS.MOVE(folderId), payload, { timeout: 180000 })
-      .then(normalizeFolderResponse)
+  moveFolder: (folderId: string, payload: MoveFolderPayload, requestKey: string = crypto.randomUUID()) => {
+    const config = {
+      timeout: 180000, headers: { 'Idempotency-Key': requestKey }, moveOutcomeSensitive: true,
+    };
+    return apiClient.post<FolderDto>(API_ENDPOINTS.FOLDERS.MOVE(folderId), payload, config)
+      .then(response => {
+        try {
+          const result = normalizeFolderResponse(response);
+          if (result.id !== folderId || result.parentFolderId !== payload.targetParentFolderId) throw new Error();
+          return result;
+        } catch { throw new MoveOutcomeError('Chưa xác nhận được kết quả di chuyển thư mục. Hãy kiểm tra trạng thái.', true); }
+      })
       .catch((error: any) => {
         if (['ECONNABORTED', 'ERR_NETWORK', 'ERR_CANCELED'].includes(error?.code)) {
-          throw new Error('Chưa xác nhận được kết quả di chuyển. Vui lòng tải lại danh sách và kiểm tra trạng thái thao tác trước khi thử lại.');
+          throw new MoveOutcomeError('Chưa xác nhận được kết quả di chuyển. Vui lòng kiểm tra trạng thái trước khi thử lại.', true);
         }
         throw error;
-      }),
+      });
+  },
+
+  checkMove: async (folderId: string, destinationId: string | null, requestKey: string): Promise<'Completed' | 'RolledBack' | 'NotFound'> => {
+    const response: any = await apiClient.get('/storage-moves', { params: { requestKey } });
+    const rows = response?.value ?? response?.data ?? response;
+    if (!Array.isArray(rows) || rows.length > 1 || rows.some(row => row.resourceId !== folderId || row.isFolder !== true
+      || (row.destinationId ?? null) !== destinationId)) throw new Error('Không thể xác nhận trạng thái di chuyển thư mục.');
+    if (rows.length === 0) return 'NotFound';
+    if (rows[0].state === 'Completed' || rows[0].state === 'RolledBack') return rows[0].state;
+    throw new Error('Thao tác vẫn đang xử lý hoặc khôi phục. Vui lòng kiểm tra lại sau.');
+  },
 
   // DELETE /folders/{id} là xoá mềm (vào thùng rác); xoá vĩnh viễn là {id}/purge.
   trashFolder: (folderId: string) =>

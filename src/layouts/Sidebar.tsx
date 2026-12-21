@@ -17,6 +17,7 @@ import {
   FolderOpen,
   Sparkles,
   Clock,
+  KeyRound,
 } from 'lucide-react';
 import { NavItem } from '@/features/tenants/types';
 import { useAuth } from '@/context/AuthContext';
@@ -102,6 +103,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'quota-requests', label: 'Duyệt quota', icon: ClipboardCheck },
         { id: 'storage-providers', label: 'Storage Providers', icon: HardDrive },
         { id: 'audit-logs', label: 'Audit Logs', icon: FileText },
+        { id: 'change-password', label: 'Đổi mật khẩu', icon: KeyRound },
       ];
     }
     // Menu cho Quản trị viên Tenant (Công ty / Khách hàng doanh nghiệp)

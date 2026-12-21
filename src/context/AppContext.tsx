@@ -264,6 +264,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setQuotaRefreshVersion((v) => v + 1);
   }, []);
 
+  // Lấy các thông báo về các lơi mời duyệt quota 
   const refreshPendingQuotaCount = useCallback(async () => {
     const role = authUser?.role;
     if (role !== 'SystemAdmin' && role !== 'TenantAdmin' && role !== 'DepartmentAdmin') {
@@ -385,10 +386,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         `${newNotif.title}: ${newNotif.content}`,
         canQuickNavigate
           ? {
-              actionLabel: newNotif.type === 'QuotaRequest' ? 'Duyệt ngay' : 'Xem chi tiết',
-              onAction: () => navigateFromNotificationRef.current(newNotif),
-              durationMs: 6500,
-            }
+            actionLabel: newNotif.type === 'QuotaRequest' ? 'Duyệt ngay' : 'Xem chi tiết',
+            onAction: () => navigateFromNotificationRef.current(newNotif),
+            durationMs: 6500,
+          }
           : undefined
       );
     });

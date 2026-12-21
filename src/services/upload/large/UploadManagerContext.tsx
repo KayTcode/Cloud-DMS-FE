@@ -1,4 +1,5 @@
 import { packageLargeFile } from './storageZip64';
+import { toRetentionFields } from '@/components/upload/RetentionSelector';
 /**
  * Context quản lý toàn cục các phiên upload file lớn: giữ danh sách
  * `UploadTask`, khởi tạo/điều khiển `LargeFileUploader` qua `createTransport`,
@@ -230,7 +231,8 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
             replaceFileId: target.replaceFileId ?? null,
             drive: target.drive ?? null,
             departmentId: target.departmentId ?? null,
-            retentionDays: target.retentionDays ?? null,
+            retentionDays: toRetentionFields(target.retentionDays).retentionDays ?? null,
+            neverExpires: toRetentionFields(target.retentionDays).neverExpires ?? false,
             archiveKind: 'file',
           },
           idempotencyKey
@@ -283,7 +285,8 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           replaceFileId: target.replaceFileId ?? null,
           drive: target.drive ?? null,
           departmentId: target.departmentId ?? null,
-          retentionDays: target.retentionDays ?? null,
+          retentionDays: toRetentionFields(target.retentionDays).retentionDays ?? null,
+            neverExpires: toRetentionFields(target.retentionDays).neverExpires ?? false,
           archiveKind: 'file',
         },
         idempotencyKey

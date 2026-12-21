@@ -44,8 +44,6 @@ export const API_ENDPOINTS = {
     REVOKE_SHARE: (id: string, recipientId: string) => `/files/${id}/share/${recipientId}`,
     DOWNLOAD: (id: string) => `/files/${id}/download`,
     DELETE: (id: string) => `/files/${id}`,
-    PERMANENT_DELETE: (id: string) => `/files/${id}/permanent`,
-    EXPIRING: '/files/expiring',
     MY_EXPIRING: '/files/my-expiring',
   },
   DEPARTMENT: {

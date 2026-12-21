@@ -705,24 +705,12 @@ export const TenantAdminProvider: React.FC<{ children: ReactNode }> = ({ childre
       // Lưu ref để merge nếu loadDepartmentsData nạp về trước khi server xử lý xong
       pendingCreatedUserRef.current = createdAdmin;
 
-      if (payload.departmentId) {
-        setDepartments((prev) =>
-          prev.map((dept) => {
-            if (dept.id === payload.departmentId || dept.name === payload.departmentId) {
-              return { ...dept, lead: createdAdmin.name, adminEmail: createdAdmin.email, headCount: dept.headCount + 1 };
-            }
-            return dept;
-          })
-        );
-      }
-
       setTenant((prev) => ({ ...prev, usersCount: prev.usersCount + 1 }));
 
-      const deptLabel = payload.departmentId ? `phòng ban ${createdAdmin.department}` : 'Tenant (Chưa gán phòng ban)';
       setEvents((prev) => [
         {
           id: `evt-${Date.now()}`,
-          text: `Department Admin ${createdAdmin.name} (${createdAdmin.email}) được tạo cho ${deptLabel}`,
+          text: `Department Admin ${createdAdmin.name} (${createdAdmin.email}) được tạo cho Tenant (Chưa gán phòng ban)`,
           timeAgo: 'Just now',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           type: 'user',

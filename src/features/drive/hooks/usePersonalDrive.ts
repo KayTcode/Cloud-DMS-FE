@@ -8,6 +8,7 @@ import type { DriveItem } from '../types';
 import { folderApi } from '../api/folderApi';
 import { driveApi } from '../api/driveApi';
 import { fileMoveApi } from '../api/fileMoveApi';
+import { MoveOutcomeError } from '@/api/moveOutcome';
 import { mapDriveResponseToItems } from '../api/driveItemMapper';
 import { useDriveBatchUpload } from '@/features/file-upload';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
@@ -299,27 +300,30 @@ export function usePersonalDrive({
   }, [currentFolderId, searchQuery, fetchData, notify, onQuotaChanged]);
 
   /** Đổi tên tệp — cập nhật state local ngay để UI phản hồi nhanh. */
-  const renameFile = useCallback(async (id: string, name: string) => {
+  const renameFile = useCallback(async (id: string, name: string, requestKey?: string) => {
     if (!name.trim()) { notify('error', 'Tên tệp không hợp lệ.'); return; }
     try {
-      await driveApi.renameFile(id, name.trim());
+      await driveApi.renameFile(id, name.trim(), requestKey);
       setItems((prev) => prev.map((i) => i.id === id ? { ...i, name: name.trim() } : i));
       notify('success', 'Đã đổi tên tệp thành công!');
     } catch (err: any) {
       notify('error', extractApiError(err, 'Đổi tên tệp thất bại.'));
+      throw err;
     }
   }, [notify]);
 
   /** Đổi tên thư mục — tải lại danh sách để breadcrumb và tree chính xác. */
-  const renameFolder = useCallback(async (id: string, name: string) => {
+  const renameFolder = useCallback(async (id: string, name: string, requestKey?: string) => {
     try {
-      await folderApi.renameFolder(id, { name: name.trim() });
-      await fetchData(currentFolderId, searchQuery);
+      await folderApi.renameFolder(id, { name: name.trim() }, requestKey);
+      try { await refreshAfterMove(); }
+      catch { throw new MoveOutcomeError('Tên đã được lưu nhưng chưa tải lại được danh sách. Vui lòng kiểm tra trạng thái.', true); }
       notify('success', 'Đã đổi tên thư mục thành công!');
     } catch (err: any) {
       notify('error', extractApiError(err, 'Đổi tên thư mục thất bại.'));
+      throw err;
     }
-  }, [currentFolderId, searchQuery, fetchData, notify]);
+  }, [refreshAfterMove, notify]);
 
   /** Tạo thư mục mới. */
   const createFolder = useCallback(async (name: string, parentId?: string | null) => {
@@ -330,11 +334,12 @@ export function usePersonalDrive({
   }, [currentFolderId, searchQuery, fetchData, notify, departmentId]);
 
   /** Di chuyển thư mục sang thư mục cha khác. */
-  const moveFolder = useCallback(async (folderId: string, targetParentId: string | null) => {
-    await folderApi.moveFolder(folderId, { targetParentFolderId: targetParentId });
-    await fetchData(currentFolderId, searchQuery);
+  const moveFolder = useCallback(async (folderId: string, targetParentId: string | null, requestKey?: string) => {
+    await folderApi.moveFolder(folderId, { targetParentFolderId: targetParentId }, requestKey);
+    try { await refreshAfterMove(); }
+    catch { throw new MoveOutcomeError('Thư mục đã di chuyển nhưng chưa tải lại được danh sách. Hãy kiểm tra trạng thái.', true); }
     notify('success', 'Di chuyển thư mục thành công!');
-  }, [currentFolderId, searchQuery, fetchData, notify]);
+  }, [refreshAfterMove, notify]);
 
   /** Tiếp nhận bàn giao thư mục (F2). */
   const confirmHandover = useCallback(async (folderId: string) => {

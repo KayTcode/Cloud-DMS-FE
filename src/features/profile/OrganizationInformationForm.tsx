@@ -26,7 +26,8 @@ export function OrganizationInformationForm({ kind, onSaved }: { kind: Organizat
     e.preventDefault(); if (!value || busy.current) return;
     busy.current = true; setSaving(true); setError(''); setMessage('');
     try {
-      const saved = await saveOrganizationInformation(kind, value); setValue(saved);
+      const saved = await saveOrganizationInformation(kind, kind === 'department'
+        ? { code: value.code, name: value.name } : value); setValue(saved);
       if (kind === 'tenant') updateUser({ tenantName: saved.name });
       setMessage('Đã lưu thông tin.');
       try { await onSaved?.(); } catch { setError('Đã lưu thông tin. Vui lòng tải lại để cập nhật màn hình tổng quan.'); }
@@ -46,7 +47,7 @@ export function OrganizationInformationForm({ kind, onSaved }: { kind: Organizat
         <fieldset disabled={saving} className="max-w-2xl space-y-3">
           <label className={`${profileLabel} max-w-xs`}>Mã định danh<input className={profileInput} required maxLength={50} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" value={value.code} onChange={e => { setMessage(''); setValue({ ...value, code: e.target.value }); }} /></label>
           <label className={profileLabel}>Tên<input className={profileInput} required maxLength={200} value={value.name} onChange={e => { setMessage(''); setValue({ ...value, name: e.target.value }); }} /></label>
-          <label className={profileLabel}>Mô tả<textarea rows={3} className={`${profileInput} h-auto min-h-20 resize-y py-2`} maxLength={500} value={value.description ?? ''} onChange={e => { setMessage(''); setValue({ ...value, description: e.target.value || null }); }} /></label>
+          {kind === 'tenant' && <label className={profileLabel}>Mô tả<textarea rows={3} className={`${profileInput} h-auto min-h-20 resize-y py-2`} maxLength={500} value={value.description ?? ''} onChange={e => { setMessage(''); setValue({ ...value, description: e.target.value || null }); }} /></label>}
         </fieldset>
         <div className="border-t border-slate-100 pt-3"><button type="submit" disabled={saving} className={profileButton}>
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}

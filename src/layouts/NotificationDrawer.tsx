@@ -201,38 +201,35 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </div>
         </div>
 
-        {/* Filter Chips */}
+        {/* Các phần filter  */}
         <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setFilter('all')}
-            className={`px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-              filter === 'all'
+            className={`px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${filter === 'all'
                 ? 'bg-blue-600 text-white shadow-2xs'
                 : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
-            }`}
+              }`}
           >
             Tất cả ({items.length})
           </button>
           <button
             type="button"
             onClick={() => setFilter('unread')}
-            className={`px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-              filter === 'unread'
+            className={`px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${filter === 'unread'
                 ? 'bg-blue-600 text-white shadow-2xs'
                 : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
-            }`}
+              }`}
           >
             Chưa đọc ({unreadCount})
           </button>
           <button
             type="button"
             onClick={() => setFilter('quota')}
-            className={`px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-              filter === 'quota'
+            className={`px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${filter === 'quota'
                 ? 'bg-blue-600 text-white shadow-2xs'
                 : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
-            }`}
+              }`}
           >
             Quota &amp; Duyệt ({quotaCount})
           </button>
@@ -272,11 +269,10 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   if (!n.isRead) onItemClick(n.id);
                   onNavigate?.(n);
                 }}
-                className={`group p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                  n.isRead
+                className={`group p-3.5 rounded-2xl border transition-all cursor-pointer ${n.isRead
                     ? 'border-slate-200/80 bg-white hover:bg-slate-50/80 text-slate-600'
                     : 'border-blue-200/90 bg-blue-50/30 hover:bg-blue-50/60 text-slate-900 shadow-2xs ring-1 ring-blue-100/50'
-                }`}
+                  }`}
               >
                 <div className="flex items-start gap-3">
                   <NotificationIconBadge type={n.type} />

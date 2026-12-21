@@ -1,4 +1,5 @@
 import { fileMoveApi } from '@/features/drive/api/fileMoveApi';
+import { MoveOutcomeError } from '@/api/moveOutcome';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { FolderOpen, Trash2 } from 'lucide-react';
 import { useDepartment } from '../context/DepartmentContext';
@@ -17,7 +18,6 @@ import { uploadSelection } from '@/services/upload/large/uploadSelection';
 import { useUploadManager, type UploadTarget } from '@/services/upload/large/UploadManagerContext';
 import { UNSCANNED_DOWNLOAD_DISABLED_MESSAGE } from '@/services/download/linkDownload';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
-import { DEFAULT_RETENTION_DAYS } from '@/components/upload/RetentionSelector';
 import { UploadRetentionConfirmModal } from '@/components/upload/UploadRetentionConfirmModal';
 import { FileConflictModal } from '@/components/upload/FileConflictModal';
 import { useFileConflictResolver, type PreparedUploadItem } from '@/features/file-upload';
@@ -110,13 +110,20 @@ export const SharedStoreView: React.FC = () => {
     setCurrentFolderId(id);
   };
 
-  const handleRenameFolder = async (folderId: string, newName: string) => {
+  const handleRenameFolder = async (folderId: string, newName: string, requestKey?: string) => {
     try {
-      await folderApi.renameFolder(folderId, { name: newName });
-      await fetchFolders(currentFolderId);
+      await folderApi.renameFolder(folderId, { name: newName }, requestKey);
+      try {
+        const scope = moveScope;
+        const res = await folderApi.getDriveChildren('shared', { departmentId: deptId, folderId: currentFolderId });
+        if (moveScopeRef.current !== scope) throw new Error();
+        setApiFolders(res.folders); setBreadcrumb(res.breadcrumb ?? []); setIsReadOnly(res.isReadOnly ?? false);
+        setDriveItems(mapDriveChildrenToItems(res, { ownerFallback: 'Phòng ban' }).filter(i => i.type === 'file'));
+      } catch { throw new MoveOutcomeError('Tên đã được lưu nhưng chưa tải lại được danh sách. Vui lòng kiểm tra trạng thái.', true); }
       showNotification('Đã đổi tên thư mục thành công!', 'success');
     } catch (err: any) {
       showNotification(apiErrorMessage(err, 'Đổi tên thư mục thất bại.'), 'error');
+      throw err;
     }
   };
 
@@ -124,16 +131,22 @@ export const SharedStoreView: React.FC = () => {
     setMovingFolder(folder);
   };
 
-  const handleConfirmMove = async (targetFolderId: string | null) => {
+  const handleConfirmMove = async (targetFolderId: string | null, requestKey: string) => {
     if (!movingFolder) return;
     try {
-      await folderApi.moveFolder(movingFolder.id, { targetParentFolderId: targetFolderId });
-      await fetchFolders(currentFolderId);
+      await folderApi.moveFolder(movingFolder.id, { targetParentFolderId: targetFolderId }, requestKey);
+      try {
+        const scope = moveScope;
+        const res = await folderApi.getDriveChildren('shared', { departmentId: deptId, folderId: currentFolderId });
+        if (moveScopeRef.current !== scope) throw new Error();
+        setApiFolders(res.folders); setBreadcrumb(res.breadcrumb ?? []); setIsReadOnly(res.isReadOnly ?? false);
+        setDriveItems(mapDriveChildrenToItems(res, { ownerFallback: 'Phòng ban' }).filter(i => i.type === 'file'));
+      } catch { throw new MoveOutcomeError('Thư mục đã di chuyển nhưng chưa tải lại được danh sách. Hãy kiểm tra trạng thái.', true); }
       showNotification(`Đã di chuyển thư mục "${movingFolder.name}" thành công!`, 'success');
+      setMovingFolder(null);
     } catch (err: any) {
       showNotification(apiErrorMessage(err, 'Di chuyển thư mục thất bại.'), 'error');
-    } finally {
-      setMovingFolder(null);
+      throw err;
     }
   };
 
@@ -147,18 +160,25 @@ export const SharedStoreView: React.FC = () => {
     }
   };
 
-  const handleRenameFile = async (fileId: string, name: string) => {
+  const handleRenameFile = async (fileId: string, name: string, requestKey?: string) => {
     if (!name.trim()) {
       showNotification('Tên tệp không hợp lệ.', 'error');
       return;
     }
     try {
-      await driveApi.renameFile(fileId, name.trim());
-      await fetchFolders(currentFolderId);
+      await driveApi.renameFile(fileId, name.trim(), requestKey);
+      try {
+        const scope = moveScope;
+        const res = await folderApi.getDriveChildren('shared', { departmentId: deptId, folderId: currentFolderId });
+        if (moveScopeRef.current !== scope) throw new Error();
+        setApiFolders(res.folders); setBreadcrumb(res.breadcrumb ?? []); setIsReadOnly(res.isReadOnly ?? false);
+        setDriveItems(mapDriveChildrenToItems(res, { ownerFallback: 'Phòng ban' }).filter(i => i.type === 'file'));
+      } catch { throw new MoveOutcomeError('Tên đã được lưu nhưng chưa tải lại được danh sách. Vui lòng kiểm tra trạng thái.', true); }
       showNotification('Đã đổi tên tệp thành công!', 'success');
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Đổi tên tệp thất bại.';
       showNotification(msg, 'error');
+      throw err;
     }
   };
 
@@ -198,7 +218,7 @@ export const SharedStoreView: React.FC = () => {
     preparedItems: PreparedUploadItem[],
     directories: string[],
     isDirect: boolean,
-    retentionDays: number = DEFAULT_RETENTION_DAYS
+    retentionDays: number
   ) => {
     const deps = createUploadDepsWithProgress();
     try {
@@ -375,6 +395,7 @@ export const SharedStoreView: React.FC = () => {
       )}
 
       <ArchiveExplorerBoundary file={archiveFile} onClose={() => setArchiveFile(null)} rootLabel="Kho chung"
+        onSharePackage={canShare && archiveFile ? () => setShareItem(archiveFile) : undefined}
         onPackageUpdated={() => { void fetchFolders(currentFolderId); void refreshData(); }}
         parentBreadcrumb={breadcrumb} onNavigateParent={handleNavigateFolder}
         onDownloadPackage={() => archiveFile ? driveApi.downloadFile(archiveFile.id, archiveFile.name, archiveFile.archiveKind) : undefined}>
@@ -482,6 +503,7 @@ export const SharedStoreView: React.FC = () => {
         item={movingFolder ? { id: movingFolder.id, name: movingFolder.name, type: 'folder' } : null}
         driveKind="DepartmentShared"
         driveOwnerId={deptId}
+        actorId={authUser?.id}
         onClose={() => setMovingFolder(null)}
         onMove={handleConfirmMove}
       />

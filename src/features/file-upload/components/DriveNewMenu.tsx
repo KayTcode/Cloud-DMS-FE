@@ -121,6 +121,7 @@ export const DriveNewMenu: React.FC<DriveNewMenuProps> = ({
                 <Folder className="w-4 h-4 text-amber-500 shrink-0" />
                 <span>Tải thư mục lên</span>
               </button>
+              <p className="px-3 pb-2 text-[11px] leading-relaxed text-slate-500">Folder đẩy lên sẽ được zip lại và được thao tác như 1 file hoàn chỉnh</p>
             </>
           )}
         </div>

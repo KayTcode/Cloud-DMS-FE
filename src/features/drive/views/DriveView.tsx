@@ -1,3 +1,4 @@
+import { useResourceRename } from '../hooks/useResourceRename';
 import { pickDirectory } from '../api/pickDirectory';
 import { isArchivePackage, isOpenableArchive, displayFileName } from '@/features/drive/utils/archiveItem';
 import React, { useState, useRef, useEffect } from 'react';
@@ -81,7 +82,7 @@ interface DriveViewProps {
   folders?: FolderDto[];
   breadcrumb?: BreadcrumbItem[];
   onNavigateFolder?: (id: string | null) => void;
-  onRenameFolder?: (folderId: string, newName: string) => Promise<void>;
+  onRenameFolder?: (folderId: string, newName: string, requestKey?: string) => Promise<void>;
   onMoveFolder?: (folder: FolderDto) => void;
   onMoveFile?: (fileId: string, destination: string | null, key: string) => Promise<FileMoveResult>;
   onRefreshAfterMove?: () => Promise<void>;
@@ -95,7 +96,7 @@ interface DriveViewProps {
   readOnlyBannerText?: string;
   onConfirmHandover?: (folderId: string) => Promise<void>;
   // File rename (F2b)
-  onRenameFile?: (fileId: string, newName: string) => Promise<void>;
+  onRenameFile?: (fileId: string, newName: string, requestKey?: string) => Promise<void>;
   onRefreshItems?: () => void;
   // F7: learned reactively from the first 403 the org-level download policy
   // returns (not fetched proactively) — disables the download buttons with
@@ -195,6 +196,9 @@ export const DriveView: React.FC<DriveViewProps> = ({
   const [renameFileError, setRenameFileError] = useState('');
   const [fileMenuOpenId, setFileMenuOpenId] = useState<string | null>(null);
 
+  const rename = useResourceRename(`${currentUser.id}:${driveKind}:${driveOwnerId}`, onRenameFile, onRenameFolder, () => {
+    setRenamingFolderId(null); setRenamingFileId(null); setRenameFileError('');
+  });
   // Tách tên và extension để user chỉ sửa phần tên, không đổi được extension
   const splitExt = (name: string): [string, string] => {
     const i = name.lastIndexOf('.');
@@ -676,21 +680,10 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               autoFocus
                               value={renameValue}
                               onChange={(e) => setRenameValue(e.target.value)}
+                              disabled={rename.busy || rename.needsCheck || Boolean(rename.intent)}
                               onKeyDown={async (e) => {
-                                if (e.key === 'Enter') {
-                                  if (renameValue.trim() && onRenameFolder) {
-                                    await onRenameFolder(folder.id, renameValue.trim());
-                                  }
-                                  setRenamingFolderId(null);
-                                } else if (e.key === 'Escape') {
-                                  setRenamingFolderId(null);
-                                }
-                              }}
-                              onBlur={async () => {
-                                if (renameValue.trim() && onRenameFolder) {
-                                  await onRenameFolder(folder.id, renameValue.trim());
-                                }
-                                setRenamingFolderId(null);
+                                if (e.key === 'Enter') { e.preventDefault(); await rename.submit(true, folder.id, renameValue); }
+                                else if (e.key === 'Escape' && !rename.busy) setRenamingFolderId(null);
                               }}
                               onClick={(e) => e.stopPropagation()}
                               className="text-xs font-semibold text-slate-900 border border-blue-400 rounded px-1 py-0.5 w-full focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -878,32 +871,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                       setRenameFileValue(e.target.value);
                                       setRenameFileError('');
                                     }}
-                                    onKeyDown={async (e) => {
-                                      if (e.key === 'Enter') {
-                                        const trimmed = renameFileValue.trim();
-                                        if (!trimmed) {
-                                          setRenameFileError('Tên tệp không hợp lệ.');
-                                          return;
-                                        }
-                                        if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
-                                        setRenamingFileId(null);
-                                        setRenameFileError('');
-                                      } else if (e.key === 'Escape') {
-                                        setRenamingFileId(null);
-                                        setRenameFileError('');
-                                      }
-                                    }}
-                                    onBlur={async () => {
-                                      const trimmed = renameFileValue.trim();
-                                      if (!trimmed) {
-                                        setRenamingFileId(null);
-                                        setRenameFileError('');
-                                        return;
-                                      }
-                                      if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
-                                      setRenamingFileId(null);
-                                      setRenameFileError('');
-                                    }}
+                                    disabled={rename.busy || rename.needsCheck || Boolean(rename.intent)}
+                              onKeyDown={async (e) => {
+                                if (e.key === 'Enter') { e.preventDefault(); await rename.submit(false, file.id, renameFileValue.trim() + renameFileExt); }
+                                else if (e.key === 'Escape' && !rename.busy) setRenamingFileId(null);
+                              }}
                                     onClick={(e) => e.stopPropagation()}
                                     className="text-xs font-bold text-slate-900 border border-blue-400 rounded px-1 py-0.5 w-full focus:outline-none focus:ring-1 focus:ring-blue-500"
                                   />
@@ -952,7 +924,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                           </div>
 
                           {/* Middle: Keywords Tags */}
-                          {(!virtualContents || renderFileActions) && <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                          {(!virtualContents || keywordsList.length > 0) && <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                             {keywordsList.length > 0 ? (
                               <>
                                 <Tag className="w-3 h-3 text-blue-500 shrink-0" />
@@ -1071,32 +1043,11 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                           setRenameFileValue(e.target.value);
                                           setRenameFileError('');
                                         }}
-                                        onKeyDown={async (e) => {
-                                          if (e.key === 'Enter') {
-                                            const trimmed = renameFileValue.trim();
-                                            if (!trimmed) {
-                                              setRenameFileError('Tên tệp không hợp lệ.');
-                                              return;
-                                            }
-                                            if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
-                                            setRenamingFileId(null);
-                                            setRenameFileError('');
-                                          } else if (e.key === 'Escape') {
-                                            setRenamingFileId(null);
-                                            setRenameFileError('');
-                                          }
-                                        }}
-                                        onBlur={async () => {
-                                          const trimmed = renameFileValue.trim();
-                                          if (!trimmed) {
-                                            setRenamingFileId(null);
-                                            setRenameFileError('');
-                                            return;
-                                          }
-                                          if (onRenameFile) await onRenameFile(file.id, trimmed + renameFileExt);
-                                          setRenamingFileId(null);
-                                          setRenameFileError('');
-                                        }}
+                                        disabled={rename.busy || rename.needsCheck || Boolean(rename.intent)}
+                              onKeyDown={async (e) => {
+                                if (e.key === 'Enter') { e.preventDefault(); await rename.submit(false, file.id, renameFileValue.trim() + renameFileExt); }
+                                else if (e.key === 'Escape' && !rename.busy) setRenamingFileId(null);
+                              }}
                                         onClick={(e) => e.stopPropagation()}
                                         onFocus={(e) => e.target.select()}
                                         className="text-xs font-semibold text-slate-900 border border-blue-400 rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -1233,6 +1184,17 @@ export const DriveView: React.FC<DriveViewProps> = ({
         </div>
       )}
 
+      {(renamingFolderId || renamingFileId || rename.intent || rename.error) && <div className="sticky bottom-2 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="region" aria-label="Đổi tên">
+        {rename.error && <p role="alert" className="text-xs text-rose-700">{rename.error}</p>}
+        {rename.busy && <p role="status" className="text-xs">Đang đổi tên trên kho lưu trữ…</p>}
+        {rename.intent && <span className="text-xs">Đổi tên thành: {rename.intent.name}</span>}
+        {rename.needsCheck ? <button disabled={rename.busy} onClick={() => void rename.check()} className="text-xs font-semibold text-blue-700">Kiểm tra trạng thái</button>
+          : <button disabled={rename.busy} className="text-xs font-semibold text-blue-700" onClick={() => {
+            if (rename.intent) void rename.submit(rename.intent.folder, rename.intent.id, rename.intent.name);
+            else if (renamingFolderId) void rename.submit(true, renamingFolderId, renameValue);
+            else if (renamingFileId) void rename.submit(false, renamingFileId, renameFileValue.trim() + renameFileExt);
+          }}>Lưu tên</button>}
+      </div>}
       {/* Bộ Modals quản lý tài liệu và thông tin tệp tập trung */}
       {!virtualContents && <DocumentModalsContainer
         parentFolderId={currentFolderId && !currentFolderId.startsWith('drive-') ? currentFolderId : null}

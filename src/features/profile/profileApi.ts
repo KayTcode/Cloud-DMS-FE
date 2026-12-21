@@ -8,7 +8,7 @@ export interface ProfileFields {
   location: string | null;
   timezone: string | null;
 }
-export interface OrganizationInformation { id: string; code: string; name: string; description: string | null }
+export interface OrganizationInformation { id: string; code: string; name: string; description?: string | null }
 export const changeOwnPassword = async (values: { currentPassword: string; newPassword: string }): Promise<void> => {
   await apiClient.post('/me/password', { currentPassword: values.currentPassword, newPassword: values.newPassword });
 };
@@ -20,4 +20,6 @@ export const saveOwnProfile = async (values: ProfileFields): Promise<void> => {
 export const getOrganizationInformation = (kind: OrganizationKind): Promise<OrganizationInformation> =>
   apiClient.get<any, OrganizationInformation>('/' + kind + '/information');
 export const saveOrganizationInformation = (kind: OrganizationKind, values: Pick<OrganizationInformation, 'code' | 'name' | 'description'>): Promise<OrganizationInformation> =>
-  apiClient.put<any, OrganizationInformation>('/' + kind + '/information', { code: values.code.trim(), name: values.name, description: values.description });
+  apiClient.put<any, OrganizationInformation>('/' + kind + '/information', kind === 'tenant'
+    ? { code: values.code.trim(), name: values.name, description: values.description ?? null }
+    : { code: values.code.trim(), name: values.name });

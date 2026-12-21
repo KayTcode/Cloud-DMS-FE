@@ -26,8 +26,11 @@ vi.mock('@/features/document-submission/api/documentApi', () => ({
 }));
 
 vi.mock('@/components/upload/RetentionSelector', () => ({
-  DEFAULT_RETENTION_DAYS: 30,
-  RetentionSelector: () => <div data-testid="retention-selector" />,
+  // Không còn thời hạn mặc định: mock selector cho phép test chọn rõ 30 ngày
+  toRetentionFields: (d: number | null | undefined) => (d === -1 ? { neverExpires: true } : d && d > 0 ? { retentionDays: d } : {}),
+  RetentionSelector: ({ onChange }: { onChange: (d: number) => void }) => (
+    <button type="button" data-testid="retention-selector" onClick={() => onChange(30)}>chọn 30 ngày</button>
+  ),
 }));
 
 describe('DocumentSubmissionModal conflict check via BE', () => {
@@ -73,6 +76,7 @@ describe('DocumentSubmissionModal conflict check via BE', () => {
     const file = new File(['abc'], 'report.pdf', { type: 'application/pdf' });
     fireEvent.change(fileInput, { target: { files: [file] } });
 
+    fireEvent.click(screen.getByTestId('retention-selector'));
     fireEvent.click(screen.getByRole('button', { name: /Tạo hồ sơ tài liệu/i }));
 
     expect(await screen.findByText('Tùy chọn tải lên')).toBeInTheDocument();
@@ -126,6 +130,7 @@ describe('DocumentSubmissionModal conflict check via BE', () => {
     const file = new File(['abc'], 'report.pdf', { type: 'application/pdf' });
     fireEvent.change(fileInput, { target: { files: [file] } });
 
+    fireEvent.click(screen.getByTestId('retention-selector'));
     fireEvent.click(screen.getByRole('button', { name: /Tạo hồ sơ tài liệu/i }));
     expect(await screen.findByText('Tùy chọn tải lên')).toBeInTheDocument();
 

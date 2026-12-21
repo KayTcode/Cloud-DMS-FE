@@ -7,7 +7,6 @@ import {
   Send,
   Square,
   FileText,
-  MessageSquare,
   AlertCircle,
   CheckCircle2,
   Clock,
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react';
 import { aiChatApi } from '../api/aiChatApi';
 import {
-  AiCitationDto,
   AiMessageDto,
   AiNotebookDto,
   AiNotebookSourceDto,
@@ -24,6 +22,7 @@ import {
   AiThreadDto,
 } from '../types/aiChat.types';
 import { SelectDriveFilesModal } from '../components/SelectDriveFilesModal';
+import { AiMarkdownMessage } from '../components/AiMarkdownMessage';
 
 interface AiNotebookViewProps {
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -101,10 +100,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
   const [notebooks, setNotebooks] = useState<AiNotebookDto[]>([]);
   const [activeNotebook, setActiveNotebook] = useState<AiNotebookDto | null>(null);
   const [sources, setSources] = useState<AiNotebookSourceDto[]>([]);
-  const [threads, setThreads] = useState<AiThreadDto[]>([]);
   const [activeThread, setActiveThread] = useState<AiThreadDto | null>(null);
   const [messages, setMessages] = useState<AiMessageDto[]>([]);
-  const [activeCitations, setActiveCitations] = useState<AiCitationDto[]>([]);
 
   const [newNotebookName, setNewNotebookName] = useState('');
   const [inputMessage, setInputMessage] = useState('');
@@ -157,13 +154,9 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       const safeSources = Array.isArray(srcList) ? srcList : [];
       const safeThreads = Array.isArray(threadList) ? threadList : [];
       setSources(safeSources);
-      setThreads(safeThreads);
-      if (safeThreads.length > 0) {
-        setActiveThread(safeThreads[0]);
-      } else {
-        setActiveThread(null);
+      setActiveThread(safeThreads[0] ?? null);
+      if (safeThreads.length === 0) {
         setMessages([]);
-        setActiveCitations([]);
       }
     } catch (err: any) {
       toastRef.current?.(err?.message || 'Không thể tải dữ liệu Notebook.', 'error');
@@ -178,10 +171,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       void loadNotebookDetails(activeNotebook.id);
     } else {
       setSources([]);
-      setThreads([]);
       setActiveThread(null);
       setMessages([]);
-      setActiveCitations([]);
     }
   }, [activeNotebook?.id, loadNotebookDetails, stopPolling]);
 
@@ -210,6 +201,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
   // Dọn timer khi unmount
   useEffect(() => () => stopPolling(), [stopPolling]);
 
+  // Load các tin nhắn của người dùng 
   useEffect(() => {
     setStreamError(null);
     setSkippedWarning(null);
@@ -222,10 +214,6 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       .then((msgs) => {
         const safeMsgs = Array.isArray(msgs) ? msgs : [];
         setMessages(safeMsgs);
-        const lastAssistant = [...safeMsgs]
-          .reverse()
-          .find((m) => m.role === 'assistant' && Array.isArray(m.citations) && m.citations.length > 0);
-        setActiveCitations(lastAssistant?.citations ?? []);
       })
       .catch((err: any) => toastRef.current?.(err?.message || 'Không thể tải lịch sử chat.', 'error'));
   }, [activeNotebook?.id, activeThread?.id]);
@@ -293,36 +281,6 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     }
   };
 
-  const handleNewThread = async () => {
-    if (!activeNotebook) return;
-    try {
-      const created = await aiChatApi.createThread(activeNotebook.id);
-      if (!created?.id) return;
-      setThreads((prev) => [created, ...prev]);
-      setActiveThread(created);
-      setMessages([]);
-      setActiveCitations([]);
-    } catch (err: any) {
-      toastRef.current?.(err?.message || 'Không thể tạo đoạn chat mới.', 'error');
-    }
-  };
-
-  const handleDeleteThread = async (threadId: string) => {
-    if (!activeNotebook) return;
-    try {
-      await aiChatApi.deleteThread(activeNotebook.id, threadId);
-      setThreads((prev) => {
-        const remaining = prev.filter((t) => t.id !== threadId);
-        if (activeThread?.id === threadId) {
-          setActiveThread(remaining[0] ?? null);
-        }
-        return remaining;
-      });
-    } catch (err: any) {
-      toastRef.current?.(err?.message || 'Không thể xóa đoạn chat.', 'error');
-    }
-  };
-
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeNotebook || isStreaming) return;
@@ -335,6 +293,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     setStreamingText('');
     setIsStreaming(true);
 
+    // Hiện tin nhắn lên màn hình ngay lập tức 
     const optimisticUserMsg: AiMessageDto = {
       id: `temp-${Date.now()}`,
       threadId: activeThread?.id ?? '',
@@ -346,11 +305,13 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
 
+    // Có thể dừng request giữa chừng 
     const controller = new AbortController();
     abortRef.current = controller;
     let resolvedThreadId = activeThread?.id ?? null;
 
     try {
+      // API steam lắng nghe các sự kiện trả về 
       await aiChatApi.streamChat(
         activeNotebook.id,
         { threadId: resolvedThreadId, message: text },
@@ -359,15 +320,13 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
             if (evt.threadId) {
               resolvedThreadId = evt.threadId;
             }
-            if (Array.isArray(evt.citations)) {
-              setActiveCitations(evt.citations);
-            }
             if (Array.isArray(evt.skippedSources) && evt.skippedSources.length > 0) {
               setSkippedWarning(
                 `Có ${evt.skippedSources.length} tài liệu bị bỏ qua (chưa bóc được văn bản hoặc chưa index xong).`,
               );
             }
           } else if ((evt.type === 'token' || (evt.type as string) === 'chunk') && evt.text) {
+            // Nối từng phần AI trả về 
             setStreamingText((prev) => prev + evt.text);
           } else if (evt.type === 'error') {
             setStreamError(evt.message || 'AI không thể xử lý yêu cầu.');
@@ -385,7 +344,6 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
         ]);
         const safeThreads = Array.isArray(threadList) ? threadList : [];
         const safeMsgs = Array.isArray(reloadedMsgs) ? reloadedMsgs : [];
-        setThreads(safeThreads);
         const found = safeThreads.find((t) => t.id === resolvedThreadId) ?? null;
         if (found) setActiveThread(found);
         setMessages(safeMsgs);
@@ -440,9 +398,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
               <div
                 key={nb.id}
                 onClick={() => setActiveNotebook(nb)}
-                className={`px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs ${
-                  activeNotebook?.id === nb.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
-                }`}
+                className={`px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs ${activeNotebook?.id === nb.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
+                  }`}
               >
                 <div className="truncate pr-2">
                   <div className="truncate">{nb.name}</div>
@@ -512,7 +469,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       </aside>
 
       {/* Center column: Chat Stream */}
-      <section className="lg:col-span-6 bg-white border rounded-xl flex flex-col overflow-hidden">
+      <section className="lg:col-span-9 bg-white border rounded-xl flex flex-col overflow-hidden">
         <div className="px-4 py-3 border-b flex items-center justify-between bg-gray-50">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-indigo-600" />
@@ -520,9 +477,6 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
               {activeNotebook ? activeNotebook.name : 'Chọn hoặc tạo Notebook'}
             </span>
           </div>
-          <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium">
-            Ollama · qwen2.5:3b
-          </span>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -549,14 +503,16 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
                     className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
-                      onClick={() => msgCitations.length > 0 && setActiveCitations(msgCitations)}
-                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${
-                        msg.role === 'user'
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-gray-100 text-gray-800 border border-gray-200 cursor-pointer'
-                      }`}
+                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm break-words ${msg.role === 'user'
+                        ? 'bg-indigo-600 text-white whitespace-pre-wrap'
+                        : 'bg-gray-100 text-gray-800 border border-gray-200'
+                        }`}
                     >
-                      <div>{msg.content}</div>
+                      {msg.role === 'assistant' ? (
+                        <AiMarkdownMessage content={msg.content} />
+                      ) : (
+                        <div>{msg.content}</div>
+                      )}
                       {msg.role === 'assistant' && msgCitations.length > 0 && (
                         <div className="mt-2 pt-2 border-t border-gray-200 flex flex-wrap gap-1.5">
                           {msgCitations.map((c, idx) => (
@@ -576,8 +532,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
 
               {streamingText && (
                 <div className="flex justify-start">
-                  <div className="max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words bg-gray-100 text-gray-800 border border-indigo-200">
-                    {streamingText}
+                  <div className="max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm break-words bg-gray-100 text-gray-800 border border-indigo-200">
+                    <AiMarkdownMessage content={streamingText} />
                   </div>
                 </div>
               )}
@@ -600,6 +556,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
           </div>
         )}
 
+        {/* Gửi câu hỏi */}
         <form onSubmit={handleSendMessage} className="p-3 border-t bg-gray-50 flex items-center gap-2">
           <input
             type="text"
@@ -634,75 +591,6 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
           )}
         </form>
       </section>
-
-      {/* Right column: Threads & Citations */}
-      <aside className="lg:col-span-3 bg-white border rounded-xl flex flex-col overflow-hidden">
-        <div className="px-3.5 py-2.5 border-b flex items-center justify-between bg-gray-50">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-            <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Lịch sử hội thoại</span>
-          </div>
-          <button
-            type="button"
-            disabled={!activeNotebook}
-            onClick={() => void handleNewThread()}
-            className="text-xs px-2 py-1 rounded border bg-white hover:bg-gray-100 text-indigo-700 disabled:opacity-50"
-          >
-            + Mới
-          </button>
-        </div>
-
-        <div className="max-h-48 overflow-y-auto border-b divide-y">
-          {threads.length === 0 ? (
-            <p className="text-xs text-gray-400 p-3 text-center">Chưa có đoạn chat.</p>
-          ) : (
-            threads.map((th) => (
-              <div
-                key={th.id}
-                onClick={() => setActiveThread(th)}
-                className={`px-3 py-2 flex items-center justify-between cursor-pointer text-xs ${
-                  activeThread?.id === th.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
-                }`}
-              >
-                <span className="truncate pr-2">{th.title}</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void handleDeleteThread(th.id);
-                  }}
-                  className="p-1 text-gray-400 hover:text-red-600"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="px-3.5 py-2.5 border-b bg-gray-50 text-xs font-semibold text-gray-700">
-          Trích dẫn nguồn ({activeCitations.length})
-        </div>
-        <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-          {activeCitations.length === 0 ? (
-            <p className="text-xs text-gray-400 text-center py-6">
-              Trích dẫn từ tài liệu sẽ hiển thị tại đây khi AI trả lời.
-            </p>
-          ) : (
-            activeCitations.map((cit, idx) => (
-              <div key={`${cit.fileId}-${cit.chunkOrdinal}-${idx}`} className="p-2.5 rounded-lg border bg-gray-50 text-xs space-y-1">
-                <div className="font-semibold text-indigo-700">
-                  [{idx + 1}] {cit.fileName}
-                </div>
-                <div className="text-[11px] text-gray-500">
-                  Vị trí: {cit.location} · Chunk #{cit.chunkOrdinal}
-                </div>
-                <p className="text-gray-700 leading-relaxed">{cit.excerpt}</p>
-              </div>
-            ))
-          )}
-        </div>
-      </aside>
 
       <SelectDriveFilesModal
         isOpen={isSelectModalOpen}

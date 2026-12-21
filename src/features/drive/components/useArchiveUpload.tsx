@@ -12,7 +12,7 @@ const failures: Record<string, string> = {
   EXPIRED: 'Phiên tải lên đã hết hạn.',
 };
 
-export function useArchiveUpload(fileId: string, path: string, revision: number, onComplete: () => void) {
+export function useArchiveUpload(fileId: string, path: string, revision: number, onComplete: () => void, enabled = true) {
   const [context, setContext] = useState<ArchiveUploadContext | null>(null);
   const [job, setJob] = useState<ArchiveUpdateStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,14 +29,16 @@ export function useArchiveUpload(fileId: string, path: string, revision: number,
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     let active = true; setContext(null);
+    if (!enabled) return;
     driveApi.getArchiveUploadContext(fileId).then(value => { if (active) setContext(value); })
       .catch(() => { if (active) setContext(null); });
     return () => { active = false; };
-  }, [fileId, revision]);
+  }, [fileId, revision, enabled]);
   useEffect(() => {
+    if (!enabled) return;
     const id = sessionStorage.getItem(storageKey);
     if (id) { setJob({ id, status: 'Queued' }); setBusy(true); inFlight.current = true; }
-  }, [storageKey]);
+  }, [storageKey, enabled]);
   useEffect(() => {
     if (!job || ['Completed', 'Failed', 'Cancelled'].includes(job.status)) return;
     let active = true;
@@ -83,7 +85,7 @@ export function useArchiveUpload(fileId: string, path: string, revision: number,
     }
   };
   const select = (files: FileList, directories: string[] = []) => {
-    if (!context?.canUpload || inFlight.current || (!files.length && !directories.length)) return;
+    if (!enabled || !context?.canUpload || inFlight.current || (!files.length && !directories.length)) return;
     const selected = Array.from(files);
     if (selected.length > 1000 || selected.reduce((sum, item) => sum + item.size, 0) > context.maxBytes) {
       setError('Lựa chọn vượt giới hạn tải lên.'); return;

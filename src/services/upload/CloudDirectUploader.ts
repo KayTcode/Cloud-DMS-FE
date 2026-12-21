@@ -1,4 +1,5 @@
 import apiClient from '@/api/axiosClient';
+import { toRetentionFields } from '@/components/upload/RetentionSelector';
 import { API_ENDPOINTS } from '@/api/endpoints';
 import { packageForStorage } from './storageZip';
 import { packageLargeFile } from './large/storageZip64';
@@ -64,7 +65,8 @@ export class CloudDirectUploader {
         sizeBytes: file.size,
         folderId: folderId || null,
         replaceFileId: replaceFileId || null,
-        retentionDays: options.retentionDays ?? null,
+        retentionDays: toRetentionFields(options.retentionDays).retentionDays ?? null,
+        neverExpires: toRetentionFields(options.retentionDays).neverExpires ?? false,
       },
       {
         headers: {

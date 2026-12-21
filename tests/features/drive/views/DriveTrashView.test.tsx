@@ -46,6 +46,22 @@ const folderItem = (over: Partial<DriveTrashItem> = {}): DriveTrashItem => ({
 });
 
 describe('DriveTrashView', () => {
+  it.each([
+    new Error('Một hoặc nhiều tệp chưa hoàn tất tải lên kho lưu trữ.'),
+    { response: { data: { error: 'Một hoặc nhiều tệp chưa hoàn tất tải lên kho lưu trữ.' } } },
+    { response: { data: { detail: 'Một hoặc nhiều tệp chưa hoàn tất tải lên kho lưu trữ.' } } },
+  ])('hiển thị lý do khôi phục thất bại và giữ nguyên danh sách', async (error) => {
+    vi.mocked(driveTrashApi.getTrash).mockResolvedValue([folderItem()]);
+    vi.mocked(driveTrashApi.restoreFolder).mockRejectedValue(error);
+    const onChanged = vi.fn();
+    render(<DriveTrashView driveKind="Personal" driveOwnerId="user-1" onChanged={onChanged} />);
+    await screen.findByText('Ho so nhan su');
+    await userEvent.click(screen.getByRole('button', { name: /Khôi phục/i }));
+    expect(await screen.findByText('Một hoặc nhiều tệp chưa hoàn tất tải lên kho lưu trữ.')).toBeInTheDocument();
+    expect(screen.getByText('Ho so nhan su')).toBeInTheDocument();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.mocked(driveTrashApi.getTrash).mockReset();
     vi.mocked(driveTrashApi.restoreFolder).mockReset();

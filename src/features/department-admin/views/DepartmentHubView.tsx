@@ -188,9 +188,8 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
             </div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  percentUsed > 85 ? 'bg-amber-500' : 'bg-blue-600'
-                }`}
+                className={`h-full rounded-full transition-all duration-500 ${percentUsed > 85 ? 'bg-amber-500' : 'bg-blue-600'
+                  }`}
                 style={{ width: `${percentUsed}%` }}
               />
             </div>
@@ -245,13 +244,7 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
         </div>
       </div>
 
-      {/* 2B. Banner cảnh báo nếu có yêu cầu xin quota chờ duyệt */}
-      <PendingQuotaBanner
-        count={effectivePendingCount}
-        title={`Bạn có ${effectivePendingCount} yêu cầu xin thêm dung lượng từ nhân viên đang chờ duyệt`}
-        description="Kiểm tra và phê duyệt hoặc gửi yêu cầu bổ sung hạn mức từ doanh nghiệp."
-        onAction={() => onNavigateTab('quota')}
-      />
+
 
       {/* 3. KHU VỰC CÁC THẺ CHỨC NĂNG CHÍNH (GOOGLE WORKSPACE CARDS) */}
       <div>
@@ -279,11 +272,10 @@ export const DepartmentHubView: React.FC<DepartmentHubViewProps> = ({
                       <Icon className="w-5 h-5 stroke-[2]" />
                     </div>
                     <span
-                      className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                        'isPendingHighlight' in card && card.isPendingHighlight
+                      className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${'isPendingHighlight' in card && card.isPendingHighlight
                           ? 'bg-amber-100 text-amber-800 border-amber-300'
                           : 'bg-slate-100 text-slate-700 border-slate-200/70'
-                      }`}
+                        }`}
                     >
                       {card.badge}
                     </span>
