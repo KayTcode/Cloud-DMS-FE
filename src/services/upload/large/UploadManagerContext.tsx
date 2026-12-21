@@ -75,6 +75,8 @@ export interface UploadManagerContextValue {
     onProgress: (uploaded: number, total: number) => void;
     onDone: () => void;
     onError: (err: any) => void;
+    /** Abort khi người dùng bấm huỷ; truyền vào request upload. */
+    signal: AbortSignal;
   };
   resumeWithFile(sessionId: string, file: File): Promise<void>;
   pendingRemote: UploadSessionStatus[];
@@ -123,6 +125,7 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
   const [tasks, setTasks] = useState<UploadTask[]>([]);
   const [pendingRemote, setPendingRemote] = useState<UploadSessionStatus[]>([]);
   const preparingRef = useRef(new Map<string, AbortController>());
+  const regularRef = useRef(new Map<string, AbortController>());
   const entriesRef = useRef<Map<string, InternalEntry>>(new Map());
   const completedCbsRef = useRef<Set<(fileId: string, target: UploadTarget) => void>>(new Set());
   const externalPendingCountRef = useRef(0);
@@ -307,7 +310,7 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
       const outcomePromise = new Promise<void>((resolve, reject) => {
         settleOutcome = (outcome, err) => {
           if (outcome === 'done') resolve();
-          else reject(err ? new Error(err.message) : new Error('Tải lên thất bại.'));
+          else reject(err ? Object.assign(new Error(err.message), { code: err.code }) : new Error('Tải lên thất bại.'));
         };
       });
 
@@ -319,7 +322,11 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
             settleOutcome?.('done');
             settleOutcome = null;
           } else if (e.state === 'error' || e.state === 'cancelled') {
-            settleOutcome?.('failed', e.error);
+            // Mã riêng để uploadSelection biết người dùng chủ động huỷ và dừng cả lô.
+            settleOutcome?.(
+              'failed',
+              e.state === 'cancelled' ? { code: 'UPLOAD_CANCELLED', message: 'Đã huỷ tải lên.' } : e.error
+            );
             settleOutcome = null;
           } else if (e.state === 'paused' && !target.replaceFileId) {
             // Replacement dialogs report success only after the new version actually completes.
@@ -376,6 +383,13 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const cancel = useCallback(async (id: string) => {
     preparingRef.current.get(id)?.abort();
+    // Upload thường (zip/thư mục): huỷ request HTTP đang bay, không chỉ đổi nhãn UI.
+    const regular = regularRef.current.get(id);
+    if (regular) {
+      regular.abort();
+      updateTask(id, { state: 'cancelled' });
+      return;
+    }
     const entry = entriesRef.current.get(id);
     if (!entry) {
       updateTask(id, { state: 'cancelled' });
@@ -505,10 +519,14 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
 
       let lastSampleAt = Date.now();
       let lastUploaded = 0;
+      const controller = new AbortController();
+      regularRef.current.set(id, controller);
 
       return {
         id,
+        signal: controller.signal,
         onProgress: (uploaded: number, total: number) => {
+          if (controller.signal.aborted) return;
           const now = Date.now();
           const dt = now - lastSampleAt;
           const db = uploaded - lastUploaded;
@@ -521,9 +539,15 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           updateTask(id, { uploaded, size: total || file.size, bytesPerSecond, state: 'sending' });
         },
         onDone: () => {
+          regularRef.current.delete(id);
           updateTask(id, { state: 'done', uploaded: file.size });
         },
         onError: (err: any) => {
+          regularRef.current.delete(id);
+          if (controller.signal.aborted || err?.code === 'ERR_CANCELED') {
+            updateTask(id, { state: 'cancelled' });
+            return;
+          }
           const message =
             err?.response?.data?.error ||
             err?.response?.data?.message ||

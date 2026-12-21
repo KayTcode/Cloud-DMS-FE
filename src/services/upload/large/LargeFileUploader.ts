@@ -48,7 +48,8 @@ export interface LargeUploadTransport {
   status(): Promise<MinimalUploadSessionStatus>;
   heartbeat(uploaded: number): Promise<void>;
   complete(): Promise<{ fileId: string; documentVersion: number }>;
-  abort(): Promise<void>;
+  /** Trả false khi server không huỷ được (phiên đã Completing/Completed). */
+  abort(): Promise<boolean | void>;
   sha256Base64(blob: Blob): Promise<string>;
   sleep(ms: number): Promise<void>;
   now(): number;
@@ -218,7 +219,20 @@ export class LargeFileUploader {
   async cancel(): Promise<void> {
     this.cancelled = true;
     this.abortController.abort();
-    await this.transport.abort();
+    let serverAborted: boolean | void = true;
+    try {
+      serverAborted = await this.transport.abort();
+    } catch {
+      // Lỗi mạng: vẫn báo huỷ ở UI; phiên còn mở sẽ được MultipartUploadRecoveryWorker dọn khi hết hạn.
+    }
+    if (serverAborted === false) {
+      // Server đã vào Completing/Completed: file sẽ được lưu, không được báo "đã huỷ" sai sự thật.
+      this.cancelled = false;
+      if (this.state !== 'completing' && this.state !== 'done') {
+        this.emitState('error', { code: 'CANCEL_TOO_LATE', message: 'Tệp đã được xử lý xong nên không thể huỷ.' });
+      }
+      return;
+    }
     this.emitState('cancelled');
   }
 
@@ -563,6 +577,7 @@ export class LargeFileUploader {
   }
 
   private async finishUpload(): Promise<void> {
+    if (this.cancelled) return;
     this.emitState('completing');
     try {
       await this.transport.complete();
