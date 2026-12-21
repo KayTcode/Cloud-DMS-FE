@@ -81,6 +81,7 @@ describe('useDriveBatchUpload', () => {
       onProgress: vi.fn(),
       onDone: vi.fn(),
       onError: vi.fn(),
+      signal: new AbortController().signal,
     });
   });
 
@@ -113,7 +114,7 @@ describe('useDriveBatchUpload', () => {
     act(() => result.current.retentionModalProps.onConfirm(60, false));
     await waitFor(() => expect(onNotify).toHaveBeenCalledWith('success', 'Đã tải lên thành công 2 tệp tin!'));
     expect(mockUploadFiles).toHaveBeenCalledExactlyOnceWith(
-      files, 'destination', directories, expect.any(Function), undefined, drive, 'dept', 60,
+      files, 'destination', directories, expect.any(Function), undefined, drive, 'dept', 60, expect.any(AbortSignal),
     );
     expect(mockUploadFiles.mock.calls[0][0].map((file: File) => file.webkitRelativePath))
       .toEqual(['Tài liệu/a.txt', 'Tài liệu/Con/a.txt']);
@@ -168,7 +169,7 @@ describe('useDriveBatchUpload', () => {
   });
 
   it('scales package progress to each member size and completes both upload tasks', async () => {
-    const handles = [0, 1].map(() => ({ onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() }));
+    const handles = [0, 1].map(() => ({ onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn(), signal: new AbortController().signal }));
     handles.forEach(handle => mockRegisterRegularUpload.mockReturnValueOnce(handle));
     mockUploadFiles.mockImplementationOnce(async (...args: any[]) => { args[3]({ loaded: 50, total: 100 }); return {}; });
     const { result, onNotify } = setup();
@@ -351,7 +352,8 @@ describe('useDriveBatchUpload', () => {
         'existing-123',
         'personal',
         undefined,
-        undefined
+        undefined,
+        expect.any(AbortSignal)
       );
     });
   });
