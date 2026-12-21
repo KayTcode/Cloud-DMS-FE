@@ -61,7 +61,7 @@ export function useDriveBatchUpload({
   const executeUploadPreparedItems = async (
     preparedItems: PreparedUploadItem[],
     directories: string[] = [],
-    retentionDays: number,
+    retentionDays: number | undefined,
     applyRetentionOnReplace: boolean = false
   ) => {
     if (preparedItems.length === 0 && directories.length === 0) return;

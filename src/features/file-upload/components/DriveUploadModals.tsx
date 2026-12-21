@@ -12,7 +12,7 @@ export interface RetentionConfirmModalBinding {
   replaceCount: number;
   targetLabel: string;
   onCancel: () => void;
-  onConfirm: (retentionDays: number, applyRetentionOnReplace: boolean) => void;
+  onConfirm: (retentionDays: number | undefined, applyRetentionOnReplace: boolean) => void;
 }
 
 interface DriveUploadModalsProps {
