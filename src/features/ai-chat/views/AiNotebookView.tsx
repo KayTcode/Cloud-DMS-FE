@@ -24,6 +24,7 @@ import {
   AiThreadDto,
 } from '../types/aiChat.types';
 import { SelectDriveFilesModal } from '../components/SelectDriveFilesModal';
+import { AiMarkdownMessage } from '../components/AiMarkdownMessage';
 
 interface AiNotebookViewProps {
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -210,6 +211,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
   // Dọn timer khi unmount
   useEffect(() => () => stopPolling(), [stopPolling]);
 
+  // Load các tin nhắn của người dùng 
   useEffect(() => {
     setStreamError(null);
     setSkippedWarning(null);
@@ -553,12 +555,16 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
                   >
                     <div
                       onClick={() => msgCitations.length > 0 && setActiveCitations(msgCitations)}
-                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${msg.role === 'user'
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-gray-100 text-gray-800 border border-gray-200 cursor-pointer'
+                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm break-words ${msg.role === 'user'
+                        ? 'bg-indigo-600 text-white whitespace-pre-wrap'
+                        : 'bg-gray-100 text-gray-800 border border-gray-200 cursor-pointer'
                         }`}
                     >
-                      <div>{msg.content}</div>
+                      {msg.role === 'assistant' ? (
+                        <AiMarkdownMessage content={msg.content} />
+                      ) : (
+                        <div>{msg.content}</div>
+                      )}
                       {msg.role === 'assistant' && msgCitations.length > 0 && (
                         <div className="mt-2 pt-2 border-t border-gray-200 flex flex-wrap gap-1.5">
                           {msgCitations.map((c, idx) => (
@@ -578,8 +584,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
 
               {streamingText && (
                 <div className="flex justify-start">
-                  <div className="max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words bg-gray-100 text-gray-800 border border-indigo-200">
-                    {streamingText}
+                  <div className="max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm break-words bg-gray-100 text-gray-800 border border-indigo-200">
+                    <AiMarkdownMessage content={streamingText} />
                   </div>
                 </div>
               )}
