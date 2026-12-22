@@ -49,14 +49,9 @@ export const RecentTenantsCard: React.FC<RecentTenantsCardProps> = ({
           <span className="p-1 rounded-md bg-blue-50 text-blue-600">
             <Building2 className="w-4 h-4" />
           </span>
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-              Doanh nghiệp mới nhất
-            </h3>
-            <p className="text-xs text-slate-400">
-              Danh sách các tổ chức đăng ký và hạn mức Quota đã cấp phát
-            </p>
-          </div>
+          <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+            Doanh nghiệp mới nhất
+          </h3>
         </div>
 
         <button
