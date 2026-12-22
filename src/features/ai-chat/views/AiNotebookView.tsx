@@ -116,6 +116,8 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
 
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const activeNotebookIdRef = useRef<string | null>(activeNotebook?.id ?? null);
+  activeNotebookIdRef.current = activeNotebook?.id ?? null;
 
   // Ref lưu timer polling; dùng ref để cleanup không tạo dependency loop
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -125,6 +127,25 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+  }, []);
+
+  const refreshSources = useCallback(async (notebookId: string) => {
+    try {
+      const updated = await aiChatApi.getSources(notebookId);
+      if (activeNotebookIdRef.current !== notebookId) return;
+      setSources(Array.isArray(updated) ? updated : []);
+    } catch {
+      // lỗi mạng tạm thời: bỏ qua, lần tiếp theo sẽ thử lại
+    }
+  }, []);
+
+  const selectNotebook = useCallback((nb: AiNotebookDto | null) => {
+    if (nb?.id !== activeNotebookIdRef.current) {
+      setActiveThread(null);
+      setMessages([]);
+      setSources([]);
+    }
+    setActiveNotebook(nb);
   }, []);
 
   const loadNotebooks = useCallback(async () => {
@@ -145,36 +166,59 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     void loadNotebooks();
   }, [loadNotebooks]);
 
-  const loadNotebookDetails = useCallback(async (notebookId: string) => {
-    try {
-      const [srcList, threadList] = await Promise.all([
-        aiChatApi.getSources(notebookId),
-        aiChatApi.getThreads(notebookId),
-      ]);
-      const safeSources = Array.isArray(srcList) ? srcList : [];
-      const safeThreads = Array.isArray(threadList) ? threadList : [];
-      setSources(safeSources);
-      setActiveThread(safeThreads[0] ?? null);
-      if (safeThreads.length === 0) {
-        setMessages([]);
-      }
-    } catch (err: any) {
-      toastRef.current?.(err?.message || 'Không thể tải dữ liệu Notebook.', 'error');
-    }
-  }, []);
-
   useEffect(() => {
     setStreamError(null);
     setSkippedWarning(null);
     stopPolling();
-    if (activeNotebook) {
-      void loadNotebookDetails(activeNotebook.id);
-    } else {
-      setSources([]);
-      setActiveThread(null);
-      setMessages([]);
-    }
-  }, [activeNotebook?.id, loadNotebookDetails, stopPolling]);
+    // Reset thread/messages ngay khi đổi Notebook để tránh getMessages gửi nhầm cặp (newNotebookId, oldThreadId)
+    setSources([]);
+    setActiveThread(null);
+    setMessages([]);
+
+    const notebookId = activeNotebook?.id;
+    if (!notebookId) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [srcList, threadList] = await Promise.all([
+          aiChatApi.getSources(notebookId),
+          aiChatApi.getThreads(notebookId),
+        ]);
+        if (cancelled || activeNotebookIdRef.current !== notebookId) return;
+        const safeSources = Array.isArray(srcList) ? srcList : [];
+        const safeThreads = Array.isArray(threadList) ? threadList : [];
+        setSources(safeSources);
+        setActiveThread(safeThreads[0] ?? null);
+      } catch (err: any) {
+        if (!cancelled && activeNotebookIdRef.current === notebookId) {
+          toastRef.current?.(err?.message || 'Không thể tải dữ liệu Notebook.', 'error');
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeNotebook?.id, stopPolling]);
+
+  // Đồng bộ lại trạng thái nguồn khi quay lại tab/cửa sổ (ví dụ vừa up file v2 ở màn hình khác)
+  useEffect(() => {
+    const notebookId = activeNotebook?.id;
+    if (!notebookId) return;
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      void refreshSources(notebookId);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [activeNotebook?.id, refreshSources]);
 
   // Polling 3s khi có nguồn Queued/Indexing (REQ-AIM-21)
   useEffect(() => {
@@ -186,17 +230,13 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     );
     if (!needsPoll) return;
 
-    pollTimerRef.current = setTimeout(async () => {
-      try {
-        const updated = await aiChatApi.getSources(activeNotebook.id);
-        setSources(Array.isArray(updated) ? updated : []);
-      } catch {
-        // lỗi mạng tạm thời: bỏ qua, lần tiếp theo sẽ thử lại
-      }
+    const notebookId = activeNotebook.id;
+    pollTimerRef.current = setTimeout(() => {
+      void refreshSources(notebookId);
     }, 3000);
 
     return () => stopPolling();
-  }, [sources, activeNotebook?.id, stopPolling]);
+  }, [sources, activeNotebook?.id, stopPolling, refreshSources]);
 
   // Dọn timer khi unmount
   useEffect(() => () => stopPolling(), [stopPolling]);
@@ -205,18 +245,29 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
   useEffect(() => {
     setStreamError(null);
     setSkippedWarning(null);
-    if (!activeNotebook || !activeThread) {
+    if (!activeNotebook || !activeThread || activeThread.notebookId !== activeNotebook.id) {
       setMessages([]);
       return;
     }
+    const notebookId = activeNotebook.id;
+    const threadId = activeThread.id;
+    let cancelled = false;
     aiChatApi
-      .getMessages(activeNotebook.id, activeThread.id)
+      .getMessages(notebookId, threadId)
       .then((msgs) => {
+        if (cancelled) return;
         const safeMsgs = Array.isArray(msgs) ? msgs : [];
         setMessages(safeMsgs);
       })
-      .catch((err: any) => toastRef.current?.(err?.message || 'Không thể tải lịch sử chat.', 'error'));
-  }, [activeNotebook?.id, activeThread?.id]);
+      .catch((err: any) => {
+        if (!cancelled) {
+          toastRef.current?.(err?.message || 'Không thể tải lịch sử chat.', 'error');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeNotebook?.id, activeThread?.id, activeThread?.notebookId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
@@ -233,7 +284,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       }
       setNewNotebookName('');
       setNotebooks((prev) => [created, ...prev]);
-      setActiveNotebook(created);
+      selectNotebook(created);
       toastRef.current?.('Đã tạo Notebook AI mới.', 'success');
     } catch (err: any) {
       toastRef.current?.(err?.message || 'Tạo Notebook thất bại.', 'error');
@@ -246,7 +297,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
       setNotebooks((prev) => {
         const remaining = prev.filter((n) => n.id !== notebookId);
         if (activeNotebook?.id === notebookId) {
-          setActiveNotebook(remaining[0] ?? null);
+          selectNotebook(remaining[0] ?? null);
         }
         return remaining;
       });
@@ -308,12 +359,13 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
     // Có thể dừng request giữa chừng 
     const controller = new AbortController();
     abortRef.current = controller;
-    let resolvedThreadId = activeThread?.id ?? null;
+    const notebookId = activeNotebook.id;
+    let resolvedThreadId = activeThread?.notebookId === notebookId ? activeThread.id : null;
 
     try {
       // API steam lắng nghe các sự kiện trả về 
       await aiChatApi.streamChat(
-        activeNotebook.id,
+        notebookId,
         { threadId: resolvedThreadId, message: text },
         (evt) => {
           if (evt.type === 'meta') {
@@ -330,6 +382,16 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
             setStreamingText((prev) => prev + evt.text);
           } else if (evt.type === 'error') {
             setStreamError(evt.message || 'AI không thể xử lý yêu cầu.');
+            if (
+              evt.code === 'AI_FILE_INDEX_NOT_READY'
+              || evt.code === 'AI_FILE_NOT_CLEAN'
+              || evt.code === 'FILE_NOT_FOUND_OR_ACCESS_DENIED'
+              || evt.code === 'HTTP_409'
+              || evt.code === 'HTTP_403'
+              || evt.code === 'HTTP_404'
+            ) {
+              void refreshSources(notebookId);
+            }
           } else if (evt.type === 'done' && evt.threadId) {
             resolvedThreadId = evt.threadId;
           }
@@ -337,11 +399,12 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
         controller.signal,
       );
 
-      if (resolvedThreadId) {
+      if (resolvedThreadId && activeNotebookIdRef.current === notebookId) {
         const [threadList, reloadedMsgs] = await Promise.all([
-          aiChatApi.getThreads(activeNotebook.id),
-          aiChatApi.getMessages(activeNotebook.id, resolvedThreadId),
+          aiChatApi.getThreads(notebookId),
+          aiChatApi.getMessages(notebookId, resolvedThreadId),
         ]);
+        if (activeNotebookIdRef.current !== notebookId) return;
         const safeThreads = Array.isArray(threadList) ? threadList : [];
         const safeMsgs = Array.isArray(reloadedMsgs) ? reloadedMsgs : [];
         const found = safeThreads.find((t) => t.id === resolvedThreadId) ?? null;
@@ -397,7 +460,7 @@ export const AiNotebookView: React.FC<AiNotebookViewProps> = ({ onShowToast }) =
             notebooks.map((nb) => (
               <div
                 key={nb.id}
-                onClick={() => setActiveNotebook(nb)}
+                onClick={() => selectNotebook(nb)}
                 className={`px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs ${activeNotebook?.id === nb.id ? 'bg-indigo-50 text-indigo-800 font-medium' : 'hover:bg-gray-50 text-gray-700'
                   }`}
               >
