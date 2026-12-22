@@ -108,7 +108,7 @@ function NotificationIconBadge({ type }: { type: NotificationType }) {
 function getNotificationTag(type: NotificationType): { label: string; className: string } {
   switch (type) {
     case 'QuotaLocked':
-      return { label: 'Khóa Dung Lượng', className: 'text-rose-700 bg-rose-50 border-rose-200' };
+      return { label: 'Đầy Dung Lượng', className: 'text-rose-700 bg-rose-50 border-rose-200' };
     case 'QuotaUnlocked':
       return { label: 'Mở Khóa Quota', className: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
     case 'QuotaRequest':
