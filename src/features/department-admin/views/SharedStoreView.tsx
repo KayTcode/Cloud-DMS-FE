@@ -218,7 +218,8 @@ export const SharedStoreView: React.FC = () => {
     preparedItems: PreparedUploadItem[],
     directories: string[],
     isDirect: boolean,
-    retentionDays: number
+    retentionDays: number | undefined,
+    applyRetentionOnReplace: boolean = false
   ) => {
     const deps = createUploadDepsWithProgress();
     try {
@@ -228,6 +229,7 @@ export const SharedStoreView: React.FC = () => {
 
       for (const item of preparedItems) {
         if (item.replaceFileId) {
+          const replaceRetentionDays = applyRetentionOnReplace ? retentionDays : undefined;
           const LARGE_FILE_THRESHOLD_BYTES = 25 * 1024 * 1024;
           if (item.file.size > LARGE_FILE_THRESHOLD_BYTES) {
             await enqueueLarge(item.file, {
@@ -235,7 +237,7 @@ export const SharedStoreView: React.FC = () => {
               drive: 'shared',
               departmentId: deptId,
               replaceFileId: item.replaceFileId,
-              retentionDays,
+              retentionDays: replaceRetentionDays,
             });
           } else {
             allQueued = false;
@@ -251,7 +253,7 @@ export const SharedStoreView: React.FC = () => {
                 item.replaceFileId,
                 'shared',
                 deptId,
-                retentionDays
+                replaceRetentionDays
               );
               handle.onDone();
             } catch (err) {
@@ -516,13 +518,20 @@ export const SharedStoreView: React.FC = () => {
         directoryCount={pendingUpload?.directories.length ?? 0}
         totalBytes={pendingUpload?.items.reduce((sum, i) => sum + i.file.size, 0) ?? 0}
         fileNames={pendingUpload?.items.map((i) => i.file.name) ?? []}
+        replaceCount={pendingUpload?.items.filter((i) => Boolean(i.replaceFileId)).length ?? 0}
         targetLabel="Kho chung phòng ban"
         onCancel={() => setPendingUpload(null)}
-        onConfirm={(retentionDays) => {
+        onConfirm={(retentionDays, applyRetentionOnReplace) => {
           const batch = pendingUpload;
           setPendingUpload(null);
           if (batch) {
-            void executeSharedUpload(batch.items, batch.directories, batch.isDirect, retentionDays);
+            void executeSharedUpload(
+              batch.items,
+              batch.directories,
+              batch.isDirect,
+              retentionDays,
+              applyRetentionOnReplace
+            );
           }
         }}
       />

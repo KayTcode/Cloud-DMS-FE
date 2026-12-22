@@ -702,4 +702,29 @@ await run('cancel_callsAbort', async () => {
   assert.equal(transport.abortCalled, 1);
 });
 
+await run('cancel_serverRefuses_doesNotReportCancelled', async () => {
+  const states = [];
+  const transport = {
+    async begin() { return baseSession(); },
+    async presign(n) { return `https://upload/part-${n}`; },
+    async putPart() { await new Promise(() => {}); },
+    async queryOffset() { return 0; },
+    async status() { return { completedPartNumbers: [] }; },
+    async heartbeat() {},
+    async complete() { return { fileId: 'f', documentVersion: 1 }; },
+    async abort() { return false; }, // server: phiên đã Completing/Completed
+    async sha256Base64() { return 'c2hhMjU2'; },
+    async sleep() {},
+    now() { return 0; },
+  };
+  const uploader = new LargeFileUploader(makeFile(), baseSession(), transport, (e) => {
+    if (e.type === 'state') states.push(e.state);
+  });
+  void uploader.start();
+  await new Promise((r) => setTimeout(r, 10));
+  await uploader.cancel();
+  assert.ok(!states.includes('cancelled'), 'không được báo cancelled khi server từ chối huỷ');
+  assert.ok(states.includes('error'));
+});
+
 console.log('ALL PASS: LargeFileUploader behavior suite');

@@ -8,7 +8,6 @@ import {
   Download,
   Edit3,
   RefreshCw,
-  HardDrive,
   Info,
   Users,
   User,
@@ -230,8 +229,8 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
               {/* Thẻ Cảnh Báo Vòng Đời Lưu Trữ (Retention Lifecycle) */}
               <div
                 className={`p-4 rounded-2xl border flex items-center justify-between ${isExpiringSoon
-                    ? 'bg-amber-50/90 border-amber-200 text-amber-900'
-                    : 'bg-slate-50/80 border-slate-200 text-slate-700'
+                  ? 'bg-amber-50/90 border-amber-200 text-amber-900'
+                  : 'bg-slate-50/80 border-slate-200 text-slate-700'
                   }`}
               >
                 <div className="flex items-center gap-3">
@@ -248,8 +247,8 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                       {details.daysRemaining !== null && details.daysRemaining !== undefined && (
                         <span
                           className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${isExpiringSoon
-                              ? 'bg-amber-200 text-amber-800'
-                              : 'bg-blue-100 text-blue-800'
+                            ? 'bg-amber-200 text-amber-800'
+                            : 'bg-blue-100 text-blue-800'
                             }`}
                         >
                           Còn {details.daysRemaining} ngày
@@ -284,8 +283,8 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                   type="button"
                   onClick={() => setActiveTab('details')}
                   className={`pb-2.5 px-4 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${activeTab === 'details'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-700'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-700'
                     }`}
                 >
                   Chi tiết tệp
@@ -294,8 +293,8 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                   type="button"
                   onClick={() => setActiveTab('metadata')}
                   className={`pb-2.5 px-4 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${activeTab === 'metadata'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-700'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-700'
                     }`}
                 >
                   Mô tả
@@ -365,8 +364,8 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                           </div>
                           <span
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${share.role === 'Editor'
-                                ? 'bg-purple-100 text-purple-800'
-                                : 'bg-slate-100 text-slate-700'
+                              ? 'bg-purple-100 text-purple-800'
+                              : 'bg-slate-100 text-slate-700'
                               }`}
                           >
                             {share.role === 'Editor' ? 'Người chỉnh sửa' : 'Người xem'}
@@ -434,19 +433,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                         </span>
                       </div>
 
-                      {/* Địa điểm */}
-                      <div className="py-2 flex items-center justify-between gap-4">
-                        <span className="text-slate-500 shrink-0 font-medium">Địa điểm</span>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 shadow-2xs">
-                          <Folder className="w-3.5 h-3.5 text-amber-500 fill-amber-500/20" />
-                          <span>
-                            {details.folderName ||
-                              (details.driveKind === 'DepartmentShared'
-                                ? 'Kho lưu trữ phòng ban'
-                                : 'My Drive')}
-                          </span>
-                        </div>
-                      </div>
+
 
                       {/* Chủ sở hữu */}
                       <div className="py-2 flex items-start justify-between gap-4">
@@ -477,17 +464,6 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                         <span className="text-slate-900 font-semibold text-right">
                           {formatDateTime(details.createdAt || details.uploadedAt)}
                         </span>
-                      </div>
-
-                      {/* Nơi lưu trữ */}
-                      <div className="py-2 flex items-center justify-between gap-4">
-                        <span className="text-slate-500 shrink-0 font-medium">Nơi lưu trữ</span>
-                        <div className="inline-flex items-center gap-1.5 text-slate-800 font-medium">
-                          <HardDrive className="w-3.5 h-3.5 text-indigo-500" />
-                          <span>
-                            {details.storageProviderName || 'Hệ thống lưu trữ cục bộ'}
-                          </span>
-                        </div>
                       </div>
                     </div>
                   </div>

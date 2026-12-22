@@ -61,7 +61,7 @@ export function useDriveBatchUpload({
   const executeUploadPreparedItems = async (
     preparedItems: PreparedUploadItem[],
     directories: string[] = [],
-    retentionDays: number,
+    retentionDays: number | undefined,
     applyRetentionOnReplace: boolean = false
   ) => {
     if (preparedItems.length === 0 && directories.length === 0) return;
@@ -101,7 +101,8 @@ export function useDriveBatchUpload({
                 item.replaceFileId,
                 drive,
                 departmentId,
-                replaceRetentionDays
+                replaceRetentionDays,
+                handle.signal
               );
               handle.onDone();
               successCount += 1;
@@ -140,7 +141,9 @@ export function useDriveBatchUpload({
                   undefined,
                   target.drive,
                   target.departmentId,
-                  target.retentionDays
+                  target.retentionDays,
+                  // Một request chung cho cả gói: huỷ bất kỳ file nào thì huỷ cả gói.
+                  AbortSignal.any(itemHandles.map((h) => h.signal))
                 );
                 itemHandles.forEach((h) => h.onDone());
                 return res;

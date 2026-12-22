@@ -73,7 +73,7 @@ describe('RetentionSelector & UploadRetentionConfirmModal', () => {
     expect(container.textContent).toContain('Còn');
   });
 
-  it('confirms upload with user-entered retention days and replace option', () => {
+  it('confirms upload with user-entered retention days and keep-existing-on-replace option', () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     render(
@@ -95,7 +95,33 @@ describe('RetentionSelector & UploadRetentionConfirmModal', () => {
     fireEvent.click(checkbox);
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận tải lên \(7 ngày\)/i }));
 
-    expect(onConfirm).toHaveBeenCalledWith(7, true);
+    expect(onConfirm).toHaveBeenCalledWith(7, false);
+  });
+
+  it('allows uploading immediately without selecting new retention when keeping existing retention for all replacement files', () => {
+    const onConfirm = vi.fn();
+    render(
+      <UploadRetentionConfirmModal
+        isOpen={true}
+        fileCount={1}
+        totalBytes={649}
+        fileNames={['07_release_plan.pdf']}
+        replaceCount={1}
+        targetLabel="Tài liệu cá nhân"
+        onConfirm={onConfirm}
+        onCancel={vi.fn()}
+      />
+    );
+
+    const disabledBtn = screen.getByRole('button', { name: /Chọn thời hạn để tải lên/i }) as HTMLButtonElement;
+    expect(disabledBtn.disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    const confirmBtn = screen.getByRole('button', { name: /Xác nhận tải lên \(giữ nguyên hạn cũ\)/i }) as HTMLButtonElement;
+    expect(confirmBtn.disabled).toBe(false);
+    fireEvent.click(confirmBtn);
+
+    expect(onConfirm).toHaveBeenCalledWith(undefined, false);
   });
 
   it('respects custom max retention policy when clamping', () => {

@@ -13,7 +13,7 @@ export interface UploadRetentionConfirmModalProps {
   targetLabel?: string;
   isSubmitting?: boolean;
   onCancel: () => void;
-  onConfirm: (retentionDays: number, applyRetentionOnReplace: boolean) => void;
+  onConfirm: (retentionDays: number | undefined, applyRetentionOnReplace: boolean) => void;
 }
 
 export const UploadRetentionConfirmModal: React.FC<UploadRetentionConfirmModalProps> = ({
@@ -28,18 +28,34 @@ export const UploadRetentionConfirmModal: React.FC<UploadRetentionConfirmModalPr
   onCancel,
   onConfirm,
 }) => {
-  // Không có mặc định: người dùng phải chọn rõ thời hạn hoặc vô thời hạn
+  // Không có mặc định: người dùng phải chọn rõ thời hạn, vô thời hạn, hoặc giữ nguyên hạn cũ khi thay thế
   const [retentionDays, setRetentionDays] = useState<number | null>(null);
-  const [applyOnReplace, setApplyOnReplace] = useState<boolean>(false);
+  const [keepExistingOnReplace, setKeepExistingOnReplace] = useState<boolean>(false);
 
   useEffect(() => {
     if (isOpen) {
       setRetentionDays(null);
-      setApplyOnReplace(false);
+      setKeepExistingOnReplace(false);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const hasReplacements = replaceCount > 0;
+  const allReplacements = hasReplacements && replaceCount === fileCount && directoryCount === 0;
+  const canConfirm = retentionDays !== null || (allReplacements && keepExistingOnReplace);
+
+  const confirmLabel = (() => {
+    if (allReplacements && keepExistingOnReplace) {
+      return 'Xác nhận tải lên (giữ nguyên hạn cũ)';
+    }
+    if (retentionDays === null) {
+      return 'Chọn thời hạn để tải lên';
+    }
+    return isNeverExpires(retentionDays)
+      ? 'Xác nhận tải lên (vô thời hạn)'
+      : `Xác nhận tải lên (${retentionDays} ngày)`;
+  })();
 
   const previewNames = fileNames.slice(0, 3);
   const extraCount = Math.max(0, fileNames.length - previewNames.length);
@@ -111,23 +127,30 @@ export const UploadRetentionConfirmModal: React.FC<UploadRetentionConfirmModalPr
 
           <RetentionSelector
             value={retentionDays}
-            onChange={setRetentionDays}
-            disabled={isSubmitting}
+            onChange={(days) => {
+              setRetentionDays(days);
+              if (allReplacements && keepExistingOnReplace) {
+                setKeepExistingOnReplace(false);
+              }
+            }}
+            disabled={isSubmitting || (allReplacements && keepExistingOnReplace)}
             compact
           />
 
-          {replaceCount > 0 && (
+          {hasReplacements && (
             <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 cursor-pointer">
               <input
                 type="checkbox"
-                checked={applyOnReplace}
+                checked={keepExistingOnReplace}
                 disabled={isSubmitting}
-                onChange={(e) => setApplyOnReplace(e.target.checked)}
+                onChange={(e) => setKeepExistingOnReplace(e.target.checked)}
                 className="mt-0.5 rounded border-amber-400 text-blue-600 focus:ring-blue-500"
               />
               <span>
-                Đặt lại thời hạn lưu trữ ({isNeverExpires(retentionDays) ? 'vô thời hạn' : `${retentionDays ?? '…'} ngày từ hôm nay`}) cho{' '}
-                <strong>{replaceCount}</strong> tệp thay thế phiên bản (mặc định giữ nguyên hạn cũ).
+                Giữ nguyên thời hạn lưu trữ cũ cho <strong>{replaceCount}</strong> tệp thay thế phiên bản
+                {allReplacements
+                  ? ' (không cần chọn lại thời hạn mới ở trên).'
+                  : ' (thời hạn ở trên chỉ áp dụng cho tệp mới).'}
               </span>
             </label>
           )}
@@ -144,15 +167,20 @@ export const UploadRetentionConfirmModal: React.FC<UploadRetentionConfirmModalPr
           </button>
           <button
             type="button"
-            disabled={isSubmitting || retentionDays === null}
-            onClick={() => retentionDays !== null && onConfirm(retentionDays, applyOnReplace)}
+            disabled={isSubmitting || !canConfirm}
+            onClick={() => {
+              if (!canConfirm) return;
+              if (allReplacements && keepExistingOnReplace) {
+                onConfirm(undefined, false);
+                return;
+              }
+              if (retentionDays !== null) {
+                onConfirm(retentionDays, hasReplacements && !keepExistingOnReplace);
+              }
+            }}
             className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-50"
           >
-            {retentionDays === null
-              ? 'Chọn thời hạn để tải lên'
-              : isNeverExpires(retentionDays)
-                ? 'Xác nhận tải lên (vô thời hạn)'
-                : `Xác nhận tải lên (${retentionDays} ngày)`}
+            {confirmLabel}
           </button>
         </div>
       </div>
