@@ -30,7 +30,7 @@ import {
   deleteTenantFileApi,
 } from '@/features/tenants/api/fileApi';
 import { Download, Trash2, CheckCircle2, CalendarPlus } from 'lucide-react';
-import { documentApi } from '@/features/document-submission/api/documentApi';
+import { ExtendRetentionModal } from '@/features/document-submission/components/ExtendRetentionModal';
 
 interface StorageViewProps {
   personalQuota?: PersonalStorageQuotaDto | null;
@@ -58,6 +58,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
   // Expiring files state for Employee / User
   const [activeBottomTab, setActiveBottomTab] = useState<'expiring_files' | 'quota_history' | 'my_requests'>('expiring_files');
   const [myExpiringFiles, setMyExpiringFiles] = useState<ExpiringFileItemDto[]>([]);
+  const [extendingFile, setExtendingFile] = useState<ExpiringFileItemDto | null>(null);
   const [isLoadingMyExpiring, setIsLoadingMyExpiring] = useState<boolean>(false);
   const [myExpiringDays, setMyExpiringDays] = useState<number>(7);
 
@@ -87,21 +88,8 @@ export const StorageView: React.FC<StorageViewProps> = ({
     }
   };
 
-  const handleExtendRetention = async (file: ExpiringFileItemDto) => {
-    const input = window.prompt(`Gia hạn lưu trữ cho tệp '${file.name}'. Nhập số ngày cần gia hạn thêm:`, '30');
-    if (input == null) return;
-    const additionalDays = parseInt(input, 10);
-    if (!Number.isInteger(additionalDays) || additionalDays <= 0) {
-      onShowToast?.('Số ngày gia hạn phải là số nguyên lớn hơn 0.', 'error');
-      return;
-    }
-    try {
-      await documentApi.extendRetention({ fileId: file.id, additionalDays });
-      onShowToast?.(`Đã gia hạn lưu trữ tệp '${file.name}' thêm ${additionalDays} ngày.`, 'success');
-      fetchMyExpiringFiles();
-    } catch (err) {
-      onShowToast?.('Không thể gia hạn thời gian lưu trữ tệp tin.', 'error');
-    }
+  const handleExtendRetention = (file: ExpiringFileItemDto) => {
+    setExtendingFile(file);
   };
 
   const handleMoveToTrash = async (file: ExpiringFileItemDto) => {
@@ -568,6 +556,26 @@ export const StorageView: React.FC<StorageViewProps> = ({
         onClose={() => setIsRequestModalOpen(false)}
         currentQuotaBytes={quotaBytes}
         onSuccess={handleRequestSuccess}
+      />
+
+      {/* Modal điều chỉnh thời hạn lưu trữ */}
+      <ExtendRetentionModal
+        isOpen={Boolean(extendingFile)}
+        fileId={extendingFile?.id}
+        details={
+          extendingFile
+            ? {
+                fileId: extendingFile.id,
+                fileName: extendingFile.name,
+                expiresAt: extendingFile.expiresAt,
+              }
+            : null
+        }
+        onClose={() => setExtendingFile(null)}
+        onSuccess={() => {
+          onShowToast?.(`Đã cập nhật thời hạn lưu trữ tệp '${extendingFile?.name ?? ''}'.`, 'success');
+          fetchMyExpiringFiles();
+        }}
       />
     </div>
   );

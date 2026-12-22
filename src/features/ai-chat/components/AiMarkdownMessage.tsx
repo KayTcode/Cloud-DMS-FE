@@ -1,17 +1,33 @@
 import React from 'react';
+import type { AiCitationDto } from '../types/aiChat.types';
+import { formatCitationLocation, normalizeLegacyCitations } from '../utils/citationFormat';
 
 interface AiMarkdownMessageProps {
   content: string;
+  citations?: AiCitationDto[];
+  activeCitationIndex?: number | null;
+  onSelectCitation?: (index: number) => void;
+}
+
+interface InlineRenderContext {
+  citations?: AiCitationDto[];
+  activeCitationIndex?: number | null;
+  onSelectCitation?: (index: number) => void;
 }
 
 /**
- * Render inline Markdown tokens (`**bold**`, `*italic*`, `` `code` ``) without HTML injection.
+ * Render inline Markdown tokens (`**bold**`, `*italic*`, `` `code` ``, `[1]` citations) without HTML injection.
  * Unclosed delimiters remain plain text so partial streaming chunks render cleanly.
  */
-function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
+function renderInline(
+  text: string,
+  keyPrefix: string,
+  ctx: InlineRenderContext,
+): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
   let tokenIndex = 0;
+  const hasCitations = Boolean(ctx.citations && ctx.citations.length > 0);
 
   const pushPlain = (slice: string) => {
     if (!slice) return;
@@ -40,13 +56,47 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
       }
     }
 
+    if (hasCitations && text[cursor] === '[') {
+      const match = text.slice(cursor).match(/^\[(\d{1,2})\]/);
+      if (match) {
+        const num = Number(match[1]);
+        const citations = ctx.citations!;
+        if (num >= 1 && num <= citations.length) {
+          const zeroIdx = num - 1;
+          const cite = citations[zeroIdx];
+          const cleanLoc = formatCitationLocation(cite.fileName, cite.location);
+          const tooltip = cleanLoc ? `${cite.fileName} · ${cleanLoc}` : cite.fileName;
+          const isActive = ctx.activeCitationIndex === zeroIdx;
+
+          nodes.push(
+            <button
+              key={`${keyPrefix}-cite-${tokenIndex++}`}
+              type="button"
+              title={tooltip}
+              aria-label={`Nguồn ${num}: ${tooltip}`}
+              onClick={() => ctx.onSelectCitation?.(zeroIdx)}
+              className={`inline-flex items-center justify-center align-baseline mx-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold leading-none transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-indigo-600 text-white ring-2 ring-indigo-200'
+                  : 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'
+              }`}
+            >
+              {num}
+            </button>
+          );
+          cursor += match[0].length;
+          continue;
+        }
+      }
+    }
+
     if (text.startsWith('**', cursor)) {
       const close = text.indexOf('**', cursor + 2);
       if (close > cursor + 2) {
         const inner = text.slice(cursor + 2, close);
         nodes.push(
           <strong key={`${keyPrefix}-b-${tokenIndex++}`} className="font-semibold text-gray-900">
-            {renderInline(inner, `${keyPrefix}-b-${tokenIndex}`)}
+            {renderInline(inner, `${keyPrefix}-b-${tokenIndex}`, ctx)}
           </strong>
         );
         cursor = close + 2;
@@ -71,7 +121,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
       }
     }
 
-    const nextSpecial = findNextDelimiter(text, cursor + 1);
+    const nextSpecial = findNextDelimiter(text, cursor + 1, hasCitations);
     pushPlain(text.slice(cursor, nextSpecial));
     cursor = nextSpecial;
   }
@@ -79,9 +129,10 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
   return nodes;
 }
 
-function findNextDelimiter(text: string, from: number): number {
+function findNextDelimiter(text: string, from: number, includeBrackets: boolean): number {
   let idx = text.length;
-  for (const ch of ['`', '*']) {
+  const delimiters = includeBrackets ? ['`', '*', '['] : ['`', '*'];
+  for (const ch of delimiters) {
     const pos = text.indexOf(ch, from);
     if (pos !== -1 && pos < idx) {
       idx = pos;
@@ -90,13 +141,17 @@ function findNextDelimiter(text: string, from: number): number {
   return idx;
 }
 
-function renderParagraphLines(lines: string[], keyPrefix: string): React.ReactNode {
+function renderParagraphLines(
+  lines: string[],
+  keyPrefix: string,
+  ctx: InlineRenderContext,
+): React.ReactNode {
   return (
     <p key={keyPrefix} className="leading-relaxed">
       {lines.map((line, i) => (
         <React.Fragment key={`${keyPrefix}-l-${i}`}>
           {i > 0 && <br />}
-          {renderInline(line, `${keyPrefix}-l-${i}`)}
+          {renderInline(line, `${keyPrefix}-l-${i}`, ctx)}
         </React.Fragment>
       ))}
     </p>
@@ -108,7 +163,8 @@ function collectListItems(
   startIndex: number,
   pattern: RegExp,
   ordered: boolean,
-  listKey: string
+  listKey: string,
+  ctx: InlineRenderContext,
 ): { node: React.ReactNode; nextIndex: number } {
   const items: string[] = [];
   let i = startIndex;
@@ -122,7 +178,7 @@ function collectListItems(
     <ListTag key={listKey} className={listClass}>
       {items.map((item, idx) => (
         <li key={`${listKey}-${idx}`} className="leading-relaxed">
-          {renderInline(item, `${listKey}-${idx}`)}
+          {renderInline(item, `${listKey}-${idx}`, ctx)}
         </li>
       ))}
     </ListTag>
@@ -133,10 +189,17 @@ function collectListItems(
 /**
  * Lightweight, XSS-safe Markdown renderer for AI Notebook responses and streaming text.
  */
-export const AiMarkdownMessage: React.FC<AiMarkdownMessageProps> = ({ content }) => {
-  const normalized = content.replace(/\r\n?/g, '\n');
+export const AiMarkdownMessage: React.FC<AiMarkdownMessageProps> = ({
+  content,
+  citations,
+  activeCitationIndex,
+  onSelectCitation,
+}) => {
+  const cleaned = normalizeLegacyCitations(content, citations);
+  const normalized = cleaned.replace(/\r\n?/g, '\n');
   const lines = normalized.split('\n');
   const blocks: React.ReactNode[] = [];
+  const ctx: InlineRenderContext = { citations, activeCitationIndex, onSelectCitation };
 
   let i = 0;
   let blockKey = 0;
@@ -180,7 +243,7 @@ export const AiMarkdownMessage: React.FC<AiMarkdownMessageProps> = ({ content })
           : 'font-semibold text-gray-900 text-[13px] mt-1';
       blocks.push(
         <div key={`h-${blockKey++}`} className={cls}>
-          {renderInline(headingText, `h-${blockKey}`)}
+          {renderInline(headingText, `h-${blockKey}`, ctx)}
         </div>
       );
       i++;
@@ -189,7 +252,7 @@ export const AiMarkdownMessage: React.FC<AiMarkdownMessageProps> = ({ content })
 
     // Unordered list (* , - , + )
     if (/^\s*[-*+]\s+/.test(line)) {
-      const result = collectListItems(lines, i, /^\s*[-*+]\s+/, false, `ul-${blockKey++}`);
+      const result = collectListItems(lines, i, /^\s*[-*+]\s+/, false, `ul-${blockKey++}`, ctx);
       blocks.push(result.node);
       i = result.nextIndex;
       continue;
@@ -197,7 +260,7 @@ export const AiMarkdownMessage: React.FC<AiMarkdownMessageProps> = ({ content })
 
     // Ordered list (1. , 2. )
     if (/^\s*\d+\.\s+/.test(line)) {
-      const result = collectListItems(lines, i, /^\s*\d+\.\s+/, true, `ol-${blockKey++}`);
+      const result = collectListItems(lines, i, /^\s*\d+\.\s+/, true, `ol-${blockKey++}`, ctx);
       blocks.push(result.node);
       i = result.nextIndex;
       continue;
@@ -216,7 +279,7 @@ export const AiMarkdownMessage: React.FC<AiMarkdownMessageProps> = ({ content })
       paraLines.push(lines[i]);
       i++;
     }
-    blocks.push(renderParagraphLines(paraLines, `p-${blockKey++}`));
+    blocks.push(renderParagraphLines(paraLines, `p-${blockKey++}`, ctx));
   }
 
   return <div className="space-y-2">{blocks}</div>;

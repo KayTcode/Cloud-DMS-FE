@@ -86,7 +86,6 @@ const DepartmentAdminPortalContent: React.FC = () => {
     employees,
     employeesPagination,
     isEmployeesLoading,
-    employeeIsActiveFilter,
     setEmployeePage,
     setEmployeeFilters,
     isLoading,
@@ -197,7 +196,7 @@ const DepartmentAdminPortalContent: React.FC = () => {
 
   // Chuyển dữ liệu từ BE thành dữ liệu hiển thị 
   const members: DepartmentMember[] = (employees || []).map((emp, idx) => {
-    const fullName = emp.fullName || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email;
+    const fullName = (emp.fullName || `${emp.firstName || ''} ${emp.lastName || ''}`).trim().replace(/\s+/g, ' ') || emp.email;
     const words = fullName.trim().split(/\s+/);
     const initials =
       words.length > 1
@@ -336,12 +335,6 @@ const DepartmentAdminPortalContent: React.FC = () => {
         {/* 3. CHỨC NĂNG 2: QUẢN LÝ NHÂN SỰ PHÒNG BAN */}
         {activeTab === 'staff' && (
           <div className="space-y-4">
-            <PendingQuotaBanner
-              count={pendingQuotaCount}
-              title={`Có ${pendingQuotaCount} yêu cầu xin thêm dung lượng từ nhân viên đang chờ duyệt`}
-              description="Chuyển sang màn hình Hạn mức & Quota để phê duyệt hoặc từ chối yêu cầu."
-              onAction={() => handleNavigateTab('quota')}
-            />
             <StaffManagementView
               members={members}
               department={departmentInfo}
@@ -355,13 +348,6 @@ const DepartmentAdminPortalContent: React.FC = () => {
                   }
                   : undefined
               }
-              serverStatusFilter={employeeIsActiveFilter === true ? 'active' : employeeIsActiveFilter === false ? 'paused' : 'all'}
-              onServerStatusFilterChange={(status) => {
-                if (!setEmployeeFilters) return;
-                if (status === 'active') setEmployeeFilters({ isActive: true });
-                else if (status === 'paused') setEmployeeFilters({ isActive: false });
-                else setEmployeeFilters({ isActive: null });
-              }}
               onEditQuota={(m) => setSelectedMemberForQuota(m)}
               onAddMember={() => handleNavigateTab('add-member')}
               onOffboardMember={(m) => setSelectedMemberForOffboard(m)}

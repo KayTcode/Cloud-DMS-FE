@@ -17,7 +17,7 @@ import {
   deleteTenantFileApi,
   ExpiringFileItemDto,
 } from '@/features/tenants/api/fileApi';
-import { documentApi } from '@/features/document-submission/api/documentApi';
+import { ExtendRetentionModal } from '@/features/document-submission/components/ExtendRetentionModal';
 
 interface DepartmentExpiringFilesViewProps {
   departmentId: string;
@@ -44,6 +44,7 @@ export const DepartmentExpiringFilesView: React.FC<DepartmentExpiringFilesViewPr
   const [sharedCount, setSharedCount] = useState<number>(0);
   const [personalCount, setPersonalCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [extendingFile, setExtendingFile] = useState<ExpiringFileItemDto | null>(null);
 
   const fetchFiles = useCallback(async () => {
     if (!departmentId) return;
@@ -89,21 +90,8 @@ export const DepartmentExpiringFilesView: React.FC<DepartmentExpiringFilesViewPr
     }
   };
 
-  const handleExtend = async (file: ExpiringFileItemDto) => {
-    const input = window.prompt(`Gia hạn lưu trữ cho tệp '${file.name}'. Nhập số ngày cần gia hạn thêm:`, '30');
-    if (input == null) return;
-    const additionalDays = parseInt(input, 10);
-    if (!Number.isInteger(additionalDays) || additionalDays <= 0) {
-      onShowToast('error', 'Số ngày gia hạn phải là số nguyên lớn hơn 0.');
-      return;
-    }
-    try {
-      await documentApi.extendRetention({ fileId: file.id, additionalDays });
-      onShowToast('success', `Đã gia hạn lưu trữ tệp '${file.name}' thêm ${additionalDays} ngày.`);
-      fetchFiles();
-    } catch {
-      onShowToast('error', 'Không thể gia hạn thời gian lưu trữ tệp tin.');
-    }
+  const handleExtend = (file: ExpiringFileItemDto) => {
+    setExtendingFile(file);
   };
 
   const handleMoveToTrash = async (file: ExpiringFileItemDto) => {
@@ -352,6 +340,25 @@ export const DepartmentExpiringFilesView: React.FC<DepartmentExpiringFilesViewPr
           )}
         </>
       )}
+
+      <ExtendRetentionModal
+        isOpen={Boolean(extendingFile)}
+        fileId={extendingFile?.id}
+        details={
+          extendingFile
+            ? {
+                fileId: extendingFile.id,
+                fileName: extendingFile.name,
+                expiresAt: extendingFile.expiresAt,
+              }
+            : null
+        }
+        onClose={() => setExtendingFile(null)}
+        onSuccess={() => {
+          onShowToast('success', `Đã cập nhật thời hạn lưu trữ tệp '${extendingFile?.name ?? ''}'.`);
+          fetchFiles();
+        }}
+      />
     </div>
   );
 };

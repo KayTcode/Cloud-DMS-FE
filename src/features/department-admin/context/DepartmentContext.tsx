@@ -139,7 +139,10 @@ export const DepartmentProvider: React.FC<{ children: ReactNode; departmentIdOve
   }, [departmentId, fetchEmployeesOnly]);
 
   const setEmployeeFilters = useCallback((filters: { searchTerm?: string; isActive?: boolean | null }) => {
-    const nextSearch = filters.searchTerm !== undefined ? filters.searchTerm : queryRef.current.searchTerm;
+    const nextSearch =
+      filters.searchTerm !== undefined
+        ? filters.searchTerm.trim().replace(/\s+/g, ' ')
+        : queryRef.current.searchTerm;
     const nextIsActive = filters.isActive !== undefined ? filters.isActive : queryRef.current.isActive;
     if (nextSearch === queryRef.current.searchTerm && nextIsActive === queryRef.current.isActive) {
       return;

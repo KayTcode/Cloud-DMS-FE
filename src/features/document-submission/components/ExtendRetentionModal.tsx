@@ -13,7 +13,7 @@ import { DocumentDetailsDto } from '../types/document.types';
 import { useRetentionPolicy } from '@/components/upload/RetentionSelector';
 
 interface ExtendRetentionModalProps {
-  details: DocumentDetailsDto | null;
+  details: Pick<DocumentDetailsDto, 'fileId' | 'fileName' | 'expiresAt'> | null;
   fileId?: string | null;
   isOpen: boolean;
   onClose: () => void;
@@ -37,7 +37,7 @@ export const ExtendRetentionModal: React.FC<ExtendRetentionModalProps> = ({
   const [modeState, setMode] = useState<'extend' | 'reduce' | 'never'>('extend');
   const [durationValue, setDurationValue] = useState<number>(1);
   const [durationUnit, setDurationUnit] = useState<RetentionDurationUnit>('months');
-  const [currentDetails, setCurrentDetails] = useState<DocumentDetailsDto | null>(details);
+  const [currentDetails, setCurrentDetails] = useState<Pick<DocumentDetailsDto, 'fileId' | 'fileName' | 'expiresAt'> | null>(details);
   const [isFetching, setIsFetching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');

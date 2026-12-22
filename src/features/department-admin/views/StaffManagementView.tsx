@@ -35,8 +35,6 @@ interface StaffManagementViewProps {
   department: DepartmentInfo;
   summary?: DepartmentUsersQuotaSummaryDto | null;
   pagination?: StaffPaginationProps;
-  serverStatusFilter?: 'all' | 'active' | 'paused';
-  onServerStatusFilterChange?: (status: string) => void;
   onEditQuota: (member: DepartmentMember) => void;
   onAddMember: () => void;
   onToggleStatus?: (memberId: string) => void;
@@ -53,7 +51,6 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   department,
   summary,
   pagination,
-  onServerStatusFilterChange,
   onEditQuota,
   onAddMember,
   onOffboardMember,
@@ -61,7 +58,6 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   onSearchChange,
   invitationsReloadToken,
 }) => {
-  const [selectedTeam, setSelectedTeam] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitationDto[]>([]);
   // ID các member vừa bị hủy lời mời — ẩn ngay, dọn khi server xác nhận biến mất
@@ -91,7 +87,6 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   }, [pendingInvitations]);
 
   const getEffectiveStatus = (m: DepartmentMember): DepartmentMember['status'] => {
-    if (m.status === 'paused') return 'paused';
     const emailKey = m.email ? m.email.trim().toLowerCase() : '';
     const isPendingByInvite =
       (emailKey && pendingEmailsSet.has(emailKey)) ||
@@ -100,23 +95,24 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
     return m.status;
   };
 
-  const subTeams = Array.from(new Set(members.map((m) => m.subTeam)));
-
   const getStatusPriority = (status: DepartmentMember['status']): number => {
     if (status === 'active' || status === 'warning') return 0;
     if (status === 'pending') return 1;
     return 2;
   };
 
+  const normalizedSearch = searchFilter.trim().replace(/\s+/g, ' ').toLowerCase();
+
   const filteredMembers = members
     .filter((m) => !cancellingUserIds.has(m.id))
     .filter((m) => {
+      // Khi dùng phân trang & search từ server (pagination), giữ kết quả BE trả về để không lọc nhầm (vd. PhoneNumber, khoảng trắng thừa)
       const matchesSearch =
-        m.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
-        m.email.toLowerCase().includes(searchFilter.toLowerCase()) ||
-        m.role.toLowerCase().includes(searchFilter.toLowerCase());
-
-      const matchesTeam = selectedTeam === 'all' || m.subTeam === selectedTeam;
+        Boolean(pagination) ||
+        !normalizedSearch ||
+        m.name.replace(/\s+/g, ' ').toLowerCase().includes(normalizedSearch) ||
+        m.email.toLowerCase().includes(normalizedSearch) ||
+        m.role.toLowerCase().includes(normalizedSearch);
 
       const effectiveStatus = getEffectiveStatus(m);
       const percent = m.allocatedQuotaGB > 0 ? (m.usedSpaceGB / m.allocatedQuotaGB) * 100 : 0;
@@ -124,10 +120,9 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
         selectedStatus === 'all' ||
         (selectedStatus === 'warning' && effectiveStatus !== 'pending' && percent >= 80) ||
         (selectedStatus === 'active' && effectiveStatus === 'active') ||
-        (selectedStatus === 'pending' && effectiveStatus === 'pending') ||
-        (selectedStatus === 'paused' && effectiveStatus === 'paused');
+        (selectedStatus === 'pending' && effectiveStatus === 'pending');
 
-      return matchesSearch && matchesTeam && matchesStatus;
+      return matchesSearch && matchesStatus;
     })
     .sort((a, b) => getStatusPriority(getEffectiveStatus(a)) - getStatusPriority(getEffectiveStatus(b)));
 
@@ -221,37 +216,16 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
             <span>Mời nhân viên</span>
           </button>
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium whitespace-nowrap">Nhóm:</span>
-            <select
-              value={selectedTeam}
-              onChange={(e) => setSelectedTeam(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-full text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-            >
-              <option value="all">Tất cả ({members.length})</option>
-              {subTeams.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
             <span className="text-slate-500 font-medium whitespace-nowrap">Trạng thái:</span>
             <select
               value={selectedStatus}
-              onChange={(e) => {
-                const next = e.target.value;
-                setSelectedStatus(next);
-                onServerStatusFilterChange?.(next);
-              }}
+              onChange={(e) => setSelectedStatus(e.target.value)}
               className="px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-full text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
               <option value="all">Tất cả</option>
               <option value="warning">Cận hạn mức (&gt;80%)</option>
               <option value="active">Đang hoạt động</option>
               <option value="pending">Chờ kích hoạt</option>
-              <option value="paused">Tạm dừng</option>
             </select>
           </div>
         </div>
@@ -372,10 +346,6 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                             <Clock className="w-3 h-3 text-amber-600 shrink-0" />
                             <span>Chờ kích hoạt</span>
                           </span>
-                        ) : effectiveStatus === 'paused' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
-                            Tạm dừng
-                          </span>
                         ) : isHigh ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
                             Đầy bộ nhớ
@@ -390,15 +360,13 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {effectiveStatus !== 'paused' && (
-                            <button
-                              onClick={() => onEditQuota(member)}
-                              className="px-2.5 py-1 text-xs font-semibold text-blue-600 bg-blue-50/60 hover:bg-blue-100/80 rounded-full transition-colors cursor-pointer"
-                            >
-                              Hạn mức
-                            </button>
-                          )}
-                          {onOffboardMember && member.role !== 'Trưởng phòng' && effectiveStatus !== 'paused' && effectiveStatus !== 'pending' && (
+                          <button
+                            onClick={() => onEditQuota(member)}
+                            className="px-2.5 py-1 text-xs font-semibold text-blue-600 bg-blue-50/60 hover:bg-blue-100/80 rounded-full transition-colors cursor-pointer"
+                          >
+                            Hạn mức
+                          </button>
+                          {onOffboardMember && member.role !== 'Trưởng phòng' && effectiveStatus !== 'pending' && (
                             <button
                               onClick={() => onOffboardMember(member)}
                               title="Vô hiệu hóa & Bàn giao tài sản số"
