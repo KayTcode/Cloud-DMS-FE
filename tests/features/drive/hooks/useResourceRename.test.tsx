@@ -12,6 +12,9 @@ it('blocks duplicate submissions and preserves the exact intent across timeout a
  await act(() => first.result.current.submit(false, 'file', 'New.pdf'));
  const key = move.mock.calls[0][2];
  expect(first.result.current.needsCheck).toBe(true); expect(done).not.toHaveBeenCalled();
+ act(() => first.result.current.cancel());
+ expect(first.result.current.intent?.key).toBe(key); expect(done).not.toHaveBeenCalled();
+ expect(sessionStorage.length).toBe(1);
  await act(() => first.result.current.submit(false, 'other', 'Other'));
  expect(move).toHaveBeenCalledTimes(1);
  first.unmount();
