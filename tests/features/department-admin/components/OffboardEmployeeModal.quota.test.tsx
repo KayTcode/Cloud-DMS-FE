@@ -100,4 +100,53 @@ describe('Offboarding quota accounting display', () => {
       expect.any(String)
     );
   });
+
+  it('only displays active employees (excludes department head / admin) in peer handover dropdown', () => {
+    const offboarded = {
+      id: 'emp-1',
+      name: 'Hoàng Thị Em',
+      email: 'em@test.example',
+      role: 'Nhân viên',
+      status: 'active',
+    } as DepartmentMember;
+    const staffPeer = {
+      id: 'emp-2',
+      name: 'Nguyễn Văn An',
+      email: 'an@test.example',
+      role: 'Nhân viên',
+      status: 'active',
+    } as DepartmentMember;
+    const deptHead = {
+      id: 'lead',
+      name: 'Trần Trưởng Phòng',
+      email: 'lead@test.example',
+      role: 'Trưởng phòng',
+      status: 'active',
+    } as DepartmentMember;
+    const otherDeptAdmin = {
+      id: 'admin-2',
+      name: 'Lê Quản Lý',
+      email: 'admin2@test.example',
+      role: 'DepartmentAdmin',
+      status: 'active',
+    } as DepartmentMember;
+
+    render(
+      <OffboardEmployeeModal
+        isOpen
+        onClose={vi.fn()}
+        employee={offboarded}
+        department={{ id: 'department', name: 'Phòng Đào tạo', adminId: 'lead' } as DepartmentInfo}
+        departmentMembers={[offboarded, staffPeer, deptHead, otherDeptAdmin]}
+        custodianUserId="lead"
+        onSuccess={vi.fn()}
+      />
+    );
+
+    const options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options).toEqual([
+      '-- Chọn đồng nghiệp tiếp nhận --',
+      'Nguyễn Văn An (an@test.example) - Nhân viên',
+    ]);
+  });
 });

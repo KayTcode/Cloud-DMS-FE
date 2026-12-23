@@ -1,3 +1,5 @@
+import { UNIT_BYTES, type QuotaUnit } from '@/utils/quotaUnitUtils';
+
 export interface S3FormInput {
   endpoint: string;
   bucket: string;
@@ -5,13 +7,14 @@ export interface S3FormInput {
   accessKey: string;
   secretKey: string;
   capacityGb: string;
+  capacityUnit?: QuotaUnit;
   forcePathStyle?: boolean;
 }
 
 export const S3_STORAGE_USD_PER_GB_MONTH = 0.025;
 export const S3_MAX_CAPACITY_GB = 1_000_000;
 
-const GB = 1024 ** 3;
+const S3_MAX_CAPACITY_BYTES = S3_MAX_CAPACITY_GB * UNIT_BYTES.GB;
 const ENDPOINT_MESSAGE = 'Endpoint phải bắt đầu bằng https:// (hoặc http:// khi chạy MinIO trên máy).';
 
 function parseEndpoint(endpoint: string): URL | null {
@@ -23,11 +26,11 @@ function parseEndpoint(endpoint: string): URL | null {
   }
 }
 
-function parseCapacityGb(capacityGb: string): number | null {
-  const trimmed = capacityGb.trim();
+function parseCapacityBytes(capacityValue: string, unit: QuotaUnit = 'GB'): number | null {
+  const trimmed = capacityValue.trim();
   if (!/^\d+$/.test(trimmed)) return null;
   const value = Number(trimmed);
-  return value > 0 ? value : null;
+  return value > 0 ? value * UNIT_BYTES[unit] : null;
 }
 
 export function deriveForcePathStyle(endpoint: string): boolean {
@@ -56,10 +59,12 @@ export function validateS3Form(input: S3FormInput): string | null {
     return 'Tên bucket có dấu chấm không dùng được với endpoint AWS (virtual-hosted). Hãy bỏ dấu chấm khỏi tên bucket.';
   }
 
-  if (parseCapacityGb(input.capacityGb) === null) {
-    return 'Dung lượng phải là số nguyên GB lớn hơn 0 (ví dụ: 50).';
+  const unit = input.capacityUnit ?? 'GB';
+  const capacityBytes = parseCapacityBytes(input.capacityGb, unit);
+  if (capacityBytes === null) {
+    return `Dung lượng phải là số nguyên ${unit} lớn hơn 0 (ví dụ: 50).`;
   }
-  if (Number(input.capacityGb.trim()) > S3_MAX_CAPACITY_GB) {
+  if (capacityBytes > S3_MAX_CAPACITY_BYTES) {
     return 'Dung lượng tối đa là 1.000.000 GB.';
   }
 
@@ -71,13 +76,14 @@ export function validateS3Form(input: S3FormInput): string | null {
 
 export function buildS3ConfigJson(input: S3FormInput): string {
   const endpoint = input.endpoint.trim();
+  const unit = input.capacityUnit ?? 'GB';
   return JSON.stringify({
     endpoint,
     bucket: input.bucket.trim(),
     region: input.region.trim(),
     accessKey: input.accessKey.trim(),
     secretKey: input.secretKey.trim(),
-    capacityBytes: Number(input.capacityGb.trim()) * GB,
+    capacityBytes: Number(input.capacityGb.trim()) * UNIT_BYTES[unit],
     forcePathStyle: input.forcePathStyle ?? deriveForcePathStyle(endpoint),
   });
 }
@@ -87,7 +93,7 @@ export function isPathStyleMismatchError(message: string): boolean {
   return lower.includes('permanentredirect') || lower.includes('must be addressed using the specified endpoint');
 }
 
-export function estimateMonthlyCostUsd(capacityGb: string): number | null {
-  const gb = parseCapacityGb(capacityGb);
-  return gb === null ? null : gb * S3_STORAGE_USD_PER_GB_MONTH;
+export function estimateMonthlyCostUsd(capacityValue: string, unit: QuotaUnit = 'GB'): number | null {
+  const bytes = parseCapacityBytes(capacityValue, unit);
+  return bytes === null ? null : (bytes / UNIT_BYTES.GB) * S3_STORAGE_USD_PER_GB_MONTH;
 }

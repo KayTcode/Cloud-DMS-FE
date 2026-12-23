@@ -95,6 +95,29 @@ describe('ConnectProviderModal - Amazon S3', () => {
     expect(screen.getByText(/1.25/)).toBeInTheDocument();
   });
 
+  it('chọn đơn vị MB / TB gửi đúng capacityBytes và chặn nhập chữ', async () => {
+    const mockApi = vi.mocked(connectStorageProviderApi);
+    mockApi.mockClear();
+    mockApi.mockResolvedValue({});
+
+    openS3Tab();
+    fillS3Form();
+    const capacityInput = screen.getByLabelText('Dung lượng trần') as HTMLInputElement;
+    const unitSelect = screen.getByLabelText('Đơn vị dung lượng trần');
+
+    fireEvent.change(capacityInput, { target: { value: '2A' } });
+    expect(capacityInput.value).toBe('2');
+
+    fireEvent.change(unitSelect, { target: { value: 'TB' } });
+    submitForm();
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledTimes(1);
+    });
+    const call = mockApi.mock.calls[0][0] as any;
+    expect(JSON.parse(call.configJson).capacityBytes).toBe(2 * 1024 * 1024 * 1024 * 1024);
+  });
+
   it('loi PermanentRedirect thi hien o chon path-style', async () => {
     const mockTest = vi.mocked(testStorageProviderConnectionApi);
     mockTest.mockResolvedValue({

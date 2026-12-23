@@ -68,9 +68,26 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
 
   if (!isOpen || !employee) return null;
 
-  // Lọc danh sách đồng nghiệp cùng phòng đang Active (loại trừ chính người bị offboard, tài khoản tạm ngưng và chưa kích hoạt)
+  const isManagerOrAdmin = (m: DepartmentMember) => {
+    const normalizedRole = (m.role || '').trim().toLowerCase();
+    return (
+      (!!department.adminId && m.id === department.adminId) ||
+      (!!custodianUserId && m.id === custodianUserId) ||
+      normalizedRole === 'trưởng phòng' ||
+      normalizedRole === 'departmentadmin' ||
+      normalizedRole === 'department admin' ||
+      normalizedRole === 'tenantadmin' ||
+      normalizedRole === 'systemadmin'
+    );
+  };
+
+  // Lọc danh sách đồng nghiệp cùng phòng đang Active (chỉ hiển thị Nhân viên; loại trừ chính người bị offboard, Trưởng phòng/Admin, tài khoản tạm ngưng và chưa kích hoạt)
   const availablePeers = departmentMembers.filter(
-    (m) => m.id !== employee.id && m.status !== 'paused' && m.status !== 'pending'
+    (m) =>
+      m.id !== employee.id &&
+      m.status !== 'paused' &&
+      m.status !== 'pending' &&
+      !isManagerOrAdmin(m)
   );
 
   const reclaimableEmployeeBytes =

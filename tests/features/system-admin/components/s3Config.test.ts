@@ -115,6 +115,15 @@ describe('buildS3ConfigJson', () => {
   it('lets an explicit forcePathStyle win over the derived value', () => {
     expect(JSON.parse(buildS3ConfigJson({ ...baseInput, forcePathStyle: true })).forcePathStyle).toBe(true);
   });
+
+  it('converts MB and TB capacity units to bytes', () => {
+    expect(JSON.parse(buildS3ConfigJson({ ...baseInput, capacityGb: '512', capacityUnit: 'MB' })).capacityBytes).toBe(
+      512 * 1024 * 1024,
+    );
+    expect(JSON.parse(buildS3ConfigJson({ ...baseInput, capacityGb: '2', capacityUnit: 'TB' })).capacityBytes).toBe(
+      2 * 1024 * 1024 * 1024 * 1024,
+    );
+  });
 });
 
 describe('isPathStyleMismatchError', () => {
@@ -135,6 +144,8 @@ describe('isPathStyleMismatchError', () => {
 describe('estimateMonthlyCostUsd', () => {
   it('estimates the monthly storage cost', () => {
     expect(estimateMonthlyCostUsd('50')).toBe(1.25);
+    expect(estimateMonthlyCostUsd('1', 'TB')).toBe(25.6);
+    expect(estimateMonthlyCostUsd('512', 'MB')).toBe(0.0125);
   });
 
   it('returns null for invalid capacity', () => {

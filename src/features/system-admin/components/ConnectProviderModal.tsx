@@ -8,6 +8,7 @@ import {
 } from '../api/systemAdminCommands';
 import { buildS3ConfigJson, estimateMonthlyCostUsd, isPathStyleMismatchError, validateS3Form, type S3FormInput } from './s3Config';
 import { OneDriveConnectSection } from './OneDriveConnectSection';
+import type { QuotaUnit } from '@/utils/quotaUnitUtils';
 
 interface ConnectProviderModalProps {
   isOpen: boolean;
@@ -26,6 +27,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
   const [s3AccessKey, setS3AccessKey] = useState('');
   const [s3SecretKey, setS3SecretKey] = useState('');
   const [s3CapacityGb, setS3CapacityGb] = useState('');
+  const [s3CapacityUnit, setS3CapacityUnit] = useState<QuotaUnit>('GB');
   const [s3ForcePathStyleOverride, setS3ForcePathStyleOverride] = useState<boolean | undefined>(undefined);
 
   // Google Drive state
@@ -59,6 +61,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     setS3AccessKey('');
     setS3SecretKey('');
     setS3CapacityGb('');
+    setS3CapacityUnit('GB');
     setS3ForcePathStyleOverride(undefined);
     setGoogleInputMode('oauth');
     setGoogleJson('');
@@ -190,6 +193,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     accessKey: s3AccessKey,
     secretKey: s3SecretKey,
     capacityGb: s3CapacityGb,
+    capacityUnit: s3CapacityUnit,
     forcePathStyle: s3ForcePathStyleOverride,
   });
 
@@ -533,23 +537,54 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
                 </div>
                 <div className="col-span-2">
                   <label htmlFor="s3-capacity" className="block font-semibold text-slate-700 mb-1">Dung lượng trần</label>
-                  <input
-                    id="s3-capacity"
-                    type="text"
-                    required
-                    inputMode="numeric"
-                    value={s3CapacityGb}
-                    onChange={(e) => {
-                      setS3CapacityGb(e.target.value);
-                      setTestResult(null);
-                      setS3ForcePathStyleOverride(undefined);
-                    }}
-                    placeholder="VD: 50 (GB)"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  {estimateMonthlyCostUsd(s3CapacityGb) !== null && (
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
+                      <input
+                        id="s3-capacity"
+                        type="text"
+                        required
+                        inputMode="numeric"
+                        value={s3CapacityGb}
+                        onChange={(e) => {
+                          setS3CapacityGb(e.target.value.replace(/\D/g, ''));
+                          setTestResult(null);
+                          setS3ForcePathStyleOverride(undefined);
+                        }}
+                        placeholder={`VD: 50 (${s3CapacityUnit})`}
+                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
+                      />
+                      {(() => {
+                        const num = Number(s3CapacityGb);
+                        if (!num || num <= 0) return null;
+                        let eq = '';
+                        if (s3CapacityUnit === 'MB' && num >= 100) eq = `≈ ${(num / 1024).toFixed(2)} GB`;
+                        else if (s3CapacityUnit === 'GB' && num >= 1024) eq = `≈ ${(num / 1024).toFixed(2)} TB`;
+                        else if (s3CapacityUnit === 'TB') eq = `≈ ${(num * 1024).toLocaleString()} GB`;
+                        return eq ? (
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono pointer-events-none">
+                            {eq}
+                          </span>
+                        ) : null;
+                      })()}
+                    </div>
+                    <select
+                      aria-label="Đơn vị dung lượng trần"
+                      value={s3CapacityUnit}
+                      onChange={(e) => {
+                        setS3CapacityUnit(e.target.value as QuotaUnit);
+                        setTestResult(null);
+                        setS3ForcePathStyleOverride(undefined);
+                      }}
+                      className="w-20 shrink-0 px-2.5 py-2 border border-slate-200 rounded-lg text-xs font-bold font-mono bg-slate-50 hover:bg-slate-100 text-slate-800 cursor-pointer"
+                    >
+                      <option value="MB">MB</option>
+                      <option value="GB">GB</option>
+                      <option value="TB">TB</option>
+                    </select>
+                  </div>
+                  {estimateMonthlyCostUsd(s3CapacityGb, s3CapacityUnit) !== null && (
                     <p className="text-[11px] text-slate-500 mt-1">
-                      Ước tính chi phí hàng tháng: <strong>${estimateMonthlyCostUsd(s3CapacityGb)!.toFixed(2)}</strong> USD
+                      Ước tính chi phí hàng tháng: <strong>${estimateMonthlyCostUsd(s3CapacityGb, s3CapacityUnit)!.toFixed(2)}</strong> USD
                     </p>
                   )}
                   <p className="text-[11px] text-amber-600 mt-1">
