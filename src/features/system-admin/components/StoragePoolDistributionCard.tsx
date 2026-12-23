@@ -68,25 +68,20 @@ export const StoragePoolDistributionCard: React.FC<StoragePoolDistributionCardPr
     <div className="flex flex-col justify-between h-full p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
       <div>
         {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="p-1 rounded-md bg-blue-50 text-blue-600">
-                <Layers className="w-4 h-4" />
-              </span>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                Phân bổ Bể lưu trữ Cloud (Storage Providers Pool)
-              </h3>
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Giám sát dung lượng thực tế, hạn mức Quota đã cấp và dung lượng còn trống trên từng Cloud Provider
-            </p>
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="p-1 rounded-md bg-blue-50 text-blue-600 shrink-0">
+              <Layers className="w-4 h-4" />
+            </span>
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">
+              Phân bổ Bể lưu trữ Cloud
+            </h3>
           </div>
 
           {onManageProviders && (
             <button
               onClick={onManageProviders}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer shrink-0 ml-2"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors cursor-pointer shrink-0"
             >
               <span>Quản lý Kho lưu trữ</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -190,9 +185,6 @@ export const StoragePoolDistributionCard: React.FC<StoragePoolDistributionCardPr
                       <span className="text-xs font-bold text-slate-800 font-mono">
                         {allocPct}% Quota
                       </span>
-                      <span className="block text-[10px] text-slate-400">
-                        Đã cam kết
-                      </span>
                     </div>
                   </div>
 
@@ -227,14 +219,6 @@ export const StoragePoolDistributionCard: React.FC<StoragePoolDistributionCardPr
             })
           )}
         </div>
-      </div>
-
-      {/* Footer Info */}
-      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Cập nhật theo dữ liệu API Cloud Storage Providers thời gian thực</span>
-        <span className="font-medium text-blue-600">
-          {providers.filter((p) => p.status === 'Connected').length}/{providers.length} Hoạt động
-        </span>
       </div>
     </div>
   );

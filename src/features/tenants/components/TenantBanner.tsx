@@ -15,7 +15,6 @@ export const TenantBanner: React.FC<TenantBannerProps> = ({
   onNavigateToTenants,
   onAssignNewAdmin,
 }) => {
-  const isActive = tenant.status === 'ACTIVE';
 
   return (
     <div className="space-y-3">
@@ -45,17 +44,6 @@ export const TenantBanner: React.FC<TenantBannerProps> = ({
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">
                 {tenant.name}
               </h2>
-
-              <span
-                className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                  isActive
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60'
-                    : 'bg-amber-50 text-amber-700 border-amber-200/60'
-                }`}
-              >
-                {isActive ? 'Đang hoạt động' : 'Tạm dừng'}
-              </span>
-
             </div>
           </div>
         </div>

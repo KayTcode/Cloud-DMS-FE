@@ -37,10 +37,7 @@ export const QuotaMetricsCard: React.FC = () => {
           <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
             <BarChart3 className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="font-bold text-slate-800 text-sm">Chỉ số Quota & Cấp phát dung lượng</h3>
-            <p className="text-xs text-slate-400">Thống kê toàn sàn trên tất cả doanh nghiệp</p>
-          </div>
+          <h3 className="font-bold text-slate-800 text-sm">Chỉ số Quota & Cấp phát dung lượng</h3>
         </div>
 
         <button

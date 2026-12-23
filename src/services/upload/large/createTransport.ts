@@ -181,8 +181,8 @@ export function createTransport(
       return completeSession(session.sessionId);
     },
 
-    async abort(): Promise<void> {
-      await abortSession(session.sessionId);
+    async abort(): Promise<boolean> {
+      return abortSession(session.sessionId);
     },
 
     async sha256Base64(blob: Blob): Promise<string> {

@@ -6,8 +6,6 @@ import {
   Tag,
   Clock,
   Download,
-  Edit3,
-  RefreshCw,
   Info,
   Users,
   User,
@@ -15,7 +13,6 @@ import {
   Share2,
   AlertTriangle,
   Crown,
-  History,
 } from 'lucide-react';
 import { documentApi } from '../api/documentApi';
 import { driveApi, formatBytes, FileShareRecipient, detectFileType } from '@/features/drive/api/driveApi';
@@ -38,10 +35,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
   fileId,
   isOpen,
   onClose,
-  onOpenReplaceModal,
-  onOpenEditModal,
   onOpenExtendModal,
-  onOpenVersionHistoryModal,
 }) => {
   const [details, setDetails] = useState<DocumentDetailsDto | null>(null);
   const [shares, setShares] = useState<FileShareRecipient[]>([]);
@@ -85,10 +79,18 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
 
   const fileName = details?.name || details?.fileName || 'Chi tiết tài liệu';
   const rawMeta = details?.metadata;
+  const hasFlatMeta = Boolean(
+    details?.metadataId ||
+      details?.title ||
+      details?.keywords ||
+      details?.abstract ||
+      details?.description ||
+      details?.otherTitle
+  );
   const metadata: DocumentMetadataDto | null = rawMeta ? {
     id: rawMeta.id,
     fileEntryId: rawMeta.fileEntryId,
-    title: rawMeta.title,
+    title: rawMeta.title || '',
     author: rawMeta.author,
     otherTitle: rawMeta.otherTitle,
     releaseYear: rawMeta.issueYear || rawMeta.releaseYear || 0,
@@ -103,22 +105,22 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
     description: rawMeta.description ?? null,
     createdAt: rawMeta.createdAt,
     lastModifiedAt: rawMeta.lastModifiedAt || (rawMeta as any).updatedAt || null,
-  } : (details?.title != null ? {
-    id: details.metadataId || '',
-    fileEntryId: details.fileId || '',
-    author: details.author || details.ownerName || '',
-    title: details.title,
-    otherTitle: details.otherTitle,
-    releaseYear: details.issueYear || details.releaseYear || 0,
-    issueYear: details.issueYear || details.releaseYear || 0,
-    releaseMonth: details.issueMonth ?? details.releaseMonth ?? null,
-    issueMonth: details.issueMonth ?? details.releaseMonth ?? null,
-    releaseDay: details.issueDay ?? details.releaseDay ?? null,
-    issueDay: details.issueDay ?? details.releaseDay ?? null,
-    releaseDateFormatted: details.releaseDateFormatted || (details.issueYear || details.releaseYear ? `Năm ${details.issueYear || details.releaseYear}` : ''),
-    keywords: details.keywords ?? null,
-    abstract: details.abstract ?? null,
-    description: details.description ?? null,
+  } : (hasFlatMeta ? {
+    id: details?.metadataId || '',
+    fileEntryId: details?.fileId || '',
+    author: details?.author || details?.ownerName || '',
+    title: details?.title || '',
+    otherTitle: details?.otherTitle,
+    releaseYear: details?.issueYear || details?.releaseYear || 0,
+    issueYear: details?.issueYear || details?.releaseYear || 0,
+    releaseMonth: details?.issueMonth ?? details?.releaseMonth ?? null,
+    issueMonth: details?.issueMonth ?? details?.releaseMonth ?? null,
+    releaseDay: details?.issueDay ?? details?.releaseDay ?? null,
+    issueDay: details?.issueDay ?? details?.releaseDay ?? null,
+    releaseDateFormatted: details?.releaseDateFormatted || (details?.issueYear || details?.releaseYear ? `Năm ${details?.issueYear || details?.releaseYear}` : ''),
+    keywords: details?.keywords ?? null,
+    abstract: details?.abstract ?? null,
+    description: details?.description ?? null,
   } : null);
 
   const isExpiringSoon = details?.daysRemaining !== undefined && details.daysRemaining !== null && details.daysRemaining <= 7;
@@ -479,7 +481,11 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                         <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           Tiêu đề tài liệu
                         </span>
-                        <p className="text-base font-bold text-slate-900 mt-0.5">{metadata.title}</p>
+                        {metadata.title ? (
+                          <p className="text-base font-bold text-slate-900 mt-0.5">{metadata.title}</p>
+                        ) : (
+                          <p className="text-sm text-slate-400 italic mt-0.5">Chưa đặt tiêu đề</p>
+                        )}
                       </div>
 
                       {metadata.otherTitle && (
@@ -584,52 +590,6 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                   <Download className="w-3.5 h-3.5" />
                   <span>Tải tệp xuống</span>
                 </button>
-
-                <div className="flex items-center gap-2">
-                  {details.archiveCapabilities?.canShare !== false && <button
-                    type="button"
-                    onClick={() => setIsShareModalOpen(true)}
-                    className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-full transition-colors cursor-pointer shadow-2xs"
-                  >
-                    <Share2 className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Chia sẻ tệp</span>
-                  </button>}
-
-                  {details.archiveCapabilities?.canEditMetadata !== false && onOpenEditModal && metadata && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenEditModal(details)}
-                      className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-full transition-colors cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Sửa thông tin tệp</span>
-                    </button>
-                  )}
-
-                  {!details.resourceRef && onOpenReplaceModal && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenReplaceModal(details.fileId, fileName)}
-                      className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-full transition-colors cursor-pointer"
-                      title="Tải tệp mới thay thế nội dung và giữ nguyên hồ sơ mô tả"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Thay thế tệp</span>
-                    </button>
-                  )}
-
-                  {!details.resourceRef && onOpenVersionHistoryModal && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenVersionHistoryModal(details.fileId, fileName)}
-                      className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-full transition-colors cursor-pointer"
-                      title="Xem lịch sử các phiên bản và khôi phục nội dung cũ"
-                    >
-                      <History className="w-3.5 h-3.5" />
-                      <span>Lịch sử phiên bản</span>
-                    </button>
-                  )}
-                </div>
               </div>
             </>
           )}

@@ -222,7 +222,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
   const [handoverConfirmFolderId, setHandoverConfirmFolderId] = useState<string | null>(null);
   const [isHandoverLoading, setIsHandoverLoading] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
   const fileMove = useFileDragMove({
@@ -357,13 +356,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
     }
   };
 
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0 && onUploadFile) {
-      onUploadFile(e.target.files);
-      e.target.value = '';
-    }
-  };
-
   const getGoogleDriveIcon = (fileType?: FileType, ext?: string) => {
     switch (fileType) {
       case 'folder':
@@ -412,8 +404,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
 
   return (
     <div onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} className="space-y-6 relative min-h-[calc(100vh-14rem)]">
-      <input type="file" ref={fileInputRef} onChange={handleFileInputChange} multiple className="hidden" />
-
       <input
         type="file"
         ref={folderInputRef}
@@ -545,7 +535,6 @@ export const DriveView: React.FC<DriveViewProps> = ({
               onCreateFolder={onOpenNewFolderModal}
               onOpenSubmission={() => docModals.openSubmission()}
               showUploadActions={Boolean(onUploadFile)}
-              onSelectFiles={() => fileInputRef.current?.click()}
               onSelectFolder={() => {
                 if (!onUploadFile) return;
                 setFolderError('');
@@ -636,7 +625,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
           <p className="text-xs text-slate-500 mt-1 max-w-md">
             {searchQuery.trim()
               ? 'Hãy thử kiểm tra lại chính tả hoặc tìm kiếm bằng từ khóa ngắn hơn.'
-              : virtualContents ? 'Thư mục này chưa có nội dung.' : 'Kéo thả tệp từ máy tính của bạn vào đây hoặc nhấn vào nút "Tải tệp lên" để bắt đầu.'}
+              : virtualContents ? 'Thư mục này chưa có nội dung.' : 'Kéo thả tệp từ máy tính của bạn vào đây hoặc nhấn vào nút "Nộp tài liệu" để bắt đầu.'}
           </p>
           {searchQuery.trim() && (
             <button

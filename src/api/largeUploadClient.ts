@@ -72,6 +72,10 @@ largeUploadClient.interceptors.response.use(
   async (error: AxiosError<any>) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     if (!error.response) {
       return Promise.reject(new Error('Không thể kết nối đến máy chủ API'));
     }
@@ -104,7 +108,25 @@ largeUploadClient.interceptors.response.use(
     }
 
     const errorData = data as any;
-    const errorMessage = errorData?.message || errorData?.error || errorData?.detail || errorData?.title || error.message || 'Lỗi kết nối máy chủ';
+    let validationMessage: string | null = null;
+    if (errorData?.errors) {
+      if (Array.isArray(errorData.errors)) {
+        validationMessage = errorData.errors.filter(Boolean).join('\n') || null;
+      } else if (typeof errorData.errors === 'object') {
+        validationMessage =
+          Object.entries(errorData.errors)
+            .map(([field, msgs]) => (Array.isArray(msgs) ? `${field}: ${msgs.join(', ')}` : `${field}: ${msgs}`))
+            .join('\n') || null;
+      }
+    }
+    const errorMessage =
+      validationMessage ||
+      errorData?.message ||
+      errorData?.error ||
+      errorData?.detail ||
+      errorData?.title ||
+      error.message ||
+      'Lỗi kết nối máy chủ';
     return Promise.reject(new Error(errorMessage));
   }
 );

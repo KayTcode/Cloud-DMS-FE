@@ -61,9 +61,13 @@ export const EditDocumentMetadataModal: React.FC<EditDocumentMetadataModalProps>
     const fallbackMonth = (fallbackDate.getMonth() + 1).toString();
     const fallbackDay = fallbackDate.getDate().toString();
 
-    const meta = data?.metadata || (data?.title ? data : null);
+    const meta =
+      data?.metadata ||
+      (data?.metadataId || data?.title || data?.keywords || data?.abstract || data?.description
+        ? data
+        : null);
     if (meta) {
-      setTitle(meta.title || data?.fileName || data?.name || '');
+      setTitle(meta.title || '');
 
       // Năm: Ưu tiên metadata hợp lệ (> 0), nếu không có fallback về ngày tạo tệp
       const y = meta.releaseYear || meta.issueYear;
@@ -89,8 +93,8 @@ export const EditDocumentMetadataModal: React.FC<EditDocumentMetadataModalProps>
       setAbstract(meta.abstract || '');
       setDescription(meta.description || '');
       setErrorMessage('');
-    } else if (data?.fileName || data?.name) {
-      setTitle(data.fileName || data.name);
+    } else {
+      setTitle('');
       setReleaseYear(fallbackYear);
       setReleaseMonth(fallbackMonth);
       setReleaseDay(fallbackDay);
@@ -114,11 +118,11 @@ export const EditDocumentMetadataModal: React.FC<EditDocumentMetadataModalProps>
       (typeof details === 'string' ? details : (details as any)?.fileId || (details as any)?.id) ||
       null;
 
-    // Nếu đã truyền sẵn object details đầy đủ có metadata hoặc title
+    // Nếu đã truyền sẵn object details đầy đủ từ DocumentDetailsModal (kể cả khi metadata === null)
     if (
       typeof details === 'object' &&
       details !== null &&
-      ((details as any).title || details.metadata)
+      ('metadata' in details || 'metadataId' in details)
     ) {
       setCurrentDetails(details);
       populateForm(details);
@@ -164,10 +168,6 @@ export const EditDocumentMetadataModal: React.FC<EditDocumentMetadataModalProps>
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setErrorMessage('Vui lòng nhập tiêu đề tài liệu.');
-      return;
-    }
     if (!releaseYear || releaseYear < 1900 || releaseYear > currentYear + 1) {
       setErrorMessage(`Năm phát hành không hợp lệ (1900 - ${currentYear + 1}).`);
       return;
@@ -247,7 +247,7 @@ export const EditDocumentMetadataModal: React.FC<EditDocumentMetadataModalProps>
             {/* Tiêu đề */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Tiêu đề tài liệu <span className="text-rose-500">*</span>
+                Tiêu đề tài liệu
               </label>
               <input
                 type="text"

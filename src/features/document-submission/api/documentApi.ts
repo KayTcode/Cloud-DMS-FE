@@ -1,4 +1,5 @@
 import apiClient from '@/api/axiosClient';
+import { largeUploadClient } from '@/api/largeUploadClient';
 import { resourceReference, fileResourcePath } from '@/features/drive/types/resourceReference';
 import {
   DocumentDetailsDto,
@@ -47,7 +48,7 @@ export const documentApi = {
       formData.append('departmentId', payload.departmentId.trim());
     }
 
-    formData.append('title', payload.title.trim());
+    formData.append('title', (payload.title ?? '').trim());
 
     // Gửi cả issueYear và releaseYear để khớp với C# Backend UploadDocumentWithMetadataRequest
     const year = payload.releaseYear || (payload as any).issueYear || new Date().getFullYear();
@@ -100,26 +101,29 @@ export const documentApi = {
   /**
    * Khởi tạo phiên nộp tài liệu dung lượng lớn (Session-First)
    */
-  initSubmission: async (payload: {
-    fileName: string;
-    fileSize: number;
-    contentType?: string;
-    title: string;
-    otherTitle?: string | null;
-    issueYear: number;
-    issueMonth?: number | null;
-    issueDay?: number | null;
-    author?: string | null;
-    keywords?: string | null;
-    abstract?: string | null;
-    description?: string | null;
-    retentionDays?: number | null;
-    neverExpires?: boolean;
-    folderId?: string | null;
-    replaceFileId?: string | null;
-    drive?: 'personal' | 'shared';
-    departmentId?: string | null;
-  }): Promise<{
+  initSubmission: async (
+    payload: {
+      fileName: string;
+      fileSize: number;
+      contentType?: string;
+      title?: string | null;
+      otherTitle?: string | null;
+      issueYear: number;
+      issueMonth?: number | null;
+      issueDay?: number | null;
+      author?: string | null;
+      keywords?: string | null;
+      abstract?: string | null;
+      description?: string | null;
+      retentionDays?: number | null;
+      neverExpires?: boolean;
+      folderId?: string | null;
+      replaceFileId?: string | null;
+      drive?: 'personal' | 'shared';
+      departmentId?: string | null;
+    },
+    signal?: AbortSignal
+  ): Promise<{
     sessionId: string;
     fileId: string;
     fileName: string;
@@ -130,7 +134,7 @@ export const documentApi = {
     directUploadUrl?: string | null;
     expiresAt: string;
   }> => {
-    const res: any = await apiClient.post('/documents/init-submission', payload);
+    const res: any = await largeUploadClient.post('/documents/init-submission', payload, { signal });
     return res?.value ?? res?.data ?? res;
   },
 
@@ -144,7 +148,7 @@ export const documentApi = {
       externalCloudFileId?: string | null;
     }
   ): Promise<DocumentSubmissionResultDto> => {
-    const res: any = await apiClient.post(`/documents/submissions/${sessionId}/complete`, payload || {});
+    const res: any = await largeUploadClient.post(`/documents/submissions/${sessionId}/complete`, payload || {});
     return res?.value ?? res?.data ?? res;
   },
 
@@ -159,6 +163,7 @@ export const documentApi = {
 
     const requestBody = {
       ...body,
+      title: (payload.title ?? '').trim(),
       issueYear: year,
       releaseYear: year,
       issueMonth: month,
@@ -203,11 +208,14 @@ export const documentApi = {
     if (!raw) return raw;
 
     // Chuẩn hóa metadata nếu Backend trả về flat fields hoặc nested metadata
-    const metadata = raw.metadata || ((raw.metadataId || raw.title) ? {
+    const hasFlatMetadata = Boolean(
+      raw.metadataId || raw.title || raw.keywords || raw.abstract || raw.description || raw.otherTitle
+    );
+    const metadata = raw.metadata || (hasFlatMetadata ? {
       id: raw.metadataId || raw.id || '',
       fileEntryId: raw.fileId || fileId,
       author: raw.author || raw.ownerName || '',
-      title: raw.title || raw.name || raw.fileName || '',
+      title: raw.title || '',
       otherTitle: raw.otherTitle || null,
       releaseYear: raw.issueYear || raw.releaseYear || 0,
       releaseMonth: raw.issueMonth || raw.releaseMonth || null,

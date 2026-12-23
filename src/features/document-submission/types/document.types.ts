@@ -63,12 +63,16 @@ export interface DocumentDetailsDto {
 }
 
 export interface DocumentSubmissionResultDto {
-  fileId: string;
-  fileName: string;
+  documentId?: string | null;
+  fileEntryId: string;
+  fileId?: string;
+  fileName?: string;
   sizeBytes: number;
-  storageKey: string;
+  contentType?: string;
+  storageKey?: string;
   title: string;
   author: string;
+  createdAt?: string;
   retentionDays?: number | null;
   expiresAt?: string | null;
 }
@@ -78,7 +82,7 @@ export interface UploadDocumentPayload {
   parentFolderId?: string | null;
   retentionDays?: number | null;
   neverExpires?: boolean;
-  title: string;
+  title?: string | null;
   releaseYear: number;
   releaseMonth?: number | null;
   releaseDay?: number | null;
@@ -94,7 +98,7 @@ export interface UpdateDocumentMetadataPayload {
   revision?: number;
   otherTitle?: string | null;
   fileId: string;
-  title: string;
+  title?: string | null;
   releaseYear: number;
   releaseMonth?: number | null;
   releaseDay?: number | null;
