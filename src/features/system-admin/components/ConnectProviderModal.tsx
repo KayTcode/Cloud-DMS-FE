@@ -152,7 +152,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
         } catch (err: any) {
           setTestResult({
             success: false,
-            message: err?.response?.data?.message || err?.message || 'Lỗi khi gửi mã xác thực Google lên máy chủ.',
+            message: err?.response?.data?.detail || err?.response?.data?.message || err?.message || 'Lỗi khi gửi mã xác thực Google lên máy chủ.',
           });
         } finally {
           setIsExchangingGoogleCode(false);
@@ -308,7 +308,7 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     } catch (err: any) {
       setTestResult({
         success: false,
-        message: err?.response?.data?.message || err.message || 'Kiểm tra kết nối thất bại.',
+        message: err?.response?.data?.detail || err?.response?.data?.message || err.message || 'Kiểm tra kết nối thất bại.',
       });
     } finally {
       setIsTesting(false);
@@ -339,7 +339,8 @@ export const ConnectProviderModal: React.FC<ConnectProviderModalProps> = ({ isOp
     } catch (err: any) {
       setTestResult({
         success: false,
-        message: err?.response?.data?.message || err.message || 'Lỗi khi lưu kết nối Cloud Provider.',
+        // Backend trả ProblemDetails: thông báo cụ thể (vd. trùng tên) nằm ở `detail`.
+        message: err?.response?.data?.detail || err?.response?.data?.message || err.message || 'Lỗi khi lưu kết nối Cloud Provider.',
       });
     } finally {
       setIsSaving(false);

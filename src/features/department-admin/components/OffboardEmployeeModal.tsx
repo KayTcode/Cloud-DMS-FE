@@ -94,9 +94,9 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
     employee.quotaBytes !== undefined && employee.usedBytes !== undefined
       ? Math.max(0, employee.quotaBytes - employee.usedBytes)
       : Math.max(
-          0,
-          Math.round(((employee.allocatedQuotaGB ?? 0) - (employee.usedSpaceGB ?? 0)) * BYTES_PER_GB)
-        );
+        0,
+        Math.round(((employee.allocatedQuotaGB ?? 0) - (employee.usedSpaceGB ?? 0)) * BYTES_PER_GB)
+      );
   const effectiveMaxQuotaBytes =
     availableQuotaBytes !== undefined
       ? Math.max(0, availableQuotaBytes) + reclaimableEmployeeBytes
@@ -349,17 +349,15 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
                       setScenario('DESIGNATED_PEER');
                       setTargetUserId('');
                     }}
-                    className={`p-3 rounded-xl border text-left flex items-center transition-all cursor-pointer ${
-                      scenario === 'DESIGNATED_PEER'
+                    className={`p-3 rounded-xl border text-left flex items-center transition-all cursor-pointer ${scenario === 'DESIGNATED_PEER'
                         ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600 shadow-2xs'
                         : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <UserCheck
-                        className={`w-3.5 h-3.5 ${
-                          scenario === 'DESIGNATED_PEER' ? 'text-blue-600' : 'text-slate-500'
-                        }`}
+                        className={`w-3.5 h-3.5 ${scenario === 'DESIGNATED_PEER' ? 'text-blue-600' : 'text-slate-500'
+                          }`}
                       />
                       <span>Đồng nghiệp Cùng phòng</span>
                     </div>
@@ -372,19 +370,17 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
                       setScenario('DEPARTMENT_HEAD_CUSTODY');
                       setTargetUserId('');
                     }}
-                    className={`p-3 rounded-xl border text-left flex items-center transition-all cursor-pointer ${
-                      scenario === 'DEPARTMENT_HEAD_CUSTODY'
+                    className={`p-3 rounded-xl border text-left flex items-center transition-all cursor-pointer ${scenario === 'DEPARTMENT_HEAD_CUSTODY'
                         ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600 shadow-2xs'
                         : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <ShieldAlert
-                        className={`w-3.5 h-3.5 ${
-                          scenario === 'DEPARTMENT_HEAD_CUSTODY'
+                        className={`w-3.5 h-3.5 ${scenario === 'DEPARTMENT_HEAD_CUSTODY'
                             ? 'text-indigo-600'
                             : 'text-slate-500'
-                        }`}
+                          }`}
                       />
                       <span>Trưởng phòng Tạm giữ</span>
                     </div>
@@ -397,17 +393,15 @@ export const OffboardEmployeeModal: React.FC<OffboardEmployeeModalProps> = ({
                       setScenario('INVITE_NEW_EMPLOYEE');
                       setTargetUserId('');
                     }}
-                    className={`p-3 rounded-xl border text-left flex items-center transition-all cursor-pointer ${
-                      scenario === 'INVITE_NEW_EMPLOYEE'
+                    className={`p-3 rounded-xl border text-left flex items-center transition-all cursor-pointer ${scenario === 'INVITE_NEW_EMPLOYEE'
                         ? 'border-amber-600 bg-amber-50/70 ring-1 ring-amber-600 shadow-2xs'
                         : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <Mail
-                        className={`w-3.5 h-3.5 ${
-                          scenario === 'INVITE_NEW_EMPLOYEE' ? 'text-amber-600' : 'text-slate-500'
-                        }`}
+                        className={`w-3.5 h-3.5 ${scenario === 'INVITE_NEW_EMPLOYEE' ? 'text-amber-600' : 'text-slate-500'
+                          }`}
                       />
                       <span>Mời Nhân sự Mới</span>
                     </div>

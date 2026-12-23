@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Building2, HardDrive, ShieldCheck, ArrowRight, Sparkles, AlertCircle, Info } from 'lucide-react';
 import { useDepartment } from '../context/DepartmentContext';
 import { useAuth } from '@/context/AuthContext';
@@ -9,46 +9,71 @@ import { QuotaUnit, unitToBytes, formatQuotaAuto, UNIT_BYTES } from '@/utils/quo
 export const SetupDepartmentView: React.FC = () => {
   const { setupDepartment, isMutating } = useDepartment();
   const { updateUser } = useAuth();
+  const updateUserRef = useRef(updateUser);
+  updateUserRef.current = updateUser;
 
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [personalQuotaValue, setPersonalQuotaValue] = useState<number | null>(2);
+  const [personalQuotaValue, setPersonalQuotaValue] = useState<number | null>(0);
   const [personalQuotaUnit, setPersonalQuotaUnit] = useState<QuotaUnit>('GB');
-  const [assignedQuotaBytes, setAssignedQuotaBytes] = useState<number>(10 * UNIT_BYTES.GB);
+  const [assignedQuotaBytes, setAssignedQuotaBytes] = useState<number>(0);
+  const [isLoadingSetupInfo, setIsLoadingSetupInfo] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     const fetchSetupInfo = async () => {
+      setIsLoadingSetupInfo(true);
       try {
         const info = await departmentApi.getSetupInfo();
         if (isMounted && (info?.hasDepartment || info?.departmentId)) {
           const resolvedDeptId = info.departmentId;
           if (resolvedDeptId) {
-            updateUser({ departmentId: resolvedDeptId });
+            updateUserRef.current({ departmentId: resolvedDeptId });
             return;
           }
         }
         if (isMounted) {
           const totalBytes =
-            info?.assignedQuotaBytes ||
-            (typeof info?.assignedQuotaGB === 'number' && info.assignedQuotaGB > 0
-              ? Math.round(info.assignedQuotaGB * UNIT_BYTES.GB)
-              : 10 * UNIT_BYTES.GB);
+            typeof info?.assignedQuotaBytes === 'number' && info.assignedQuotaBytes > 0
+              ? info.assignedQuotaBytes
+              : typeof info?.assignedQuotaGB === 'number' && info.assignedQuotaGB > 0
+                ? Math.round(info.assignedQuotaGB * UNIT_BYTES.GB)
+                : 0;
           setAssignedQuotaBytes(totalBytes);
 
-          // Đặt mặc định 2 GB hoặc 20% tổng dung lượng
-          const defaultBytes = Math.min(totalBytes, 2 * UNIT_BYTES.GB);
-          if (defaultBytes >= UNIT_BYTES.GB) {
+          if (totalBytes <= 0) {
             setPersonalQuotaUnit('GB');
-            setPersonalQuotaValue(Math.max(1, Math.round(defaultBytes / UNIT_BYTES.GB)));
+            setPersonalQuotaValue(0);
+            setErrorMessage(
+              'Tài khoản của bạn chưa được cấp hạn mức lưu trữ (Quota). Vui lòng liên hệ Quản trị viên.'
+            );
           } else {
-            setPersonalQuotaUnit('MB');
-            setPersonalQuotaValue(Math.max(1, Math.round(defaultBytes / UNIT_BYTES.MB)));
+            // Đặt mặc định 2 GB hoặc tối đa 50% tổng dung lượng được cấp
+            const defaultBytes = Math.min(Math.floor(totalBytes * 0.5), 2 * UNIT_BYTES.GB);
+            if (defaultBytes >= UNIT_BYTES.GB) {
+              setPersonalQuotaUnit('GB');
+              setPersonalQuotaValue(Math.max(1, Math.round(defaultBytes / UNIT_BYTES.GB)));
+            } else {
+              setPersonalQuotaUnit('MB');
+              setPersonalQuotaValue(Math.max(1, Math.round(defaultBytes / UNIT_BYTES.MB)));
+            }
           }
         }
-      } catch (err) {
-        console.warn('[SetupDepartmentView] Không thể tải thông tin setup-info, giữ hạn mức mặc định:', err);
+      } catch (err: any) {
+        if (isMounted) {
+          setAssignedQuotaBytes(0);
+          setPersonalQuotaUnit('GB');
+          setPersonalQuotaValue(0);
+          setErrorMessage(
+            err?.message || 'Tài khoản của bạn chưa được cấp hạn mức lưu trữ (Quota). Vui lòng liên hệ Quản trị viên.'
+          );
+        }
+        console.warn('[SetupDepartmentView] Không thể tải thông tin setup-info:', err);
+      } finally {
+        if (isMounted) {
+          setIsLoadingSetupInfo(false);
+        }
       }
     };
 
@@ -56,11 +81,16 @@ export const SetupDepartmentView: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [updateUser]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (assignedQuotaBytes <= 0) {
+      setErrorMessage('Tài khoản của bạn chưa được cấp hạn mức lưu trữ (Quota). Vui lòng liên hệ Quản trị viên.');
+      return;
+    }
 
     if (!name.trim()) {
       setErrorMessage('Vui lòng nhập tên phòng ban');
@@ -195,8 +225,13 @@ export const SetupDepartmentView: React.FC = () => {
                 setPersonalQuotaUnit(u);
               }}
               maxBytes={assignedQuotaBytes}
+              disabled={isLoadingSetupInfo || assignedQuotaBytes <= 0}
               required
-              error={isInvalidPersonalQuota ? 'Hạn mức cá nhân giữ lại cho Trưởng phòng phải lớn hơn 0.' : null}
+              error={
+                assignedQuotaBytes > 0 && isInvalidPersonalQuota
+                  ? 'Hạn mức cá nhân giữ lại cho Trưởng phòng phải lớn hơn 0.'
+                  : null
+              }
               placeholder="Nhập dung lượng cá nhân..."
             />
 
@@ -227,7 +262,7 @@ export const SetupDepartmentView: React.FC = () => {
           {/* Submit button */}
           <button
             type="submit"
-            disabled={isMutating}
+            disabled={isMutating || isLoadingSetupInfo || assignedQuotaBytes <= 0}
             className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isMutating ? (
