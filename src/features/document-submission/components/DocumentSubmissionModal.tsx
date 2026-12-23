@@ -18,7 +18,7 @@ import { formatBytes } from '@/features/drive/api/driveApi';
 import { DocumentSubmissionResultDto } from '../types/document.types';
 import { createTransport } from '@/services/upload/large/createTransport';
 import { LargeFileUploader } from '@/services/upload/large/LargeFileUploader';
-import type { LargeSession } from '@/services/upload/large/largeUploadApi';
+import { abortSession, type LargeSession } from '@/services/upload/large/largeUploadApi';
 import { RetentionSelector, toRetentionFields } from '@/components/upload/RetentionSelector';
 import { FileConflictModal } from '@/components/upload/FileConflictModal';
 import { useFileConflictResolver } from '@/features/file-upload';
@@ -58,10 +58,13 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
 
   // Status & Progress State
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState('');
-  // Dùng để hủy request đang chạy khi người dùng bấm Hủy bỏ
+  // Dùng để hủy request đang chạy (kể cả LargeFileUploader) và chống race condition giữa các lần nộp
   const abortRef = useRef<AbortController | null>(null);
+  const uploaderRef = useRef<LargeFileUploader | null>(null);
+  const runIdRef = useRef(0);
   const [dragActive, setDragActive] = useState(false);
 
   // Hàm xóa sạch trắng form khi nộp xong hoặc mở lại form mới
@@ -77,6 +80,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     setDescription('');
     setEffectiveRetentionDays(null);
     setIsSubmitting(false);
+    setIsPaused(false);
     setUploadPercent(0);
     setErrorMessage('');
     setDragActive(false);
@@ -92,11 +96,24 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     }
   }, [isOpen, resetForm]);
 
+  // Dọn dẹp nếu modal bị unmount đột ngột khi đang upload (đổi route / bấm Back)
+  useEffect(() => {
+    return () => {
+      runIdRef.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
+      uploaderRef.current = null;
+    };
+  }, []);
+
   const executeSubmit = async (fileToSubmit: File, replaceFileId?: string) => {
-    const LARGE_FILE_THRESHOLD = 50 * 1024 * 1024; // 50 MB
+    const LARGE_FILE_THRESHOLD = 25 * 1024 * 1024; // 25 MB (khớp useDriveBatchUpload và ReplaceDocumentFileModal)
+    const runId = ++runIdRef.current;
+    const isCurrent = () => runIdRef.current === runId;
     const controller = new AbortController();
     abortRef.current = controller;
     setIsSubmitting(true);
+    setIsPaused(false);
     setUploadPercent(0);
     setErrorMessage('');
 
@@ -115,6 +132,8 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
         };
 
         const archive = await packageLargeFile(fileToSubmit, undefined, controller.signal);
+        // Không truyền controller.signal vào initSubmission để tránh bỏ rơi sessionId trên server (phiên mồ côi giữ quota);
+        // thay vào đó đợi init trả về rồi chủ động abortSession nếu người dùng đã bấm Hủy.
         const initRes = await documentApi.initSubmission({
           fileName: fileToSubmit.name.normalize('NFC'),
           fileSize: archive.size,
@@ -132,6 +151,12 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           drive,
           departmentId: departmentId || null,
         });
+
+        // Nếu người dùng bấm Hủy trong lúc initSubmission đang chạy, hủy phiên trên server ngay để giải phóng quota
+        if (controller.signal.aborted) {
+          void abortSession(initRes.sessionId).catch(() => {});
+          return;
+        }
 
         const session: LargeSession = {
           sessionId: initRes.sessionId,
@@ -152,16 +177,39 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
 
         const baseTransport = createTransport(session, {} as any, `doc-sub-${initRes.sessionId}`);
         let completedResult: DocumentSubmissionResultDto | null = null;
+        let completeError: Error | null = null;
 
         const submissionTransport = {
           ...baseTransport,
           complete: async () => {
-            completedResult = await documentApi.completeSubmission(session.sessionId);
-            return { fileId: completedResult.fileId, documentVersion: 1 };
+            try {
+              completedResult = await documentApi.completeSubmission(session.sessionId);
+            } catch (e) {
+              completeError = e instanceof Error ? e : new Error(String(e));
+              throw e;
+            }
+            return {
+              fileId: completedResult.fileEntryId ?? completedResult.fileId ?? session.fileId,
+              documentVersion: 1,
+            };
           },
         };
 
         await new Promise<void>((resolve, reject) => {
+          let settled = false;
+          const finishResolve = () => {
+            if (settled) return;
+            settled = true;
+            controller.signal.removeEventListener('abort', onAbort);
+            resolve();
+          };
+          const finishReject = (err: unknown) => {
+            if (settled) return;
+            settled = true;
+            controller.signal.removeEventListener('abort', onAbort);
+            reject(err);
+          };
+
           const uploader = new LargeFileUploader(
             archive,
             session,
@@ -169,17 +217,47 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
             (event) => {
               if (event.type === 'progress') {
                 const pct = Math.round((event.uploaded * 100) / event.total);
-                setUploadPercent(pct);
+                if (isCurrent()) setUploadPercent(pct);
               } else if (event.type === 'state') {
-                if (event.state === 'done') {
-                  resolve();
+                if (event.state === 'sending' || event.state === 'completing') {
+                  if (isCurrent()) setIsPaused(false);
+                } else if (event.state === 'paused') {
+                  if (isCurrent()) {
+                    setIsPaused(true);
+                    setErrorMessage(
+                      'Kết nối bị gián đoạn sau nhiều lần thử lại. Bạn có thể bấm "Tiếp tục" để tải tiếp phần còn lại.'
+                    );
+                  }
+                } else if (event.state === 'done') {
+                  if (isCurrent()) setIsPaused(false);
+                  finishResolve();
+                } else if (event.state === 'cancelled') {
+                  if (isCurrent()) setIsPaused(false);
+                  const cancelErr = new Error('Đã hủy tải lên.');
+                  cancelErr.name = 'AbortError';
+                  finishReject(cancelErr);
                 } else if (event.state === 'error') {
-                  reject(new Error(event.error?.message || 'Tải lên tệp lớn thất bại.'));
+                  if (isCurrent()) setIsPaused(false);
+                  finishReject(completeError ?? new Error(event.error?.message || 'Tải lên tệp lớn thất bại.'));
                 }
               }
             }
           );
-          uploader.start().catch(reject);
+
+          if (isCurrent()) {
+            uploaderRef.current = uploader;
+          }
+          const onAbort = () => {
+            void uploader.cancel();
+          };
+          controller.signal.addEventListener('abort', onAbort, { once: true });
+
+          if (controller.signal.aborted) {
+            onAbort();
+            return;
+          }
+
+          uploader.start().catch(finishReject);
         });
 
         if (!completedResult) {
@@ -205,28 +283,37 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
             drive,
             departmentId: departmentId || null,
           },
-          (percent) => setUploadPercent(percent),
+          (percent) => {
+            if (isCurrent()) setUploadPercent(percent);
+          },
           controller.signal
         );
       }
 
-      resetForm();
       if (onSuccess) {
         onSuccess(result);
       }
-      onClose();
+      if (isCurrent()) {
+        resetForm();
+        onClose();
+      }
     } catch (err: any) {
       // Người dùng bấm Hủy — không hiện thông báo lỗi
       if (err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
+      if (!isCurrent()) return;
       const msg =
+        err?.message ||
         err?.response?.data?.detail ||
         err?.response?.data?.message ||
-        err?.message ||
         'Đã có lỗi xảy ra trong quá trình nộp tài liệu.';
       setErrorMessage(msg);
     } finally {
-      abortRef.current = null;
-      setIsSubmitting(false);
+      if (isCurrent()) {
+        uploaderRef.current = null;
+        abortRef.current = null;
+        setIsPaused(false);
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -247,11 +334,21 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     },
   });
 
+  const handleResume = () => {
+    if (!uploaderRef.current) return;
+    setIsPaused(false);
+    setErrorMessage('');
+    void uploaderRef.current.resume().catch((err: any) => {
+      setErrorMessage(err?.message || 'Không thể tiếp tục tải lên tệp lớn.');
+    });
+  };
+
   const handleClose = () => {
     if (isSubmitting) {
-      // Hủy request đang chạy; finally trong executeSubmit sẽ gọi resetForm và setIsSubmitting(false)
+      runIdRef.current += 1;
       abortRef.current?.abort();
       abortRef.current = null;
+      uploaderRef.current = null;
     }
     if (!isCheckingConflicts) {
       resetForm();
@@ -519,14 +616,31 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span className="font-semibold flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
-                  Đang tải lên và kiểm tra an toàn dữ liệu...
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isPaused ? 'bg-amber-500' : 'bg-blue-600 animate-pulse'
+                    }`}
+                  />
+                  {isPaused
+                    ? 'Tải lên đang tạm dừng do gián đoạn mạng'
+                    : 'Đang tải lên và kiểm tra an toàn dữ liệu...'}
                 </span>
-                <span className="font-bold text-blue-600">{uploadPercent}%</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-blue-600">{uploadPercent}%</span>
+                  {isPaused && (
+                    <button
+                      type="button"
+                      onClick={handleResume}
+                      className="px-3 py-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-full transition-colors cursor-pointer"
+                    >
+                      Tiếp tục
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-blue-600 h-full transition-all duration-300 rounded-full"
+                  className={`${isPaused ? 'bg-amber-500' : 'bg-blue-600'} h-full transition-all duration-300 rounded-full`}
                   style={{ width: `${uploadPercent}%` }}
                 />
               </div>

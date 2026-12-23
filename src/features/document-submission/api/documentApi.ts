@@ -1,4 +1,5 @@
 import apiClient from '@/api/axiosClient';
+import { largeUploadClient } from '@/api/largeUploadClient';
 import { resourceReference, fileResourcePath } from '@/features/drive/types/resourceReference';
 import {
   DocumentDetailsDto,
@@ -100,26 +101,29 @@ export const documentApi = {
   /**
    * Khởi tạo phiên nộp tài liệu dung lượng lớn (Session-First)
    */
-  initSubmission: async (payload: {
-    fileName: string;
-    fileSize: number;
-    contentType?: string;
-    title?: string | null;
-    otherTitle?: string | null;
-    issueYear: number;
-    issueMonth?: number | null;
-    issueDay?: number | null;
-    author?: string | null;
-    keywords?: string | null;
-    abstract?: string | null;
-    description?: string | null;
-    retentionDays?: number | null;
-    neverExpires?: boolean;
-    folderId?: string | null;
-    replaceFileId?: string | null;
-    drive?: 'personal' | 'shared';
-    departmentId?: string | null;
-  }): Promise<{
+  initSubmission: async (
+    payload: {
+      fileName: string;
+      fileSize: number;
+      contentType?: string;
+      title?: string | null;
+      otherTitle?: string | null;
+      issueYear: number;
+      issueMonth?: number | null;
+      issueDay?: number | null;
+      author?: string | null;
+      keywords?: string | null;
+      abstract?: string | null;
+      description?: string | null;
+      retentionDays?: number | null;
+      neverExpires?: boolean;
+      folderId?: string | null;
+      replaceFileId?: string | null;
+      drive?: 'personal' | 'shared';
+      departmentId?: string | null;
+    },
+    signal?: AbortSignal
+  ): Promise<{
     sessionId: string;
     fileId: string;
     fileName: string;
@@ -130,7 +134,7 @@ export const documentApi = {
     directUploadUrl?: string | null;
     expiresAt: string;
   }> => {
-    const res: any = await apiClient.post('/documents/init-submission', payload);
+    const res: any = await largeUploadClient.post('/documents/init-submission', payload, { signal });
     return res?.value ?? res?.data ?? res;
   },
 
@@ -144,7 +148,7 @@ export const documentApi = {
       externalCloudFileId?: string | null;
     }
   ): Promise<DocumentSubmissionResultDto> => {
-    const res: any = await apiClient.post(`/documents/submissions/${sessionId}/complete`, payload || {});
+    const res: any = await largeUploadClient.post(`/documents/submissions/${sessionId}/complete`, payload || {});
     return res?.value ?? res?.data ?? res;
   },
 

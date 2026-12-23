@@ -96,32 +96,38 @@ export const DriveNewMenu: React.FC<DriveNewMenuProps> = ({
 
           {showUploadActions && (
             <>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  onSelectFiles?.();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-left"
-                title="Tải tệp tin lên kho lưu trữ"
-              >
-                <UploadCloud className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Tải tệp lên</span>
-              </button>
+              {onSelectFiles && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    onSelectFiles();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-left"
+                  title="Tải tệp tin lên kho lưu trữ"
+                >
+                  <UploadCloud className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>Tải tệp lên</span>
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  onSelectFolder?.();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-left"
-                title="Tải cả thư mục từ máy tính lên"
-              >
-                <Folder className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>Tải thư mục lên</span>
-              </button>
-              <p className="px-3 pb-2 text-[11px] leading-relaxed text-slate-500">Folder đẩy lên sẽ được zip lại và được thao tác như 1 file hoàn chỉnh</p>
+              {onSelectFolder && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      onSelectFolder();
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-left"
+                    title="Tải cả thư mục từ máy tính lên"
+                  >
+                    <Folder className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>Tải thư mục lên</span>
+                  </button>
+                  <p className="px-3 pb-2 text-[11px] leading-relaxed text-slate-500">Folder đẩy lên sẽ được zip lại và được thao tác như 1 file hoàn chỉnh</p>
+                </>
+              )}
             </>
           )}
         </div>

@@ -63,12 +63,16 @@ export interface DocumentDetailsDto {
 }
 
 export interface DocumentSubmissionResultDto {
-  fileId: string;
-  fileName: string;
+  documentId?: string | null;
+  fileEntryId: string;
+  fileId?: string;
+  fileName?: string;
   sizeBytes: number;
-  storageKey: string;
+  contentType?: string;
+  storageKey?: string;
   title: string;
   author: string;
+  createdAt?: string;
   retentionDays?: number | null;
   expiresAt?: string | null;
 }
