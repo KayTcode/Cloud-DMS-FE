@@ -78,7 +78,7 @@ export interface UploadDocumentPayload {
   parentFolderId?: string | null;
   retentionDays?: number | null;
   neverExpires?: boolean;
-  title: string;
+  title?: string | null;
   releaseYear: number;
   releaseMonth?: number | null;
   releaseDay?: number | null;
@@ -94,7 +94,7 @@ export interface UpdateDocumentMetadataPayload {
   revision?: number;
   otherTitle?: string | null;
   fileId: string;
-  title: string;
+  title?: string | null;
   releaseYear: number;
   releaseMonth?: number | null;
   releaseDay?: number | null;

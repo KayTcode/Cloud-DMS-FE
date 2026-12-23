@@ -85,10 +85,18 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
 
   const fileName = details?.name || details?.fileName || 'Chi tiết tài liệu';
   const rawMeta = details?.metadata;
+  const hasFlatMeta = Boolean(
+    details?.metadataId ||
+      details?.title ||
+      details?.keywords ||
+      details?.abstract ||
+      details?.description ||
+      details?.otherTitle
+  );
   const metadata: DocumentMetadataDto | null = rawMeta ? {
     id: rawMeta.id,
     fileEntryId: rawMeta.fileEntryId,
-    title: rawMeta.title,
+    title: rawMeta.title || '',
     author: rawMeta.author,
     otherTitle: rawMeta.otherTitle,
     releaseYear: rawMeta.issueYear || rawMeta.releaseYear || 0,
@@ -103,22 +111,22 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
     description: rawMeta.description ?? null,
     createdAt: rawMeta.createdAt,
     lastModifiedAt: rawMeta.lastModifiedAt || (rawMeta as any).updatedAt || null,
-  } : (details?.title != null ? {
-    id: details.metadataId || '',
-    fileEntryId: details.fileId || '',
-    author: details.author || details.ownerName || '',
-    title: details.title,
-    otherTitle: details.otherTitle,
-    releaseYear: details.issueYear || details.releaseYear || 0,
-    issueYear: details.issueYear || details.releaseYear || 0,
-    releaseMonth: details.issueMonth ?? details.releaseMonth ?? null,
-    issueMonth: details.issueMonth ?? details.releaseMonth ?? null,
-    releaseDay: details.issueDay ?? details.releaseDay ?? null,
-    issueDay: details.issueDay ?? details.releaseDay ?? null,
-    releaseDateFormatted: details.releaseDateFormatted || (details.issueYear || details.releaseYear ? `Năm ${details.issueYear || details.releaseYear}` : ''),
-    keywords: details.keywords ?? null,
-    abstract: details.abstract ?? null,
-    description: details.description ?? null,
+  } : (hasFlatMeta ? {
+    id: details?.metadataId || '',
+    fileEntryId: details?.fileId || '',
+    author: details?.author || details?.ownerName || '',
+    title: details?.title || '',
+    otherTitle: details?.otherTitle,
+    releaseYear: details?.issueYear || details?.releaseYear || 0,
+    issueYear: details?.issueYear || details?.releaseYear || 0,
+    releaseMonth: details?.issueMonth ?? details?.releaseMonth ?? null,
+    issueMonth: details?.issueMonth ?? details?.releaseMonth ?? null,
+    releaseDay: details?.issueDay ?? details?.releaseDay ?? null,
+    issueDay: details?.issueDay ?? details?.releaseDay ?? null,
+    releaseDateFormatted: details?.releaseDateFormatted || (details?.issueYear || details?.releaseYear ? `Năm ${details?.issueYear || details?.releaseYear}` : ''),
+    keywords: details?.keywords ?? null,
+    abstract: details?.abstract ?? null,
+    description: details?.description ?? null,
   } : null);
 
   const isExpiringSoon = details?.daysRemaining !== undefined && details.daysRemaining !== null && details.daysRemaining <= 7;
@@ -479,7 +487,11 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                         <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           Tiêu đề tài liệu
                         </span>
-                        <p className="text-base font-bold text-slate-900 mt-0.5">{metadata.title}</p>
+                        {metadata.title ? (
+                          <p className="text-base font-bold text-slate-900 mt-0.5">{metadata.title}</p>
+                        ) : (
+                          <p className="text-sm text-slate-400 italic mt-0.5">Chưa đặt tiêu đề</p>
+                        )}
                       </div>
 
                       {metadata.otherTitle && (
@@ -595,7 +607,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                     <span>Chia sẻ tệp</span>
                   </button>}
 
-                  {details.archiveCapabilities?.canEditMetadata !== false && onOpenEditModal && metadata && (
+                  {details.archiveCapabilities?.canEditMetadata !== false && onOpenEditModal && (
                     <button
                       type="button"
                       onClick={() => onOpenEditModal(details)}

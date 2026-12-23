@@ -264,11 +264,6 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
   const handleFileChange = (file: File) => {
     setSelectedFile(file);
     setErrorMessage('');
-    if (!title.trim()) {
-      // Tự động gán tên tệp (bỏ phần đuôi) làm tiêu đề ban đầu nếu chưa nhập
-      const nameWithoutExt = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
-      setTitle(nameWithoutExt);
-    }
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -294,10 +289,6 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
     e.preventDefault();
     if (!selectedFile) {
       setErrorMessage('Vui lòng chọn một tệp tài liệu để nộp.');
-      return;
-    }
-    if (!title.trim()) {
-      setErrorMessage('Vui lòng nhập tiêu đề tài liệu.');
       return;
     }
     if (effectiveRetentionDays === null) {
@@ -412,7 +403,7 @@ export const DocumentSubmissionModal: React.FC<DocumentSubmissionModalProps> = (
           {/* 2. Tiêu đề tài liệu */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              2. Tiêu đề tài liệu <span className="text-rose-500">*</span>
+              2. Tiêu đề tài liệu
             </label>
             <input
               type="text"
