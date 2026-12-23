@@ -6,8 +6,6 @@ import {
   Tag,
   Clock,
   Download,
-  Edit3,
-  RefreshCw,
   Info,
   Users,
   User,
@@ -15,7 +13,6 @@ import {
   Share2,
   AlertTriangle,
   Crown,
-  History,
 } from 'lucide-react';
 import { documentApi } from '../api/documentApi';
 import { driveApi, formatBytes, FileShareRecipient, detectFileType } from '@/features/drive/api/driveApi';
@@ -38,10 +35,7 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
   fileId,
   isOpen,
   onClose,
-  onOpenReplaceModal,
-  onOpenEditModal,
   onOpenExtendModal,
-  onOpenVersionHistoryModal,
 }) => {
   const [details, setDetails] = useState<DocumentDetailsDto | null>(null);
   const [shares, setShares] = useState<FileShareRecipient[]>([]);
@@ -596,52 +590,6 @@ export const DocumentDetailsModal: React.FC<DocumentDetailsModalProps> = ({
                   <Download className="w-3.5 h-3.5" />
                   <span>Tải tệp xuống</span>
                 </button>
-
-                <div className="flex items-center gap-2">
-                  {details.archiveCapabilities?.canShare !== false && <button
-                    type="button"
-                    onClick={() => setIsShareModalOpen(true)}
-                    className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-full transition-colors cursor-pointer shadow-2xs"
-                  >
-                    <Share2 className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Chia sẻ tệp</span>
-                  </button>}
-
-                  {details.archiveCapabilities?.canEditMetadata !== false && onOpenEditModal && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenEditModal(details)}
-                      className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-full transition-colors cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Sửa thông tin tệp</span>
-                    </button>
-                  )}
-
-                  {!details.resourceRef && onOpenReplaceModal && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenReplaceModal(details.fileId, fileName)}
-                      className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-full transition-colors cursor-pointer"
-                      title="Tải tệp mới thay thế nội dung và giữ nguyên hồ sơ mô tả"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Thay thế tệp</span>
-                    </button>
-                  )}
-
-                  {!details.resourceRef && onOpenVersionHistoryModal && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenVersionHistoryModal(details.fileId, fileName)}
-                      className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-full transition-colors cursor-pointer"
-                      title="Xem lịch sử các phiên bản và khôi phục nội dung cũ"
-                    >
-                      <History className="w-3.5 h-3.5" />
-                      <span>Lịch sử phiên bản</span>
-                    </button>
-                  )}
-                </div>
               </div>
             </>
           )}
