@@ -303,8 +303,8 @@ export function usePersonalDrive({
   const renameFile = useCallback(async (id: string, name: string, requestKey?: string) => {
     if (!name.trim()) { notify('error', 'Tên tệp không hợp lệ.'); return; }
     try {
-      await driveApi.renameFile(id, name.trim(), requestKey);
-      setItems((prev) => prev.map((i) => i.id === id ? { ...i, name: name.trim() } : i));
+      const renamed = await driveApi.renameFile(id, name.trim(), requestKey);
+      setItems((prev) => prev.map((i) => i.id === id ? { ...i, name: renamed.name } : i));
       notify('success', 'Đã đổi tên tệp thành công!');
     } catch (err: any) {
       notify('error', extractApiError(err, 'Đổi tên tệp thất bại.'));

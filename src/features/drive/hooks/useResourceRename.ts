@@ -74,5 +74,10 @@ export function useResourceRename(scope: string, file: Rename | undefined, folde
     }
     finally { working.current = false; setBusy(false); }
   };
-  return { submit, check, busy, needsCheck, error, intent };
+  const cancel = () => {
+    // An unresolved provider result must keep its saved intent and request key.
+    if (working.current || needsCheck || pending.current) return;
+    setError(''); done();
+  };
+  return { submit, check, cancel, busy, needsCheck, error, intent };
 }

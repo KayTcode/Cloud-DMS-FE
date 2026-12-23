@@ -1,4 +1,5 @@
 import { useResourceRename } from '../hooks/useResourceRename';
+import { InlineRenameEditor } from '../components/InlineRenameEditor';
 import { pickDirectory } from '../api/pickDirectory';
 import { isArchivePackage, isOpenableArchive, displayFileName } from '@/features/drive/utils/archiveItem';
 import React, { useState, useRef, useEffect } from 'react';
@@ -193,23 +194,28 @@ export const DriveView: React.FC<DriveViewProps> = ({
   const [renamingFileId, setRenamingFileId] = useState<string | null>(null);
   const [renameFileValue, setRenameFileValue] = useState('');
   const [renameFileExt, setRenameFileExt] = useState('');
-  const [renameFileError, setRenameFileError] = useState('');
   const [fileMenuOpenId, setFileMenuOpenId] = useState<string | null>(null);
 
   const rename = useResourceRename(`${currentUser.id}:${driveKind}:${driveOwnerId}`, onRenameFile, onRenameFolder, () => {
-    setRenamingFolderId(null); setRenamingFileId(null); setRenameFileError('');
+    setRenamingFolderId(null); setRenamingFileId(null);
   });
   // Tách tên và extension để user chỉ sửa phần tên, không đổi được extension
   const splitExt = (name: string): [string, string] => {
     const i = name.lastIndexOf('.');
     return i > 0 ? [name.slice(0, i), name.slice(i)] : [name, ''];
   };
-  const openFileRename = (name: string, id: string) => {
-    const [base, ext] = splitExt(name);
+  const openFileRename = (file: DriveItem) => {
+    if (rename.busy || rename.needsCheck || rename.intent) return;
+    rename.cancel();
+    // Package names are folder labels; dots are not protected file extensions.
+    const [base, ext] = isArchivePackage(file) ? [file.name, ''] : splitExt(file.name);
     setRenameFileValue(base);
     setRenameFileExt(ext);
-    setRenamingFileId(id);
-    setRenameFileError('');
+    setRenamingFileId(file.id);
+  };
+  const openFolderRename = (id: string, name: string) => {
+    if (rename.busy || rename.needsCheck || rename.intent) return;
+    rename.cancel(); setRenameValue(name); setRenamingFolderId(id);
   };
 
   // Handover confirm state (F2)
@@ -676,18 +682,10 @@ export const DriveView: React.FC<DriveViewProps> = ({
                         </div>
                         <div className="min-w-0">
                           {renamingFolderId === folder.id ? (
-                            <input
-                              autoFocus
-                              value={renameValue}
-                              onChange={(e) => setRenameValue(e.target.value)}
-                              disabled={rename.busy || rename.needsCheck || Boolean(rename.intent)}
-                              onKeyDown={async (e) => {
-                                if (e.key === 'Enter') { e.preventDefault(); await rename.submit(true, folder.id, renameValue); }
-                                else if (e.key === 'Escape' && !rename.busy) setRenamingFolderId(null);
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                              className="text-xs font-semibold text-slate-900 border border-blue-400 rounded px-1 py-0.5 w-full focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            />
+                            <InlineRenameEditor label="Tên thư mục" value={renameValue} onChange={setRenameValue}
+                              onSave={() => void rename.submit(true, folder.id, renameValue)} onCancel={rename.cancel}
+                              busy={rename.busy} locked={rename.needsCheck || Boolean(rename.intent)}
+                              error={rename.intent ? undefined : rename.error} />
                           ) : (
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="text-sm font-semibold text-slate-900 truncate group-hover:text-amber-700 transition-colors">
@@ -711,7 +709,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                         </div>
                       </div>
                       {/* Action menu — cho phép trong Kho chung khi không bị chỉ đọc (EARS-25: quản lý được thao tác thư mục bàn giao) */}
-                      {renderFolderActions?.(folder, () => { setRenameValue(folder.name); setRenamingFolderId(folder.id); })}
+                      {renderFolderActions?.(folder, () => openFolderRename(folder.id, folder.name))}
                       {!isReadOnly && (!folder.isPendingHandover || driveKind === 'DepartmentShared'
                         || folder.driveKind === 'Personal' && folder.driveOwnerId === currentUser.id) && (
                         <div className="relative shrink-0">
@@ -735,8 +733,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setFolderMenuOpenId(null);
-                                    setRenamingFolderId(folder.id);
-                                    setRenameValue(folder.name);
+                                    openFolderRename(folder.id, folder.name);
                                   }}
                                   className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
                                 >
@@ -863,33 +860,22 @@ export const DriveView: React.FC<DriveViewProps> = ({
                               <div className="shrink-0 mt-0.5">{getGoogleDriveIcon(file.fileType, file.extension)}</div>
                               <div className="min-w-0 flex-1">
                                 {renamingFileId === file.id ? (
-                                  <input
-                                    autoFocus
-                                    data-rename-file={file.id}
-                                    value={renameFileValue}
-                                    onChange={(e) => {
-                                      setRenameFileValue(e.target.value);
-                                      setRenameFileError('');
-                                    }}
-                                    disabled={rename.busy || rename.needsCheck || Boolean(rename.intent)}
-                              onKeyDown={async (e) => {
-                                if (e.key === 'Enter') { e.preventDefault(); await rename.submit(false, file.id, renameFileValue.trim() + renameFileExt); }
-                                else if (e.key === 'Escape' && !rename.busy) setRenamingFileId(null);
-                              }}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="text-xs font-bold text-slate-900 border border-blue-400 rounded px-1 py-0.5 w-full focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                  />
+                                  <InlineRenameEditor label="Tên tệp" fileId={file.id} value={renameFileValue}
+                                    extension={renameFileExt} onChange={setRenameFileValue}
+                                    onSave={() => void rename.submit(false, file.id, renameFileValue.trim() + renameFileExt)}
+                                    onCancel={rename.cancel} busy={rename.busy}
+                                    locked={rename.needsCheck || Boolean(rename.intent)} error={rename.intent ? undefined : rename.error} />
                                 ) : (
                                   <div>
                                     <h4
                                       className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors leading-snug"
-                                      title={file.metadata?.title || displayFileName(file)}
+                                      title={displayFileName(file)}
                                     >
-                                      {file.metadata?.title || displayFileName(file)}
+                                      {displayFileName(file)}
                                     </h4>
-                                    {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
-                                      <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={file.name}>
-                                        {file.name}
+                                    {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== displayFileName(file).trim().toLowerCase() && (
+                                      <p className="text-[10px] text-slate-400 truncate mt-0.5" title={file.metadata.title}>
+                                        {file.metadata.title}
                                       </p>
                                     )}
                                     {file.contentSnippet && (
@@ -907,7 +893,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
 
                             {/* Actions Menu */}
                             <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                              {renderFileActions ? renderFileActions(file, () => { setRenameFileValue(file.name); setRenamingFileId(file.id); }) : virtualContents ? <button type="button" disabled={downloadsDisabled} title="Tải về"
+                              {renderFileActions ? renderFileActions(file, () => openFileRename(file)) : virtualContents ? <button type="button" disabled={downloadsDisabled} title="Tải về"
                                 aria-label={`Tải ${file.name}`} onClick={() => onDownloadItem(file)}
                                 className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-blue-600 disabled:opacity-40">
                                 <Download className="w-4 h-4" />
@@ -916,7 +902,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 docModals={docModals}
                                 onDownload={() => onDownloadItem(file)}
                                 onShare={isReadOnly ? undefined : () => onShareItem(file)}
-                                onRename={() => openFileRename(file.name, file.id)}
+                                onRename={() => openFileRename(file)}
                                 onToggleStar={() => onToggleStar(file.id)}
                                 onDelete={() => onDeleteFile(file.id)}
                               />}
@@ -1035,36 +1021,23 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                 <div>
                                   {renamingFileId === file.id ? (
                                     <>
-                                      <input
-                                        autoFocus
-                                        data-rename-file={file.id}
-                                        value={renameFileValue}
-                                        onChange={(e) => {
-                                          setRenameFileValue(e.target.value);
-                                          setRenameFileError('');
-                                        }}
-                                        disabled={rename.busy || rename.needsCheck || Boolean(rename.intent)}
-                              onKeyDown={async (e) => {
-                                if (e.key === 'Enter') { e.preventDefault(); await rename.submit(false, file.id, renameFileValue.trim() + renameFileExt); }
-                                else if (e.key === 'Escape' && !rename.busy) setRenamingFileId(null);
-                              }}
-                                        onClick={(e) => e.stopPropagation()}
-                                        onFocus={(e) => e.target.select()}
-                                        className="text-xs font-semibold text-slate-900 border border-blue-400 rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                      />
-                                      {renameFileError && <p className="text-[10px] text-red-500 mt-0.5">{renameFileError}</p>}
+                                      <InlineRenameEditor label="Tên tệp" fileId={file.id} value={renameFileValue}
+                                    extension={renameFileExt} onChange={setRenameFileValue}
+                                    onSave={() => void rename.submit(false, file.id, renameFileValue.trim() + renameFileExt)}
+                                    onCancel={rename.cancel} busy={rename.busy}
+                                    locked={rename.needsCheck || Boolean(rename.intent)} error={rename.intent ? undefined : rename.error} />
                                     </>
                                   ) : (
                                     <div>
                                       <span
                                         className="font-semibold text-blue-600 hover:text-blue-800 hover:underline transition-colors cursor-pointer block truncate"
-                                        title={file.metadata?.title || displayFileName(file)}
+                                        title={displayFileName(file)}
                                       >
-                                        {file.metadata?.title || displayFileName(file)}
+                                        {displayFileName(file)}
                                       </span>
-                                      {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== file.name.trim().toLowerCase() && (
-                                        <span className="text-[10px] text-slate-400 font-mono truncate block" title={file.name}>
-                                          {file.name}
+                                      {file.metadata?.title && file.metadata.title.trim().toLowerCase() !== displayFileName(file).trim().toLowerCase() && (
+                                        <span className="text-[10px] text-slate-400 truncate block" title={file.metadata.title}>
+                                          {file.metadata.title}
                                         </span>
                                       )}
                                       {file.contentSnippet && (
@@ -1111,10 +1084,10 @@ export const DriveView: React.FC<DriveViewProps> = ({
                             <td className="py-3.5 px-6 text-slate-600 font-mono">{file.sizeFormatted}</td>
                             <td className="py-3.5 px-6 text-right">
                               <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1">
-                                {renderFileActions ? renderFileActions(file, () => { setRenameFileValue(file.name); setRenamingFileId(file.id); }) : <>
+                                {renderFileActions ? renderFileActions(file, () => openFileRename(file)) : <>
                                 {!isReadOnly && (
                                   <button
-                                    onClick={() => openFileRename(file.name, file.id)}
+                                    onClick={() => openFileRename(file)}
                                     className="p-1.5 hover:bg-slate-100 rounded text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
                                     title="Đổi tên"
                                   >
@@ -1165,7 +1138,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
                                   docModals={docModals}
                                   onDownload={() => onDownloadItem(file)}
                                   onShare={isReadOnly ? undefined : () => onShareItem(file)}
-                                  onRename={() => openFileRename(file.name, file.id)}
+                                  onRename={() => openFileRename(file)}
                                   onToggleStar={() => onToggleStar(file.id)}
                                   onDelete={() => onDeleteFile(file.id)}
                                 />}
@@ -1184,7 +1157,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
         </div>
       )}
 
-      {(renamingFolderId || renamingFileId || rename.intent || rename.error) && <div className="sticky bottom-2 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="region" aria-label="Đổi tên">
+      {(rename.needsCheck || (rename.intent && !rename.busy)) && <div className="sticky bottom-2 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="region" aria-label="Đổi tên">
         {rename.error && <p role="alert" className="text-xs text-rose-700">{rename.error}</p>}
         {rename.busy && <p role="status" className="text-xs">Đang đổi tên trên kho lưu trữ…</p>}
         {rename.intent && <span className="text-xs">Đổi tên thành: {rename.intent.name}</span>}
@@ -1193,7 +1166,7 @@ export const DriveView: React.FC<DriveViewProps> = ({
             if (rename.intent) void rename.submit(rename.intent.folder, rename.intent.id, rename.intent.name);
             else if (renamingFolderId) void rename.submit(true, renamingFolderId, renameValue);
             else if (renamingFileId) void rename.submit(false, renamingFileId, renameFileValue.trim() + renameFileExt);
-          }}>Lưu tên</button>}
+          }}>Thử lại</button>}
       </div>}
       {/* Bộ Modals quản lý tài liệu và thông tin tệp tập trung */}
       {!virtualContents && <DocumentModalsContainer
